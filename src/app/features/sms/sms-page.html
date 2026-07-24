@@ -1,0 +1,317 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4 sms-page">
+  <div class="mb-3">
+    <h1 class="h3 fw-semibold mb-1"><i class="bi bi-chat-dots text-success me-2"></i>SMS</h1>
+    <p class="text-muted mb-0">Send messages, track delivery, and review reports.</p>
+  </div>
+
+  <ul class="nav nav-pills mb-4 gap-2">
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'send'" (click)="setTab('send')">
+        <i class="bi bi-send me-1"></i>Send
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'templates'" (click)="setTab('templates')">
+        <i class="bi bi-chat-square-text me-1"></i>Templates
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'logs'" (click)="setTab('logs')">
+        <i class="bi bi-list-ul me-1"></i>Logs
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'report'" (click)="setTab('report')">
+        <i class="bi bi-graph-up me-1"></i>Delivery report
+      </button>
+    </li>
+  </ul>
+
+  <!-- =========================== TEMPLATES ========================= -->
+  @if (tab() === 'templates') {
+    <app-sms-templates-panel />
+  }
+
+  <!-- ============================= SEND ============================= -->
+  @if (tab() === 'send') {
+    <div class="row g-4">
+      <div class="col-12 col-lg-7">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold">Send an SMS</span>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Send mode">
+              <button type="button" class="btn"
+                [class.btn-success]="sendMode() === 'single'" [class.btn-outline-secondary]="sendMode() !== 'single'"
+                (click)="sendMode.set('single')"><i class="bi bi-person me-1"></i>Single</button>
+              <button type="button" class="btn"
+                [class.btn-success]="sendMode() === 'bulk'" [class.btn-outline-secondary]="sendMode() !== 'bulk'"
+                (click)="sendMode.set('bulk')"><i class="bi bi-people me-1"></i>All / selected</button>
+            </div>
+          </div>
+          <div class="card-body">
+            @if (sendMode() === 'single') {
+              @if (sendResult(); as r) {
+                <div class="alert alert-success" role="alert">
+                  <i class="bi bi-check-circle-fill me-2"></i>
+                  Logged as #{{ r.smsLogId }} — status <strong>{{ r.deliveryStatus }}</strong>
+                  @if (r.messageId) { · message id <code>{{ r.messageId }}</code> }
+                </div>
+              }
+              @if (sendError()) {
+                <div class="alert alert-danger" role="alert">
+                  <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ sendError() }}
+                </div>
+              }
+
+              <form [formGroup]="sendForm" (ngSubmit)="submitSend()" novalidate>
+                <div class="row g-3">
+                  <div class="col-sm-6">
+                    <label class="form-label" for="campaignId">Campaign ID</label>
+                    <input id="campaignId" type="number" min="1" class="form-control" formControlName="campaignId"
+                      [class.is-invalid]="sendForm.controls.campaignId.invalid && sendForm.controls.campaignId.touched" />
+                    <div class="form-text">The campaign this message belongs to.</div>
+                  </div>
+                  <div class="col-sm-6">
+                    <label class="form-label" for="referenceId">Candidate reference (SIDH)</label>
+                    <input id="referenceId" type="text" class="form-control" formControlName="referenceId"
+                      placeholder="e.g. SIDH candidate id"
+                      [class.is-invalid]="sendForm.controls.referenceId.invalid && sendForm.controls.referenceId.touched" />
+                    <div class="form-text">The number is resolved from SIDH — no phone number is entered or stored.</div>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label d-flex justify-content-between" for="message">
+                      <span>Message</span>
+                      <span class="text-muted small">{{ messageLength() }}/1000</span>
+                    </label>
+                    <textarea id="message" rows="4" class="form-control" formControlName="message" maxlength="1000"
+                      (input)="onMessageInput($any($event.target).value)"
+                      [class.is-invalid]="sendForm.controls.message.invalid && sendForm.controls.message.touched"></textarea>
+                  </div>
+                </div>
+
+                <div class="mt-4">
+                  <button type="submit" class="btn btn-success" [disabled]="sending()">
+                    @if (sending()) {
+                      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…
+                    } @else {
+                      <i class="bi bi-send me-1"></i>Send SMS
+                    }
+                  </button>
+                </div>
+              </form>
+            } @else {
+              @if (bulkResult(); as r) {
+                <div class="alert alert-success" role="alert">
+                  <i class="bi bi-check-circle-fill me-2"></i>
+                  <strong>{{ r.sent }}</strong> sent, <strong>{{ r.failed }}</strong> failed of {{ r.totalCandidates }} candidate(s).
+                </div>
+              }
+              @if (bulkError()) {
+                <div class="alert alert-danger" role="alert">
+                  <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ bulkError() }}
+                </div>
+              }
+
+              <form [formGroup]="bulkForm" (ngSubmit)="submitBulk()" novalidate>
+                <div class="row g-3">
+                  <div class="col-sm-6">
+                    <label class="form-label" for="bulkCampaignId">Campaign ID</label>
+                    <input id="bulkCampaignId" type="number" min="1" class="form-control" formControlName="campaignId"
+                      [class.is-invalid]="bulkForm.controls.campaignId.invalid && bulkForm.controls.campaignId.touched" />
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label d-flex justify-content-between" for="bulkMessage">
+                      <span>Message</span>
+                      <span class="text-muted small">{{ bulkMessageLength() }}/1000</span>
+                    </label>
+                    <textarea id="bulkMessage" rows="4" class="form-control" formControlName="message" maxlength="1000"
+                      (input)="onBulkMessageInput($any($event.target).value)"
+                      [class.is-invalid]="bulkForm.controls.message.invalid && bulkForm.controls.message.touched"></textarea>
+                  </div>
+                </div>
+
+                <div class="mt-3">
+                  <label class="form-label d-flex justify-content-between">
+                    <span>Recipients</span>
+                    <span class="text-muted small">{{ bulkRefs().length > 0 ? bulkRefs().length + ' selected' : 'all candidates' }}</span>
+                  </label>
+                  <app-candidate-picker [selected]="bulkRefs()" (selectedChange)="bulkRefs.set($event)" [pageSize]="8" />
+                  <div class="form-text">Pick candidates, or leave all unselected to send to every SIDH candidate.</div>
+                </div>
+
+                <div class="mt-4">
+                  <button type="submit" class="btn btn-success" [disabled]="bulkSending()">
+                    @if (bulkSending()) {
+                      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…
+                    } @else {
+                      <i class="bi bi-send me-1"></i>Send to {{ bulkRefs().length > 0 ? bulkRefs().length + ' candidate(s)' : 'all candidates' }}
+                    }
+                  </button>
+                </div>
+              </form>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-5">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">Tips</div>
+          <div class="card-body small text-muted">
+            <p><i class="bi bi-info-circle me-1"></i>Every SMS is tied to an existing campaign — enter its numeric ID.</p>
+            <p><i class="bi bi-shield-check me-1"></i>Raw numbers are never stored; logs show only the masked number.</p>
+            <p class="mb-0"><i class="bi bi-arrow-repeat me-1"></i>Failed messages can be retried from the <strong>Logs</strong> tab.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ============================= LOGS ============================= -->
+  @if (tab() === 'logs') {
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-1">Search</label>
+            <input type="text" class="form-control form-control-sm" [(ngModel)]="query.search"
+              placeholder="Reference or message id" (keyup.enter)="applyFilters()" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Status</label>
+            <select class="form-select form-select-sm" [(ngModel)]="query.status">
+              <option value="">All</option>
+              <option value="Sent">Sent</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Pending">Pending</option>
+              <option value="Failed">Failed</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Campaign ID</label>
+            <input type="number" class="form-control form-control-sm" [(ngModel)]="query.campaignId" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">From</label>
+            <input type="date" class="form-control form-control-sm" [(ngModel)]="query.fromDate" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">To</label>
+            <input type="date" class="form-control form-control-sm" [(ngModel)]="query.toDate" />
+          </div>
+          <div class="col-6 col-md-1">
+            <button class="btn btn-primary btn-sm w-100" (click)="applyFilters()">
+              <i class="bi bi-funnel"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th role="button" (click)="sortBy('smsLogId')">ID</th>
+              <th>Campaign</th>
+              <th>Reference</th>
+              <th role="button" (click)="sortBy('status')">Status</th>
+              <th role="button" (click)="sortBy('sentDate')">Sent</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (logsLoading()) {
+              <tr><td colspan="6" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+            } @else if (logsError()) {
+              <tr><td colspan="6" class="text-center text-danger py-4">{{ logsError() }}</td></tr>
+            } @else {
+              @for (log of logs()?.items ?? []; track log.smsLogId) {
+                <tr>
+                  <td>{{ log.smsLogId }}</td>
+                  <td>
+                    <div class="text-truncate">{{ log.campaignName || '—' }}</div>
+                    <div class="small text-muted">#{{ log.campaignId }}</div>
+                  </td>
+                  <td class="small">{{ log.referenceId }}</td>
+                  <td><span class="badge" [class]="statusClass(log.deliveryStatus)">{{ log.deliveryStatus || '—' }}</span></td>
+                  <td class="small">{{ log.sentDate ? (log.sentDate | date: 'short') : '—' }}</td>
+                  <td class="text-end text-nowrap">
+                    <button class="btn btn-outline-secondary btn-sm" title="Refresh status"
+                      [disabled]="rowBusy() === log.smsLogId" (click)="refreshRowStatus(log.smsLogId)">
+                      <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                    @if (isFailed(log.deliveryStatus)) {
+                      <button class="btn btn-outline-primary btn-sm ms-1" title="Retry"
+                        [disabled]="rowBusy() === log.smsLogId" (click)="retry(log.smsLogId)">
+                        <i class="bi bi-arrow-repeat"></i>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="text-center text-muted py-4">No SMS logs found</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (logs(); as page) {
+        <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="small text-muted">
+            {{ page.totalCount | number }} record(s) · page {{ page.page }} of {{ page.totalPages || 1 }}
+          </span>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary" [disabled]="!page.hasPrevious" (click)="goToPage(page.page - 1)">
+              <i class="bi bi-chevron-left"></i> Prev
+            </button>
+            <button class="btn btn-outline-secondary" [disabled]="!page.hasNext" (click)="goToPage(page.page + 1)">
+              Next <i class="bi bi-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ========================== REPORT ============================= -->
+  @if (tab() === 'report') {
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-8 col-md-3">
+            <label class="form-label small mb-1">Campaign ID <span class="text-muted">(optional)</span></label>
+            <input type="number" class="form-control form-control-sm" [ngModel]="reportCampaignId()"
+              (ngModelChange)="reportCampaignId.set($event)" placeholder="All campaigns" />
+          </div>
+          <div class="col-4 col-md-2">
+            <button class="btn btn-primary btn-sm w-100" (click)="loadReport()" [disabled]="reportLoading()">
+              <i class="bi bi-arrow-clockwise me-1"></i>Run
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @if (reportLoading()) {
+      <div class="text-center py-5"><span class="spinner-border text-primary"></span></div>
+    } @else if (report(); as r) {
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><app-stat-card label="Total sent" [value]="r.totalSent" icon="bi-send" accent="#2563eb" /></div>
+        <div class="col-6 col-lg-3"><app-stat-card label="Delivered" [value]="r.delivered" icon="bi-check2-circle" accent="#16a34a" [hint]="r.deliveryRate + '% delivery rate'" /></div>
+        <div class="col-6 col-lg-3"><app-stat-card label="Pending" [value]="r.pending" icon="bi-hourglass-split" accent="#f59e0b" /></div>
+        <div class="col-6 col-lg-3"><app-stat-card label="Failed" [value]="r.failed" icon="bi-x-circle" accent="#ef4444" [hint]="r.failureRate + '% failure rate'" /></div>
+      </div>
+      <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">Status breakdown</div>
+        <div class="card-body"><app-donut-chart [points]="reportChart()" /></div>
+      </div>
+    } @else {
+      <div class="text-center text-muted py-5">No report data.</div>
+    }
+  }
+</div>

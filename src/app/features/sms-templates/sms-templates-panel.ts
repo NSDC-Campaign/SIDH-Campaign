@@ -1,0 +1,204 @@
+import { Component, afterNextRender, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { SmsTemplateService } from '../../core/services/sms-template.service';
+import { SmsTemplate, SmsTemplateLanguage } from '../../core/models/sms-template.models';
+
+/**
+ * Embeddable SMS template manager: create a template, author its multilingual
+ * variants, and register it with MSG91 for a DLT flow id. Rendered inside the
+ * SMS page's "Templates" tab (no page chrome of its own).
+ */
+@Component({
+  selector: 'app-sms-templates-panel',
+  imports: [FormsModule],
+  templateUrl: './sms-templates-panel.html',
+  styleUrl: './sms-templates-panel.scss',
+})
+export class SmsTemplatesPanel {
+  private readonly api = inject(SmsTemplateService);
+
+  protected readonly templates = signal<SmsTemplate[]>([]);
+  protected readonly selected = signal<SmsTemplate | null>(null);
+  protected readonly variables = signal<string[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly busy = signal(false);
+  protected readonly notice = signal<string | null>(null);
+
+  protected newTemplateName = '';
+  protected langCode = '';
+  protected langContent = '';
+
+  // MSG91 registration inputs (for the selected template).
+  protected regLanguage = 'en';
+  protected regSenderId = '';
+  protected regDltTemplateId = '';
+
+  constructor() {
+    afterNextRender(() => {
+      this.load();
+      this.api.getVariables().subscribe({ next: (r) => this.variables.set(r.data ?? []) });
+    });
+  }
+
+  protected load(): void {
+    this.loading.set(true);
+    this.api.getTemplates().subscribe({
+      next: (r) => {
+        this.templates.set(r.data ?? []);
+        this.loading.set(false);
+        const sel = this.selected();
+        if (sel) {
+          this.selected.set(this.templates().find((t) => t.templateId === sel.templateId) ?? null);
+        }
+      },
+      error: () => this.loading.set(false),
+    });
+  }
+
+  protected select(t: SmsTemplate): void {
+    this.selected.set(t);
+    this.langCode = '';
+    this.langContent = '';
+    this.regSenderId = t.senderId ?? '';
+    this.regDltTemplateId = t.dltTemplateId ?? '';
+    this.regLanguage = t.languages[0]?.language ?? 'en';
+  }
+
+  /** Registers the selected template with MSG91 so it can send through its own DLT flow. */
+  protected registerWithProvider(): void {
+    const t = this.selected();
+    if (!t) return;
+    this.busy.set(true);
+    this.api
+      .register(t.templateId, {
+        language: this.regLanguage.trim() || null,
+        senderId: this.regSenderId.trim() || null,
+        dltTemplateId: this.regDltTemplateId.trim() || null,
+      })
+      .subscribe({
+        next: (r) => {
+          this.busy.set(false);
+          if (r.success) {
+            if (r.data) this.selected.set(r.data);
+            this.flash('Template registered with MSG91.');
+            this.load();
+          } else {
+            this.flash(r.message || 'Registration failed.', true);
+          }
+        },
+        error: (e) => {
+          this.busy.set(false);
+          this.flash(e?.error?.message || 'Registration failed.', true);
+        },
+      });
+  }
+
+  protected createMaster(): void {
+    if (!this.newTemplateName.trim()) return;
+    this.busy.set(true);
+    this.api.create(this.newTemplateName.trim()).subscribe({
+      next: (r) => {
+        this.busy.set(false);
+        if (r.success) {
+          this.newTemplateName = '';
+          this.flash('Template created.');
+          if (r.data) this.selected.set(r.data);
+          this.load();
+        } else {
+          this.flash(r.message || 'Create failed.', true);
+        }
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.flash(e?.error?.message || 'Create failed.', true);
+      },
+    });
+  }
+
+  protected saveLanguage(): void {
+    const t = this.selected();
+    if (!t || !this.langCode.trim() || !this.langContent.trim()) return;
+    this.busy.set(true);
+    this.api.upsertLanguage(t.templateId, { language: this.langCode.trim(), templateContent: this.langContent, isActive: true }).subscribe({
+      next: (r) => {
+        this.busy.set(false);
+        if (r.success) {
+          if (r.data) this.selected.set(r.data);
+          this.langCode = '';
+          this.langContent = '';
+          this.flash('Language saved.');
+          this.load();
+        } else {
+          this.flash(r.message || 'Save failed.', true);
+        }
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.flash(e?.error?.message || 'Save failed.', true);
+      },
+    });
+  }
+
+  protected editLanguage(l: SmsTemplateLanguage): void {
+    this.langCode = l.language;
+    this.langContent = l.templateContent;
+  }
+
+  protected removeLanguage(l: SmsTemplateLanguage): void {
+    this.busy.set(true);
+    this.api.deleteLanguage(l.templateLanguageId).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.flash('Language removed.');
+        this.load();
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.flash(e?.error?.message || 'Delete failed.', true);
+      },
+    });
+  }
+
+  protected toggleActive(t: SmsTemplate): void {
+    this.busy.set(true);
+    this.api.update(t.templateId, t.templateName, !t.isActive).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.load();
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.flash(e?.error?.message || 'Update failed.', true);
+      },
+    });
+  }
+
+  protected removeMaster(t: SmsTemplate): void {
+    this.busy.set(true);
+    this.api.delete(t.templateId).subscribe({
+      next: (r) => {
+        this.busy.set(false);
+        if (r.success) {
+          if (this.selected()?.templateId === t.templateId) this.selected.set(null);
+          this.flash('Template deleted.');
+          this.load();
+        } else {
+          this.flash(r.message || 'Delete failed.', true);
+        }
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.flash(e?.error?.message || 'Delete failed.', true);
+      },
+    });
+  }
+
+  protected insertVariable(v: string): void {
+    this.langContent = (this.langContent || '') + `{{${v}}}`;
+  }
+
+  private flash(text: string, isError = false): void {
+    this.notice.set((isError ? '⚠ ' : '✓ ') + text);
+    setTimeout(() => this.notice.set(null), 4000);
+  }
+}

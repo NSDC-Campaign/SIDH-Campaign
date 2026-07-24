@@ -1,0 +1,54 @@
+:host {
+  display: block;
+}
+
+.campaign-detail {
+  max-width: 1300px;
+  margin-inline: auto;
+}
+
+.card {
+  border: 0;
+  border-radius: 0.9rem;
+}
+
+.card-header {
+  border-bottom: 1px solid #eef2f6;
+}
+
+.history-list {
+  max-height: 28rem;
+  overflow-y: auto;
+}
+
+.history-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #2563eb;
+  margin-top: 0.4rem;
+  flex-shrink: 0;
+}
+
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1050;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 26rem;
+  border: 0;
+}
+
+.modal-card-lg {
+  max-width: 46rem;
+  max-height: 90vh;
+  overflow-y: auto;
+}

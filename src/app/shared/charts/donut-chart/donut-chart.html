@@ -1,0 +1,36 @@
+@if (total() > 0) {
+  <div class="donut-wrap">
+    <svg viewBox="0 0 160 160" class="donut-svg" role="img" aria-label="Doughnut chart">
+      <g transform="rotate(-90 80 80)">
+        <circle cx="80" cy="80" [attr.r]="radius" class="donut-track" />
+        @for (seg of segments(); track seg.label) {
+          <circle
+            cx="80"
+            cy="80"
+            [attr.r]="radius"
+            fill="none"
+            [attr.stroke]="seg.color"
+            stroke-width="20"
+            [attr.stroke-dasharray]="seg.dashArray"
+            [attr.stroke-dashoffset]="seg.dashOffset"
+          />
+        }
+      </g>
+      <text x="80" y="74" text-anchor="middle" class="donut-total">{{ total() | number }}</text>
+      <text x="80" y="92" text-anchor="middle" class="donut-total-label">Total</text>
+    </svg>
+
+    <ul class="donut-legend list-unstyled mb-0">
+      @for (seg of segments(); track seg.label) {
+        <li class="d-flex align-items-center">
+          <span class="legend-swatch" [style.background]="seg.color"></span>
+          <span class="legend-label text-truncate">{{ seg.label }}</span>
+          <span class="legend-value ms-auto">{{ seg.value | number }}</span>
+          <span class="legend-percent text-muted">{{ seg.percent }}%</span>
+        </li>
+      }
+    </ul>
+  </div>
+} @else {
+  <div class="text-center text-muted py-4 small">No data available</div>
+}

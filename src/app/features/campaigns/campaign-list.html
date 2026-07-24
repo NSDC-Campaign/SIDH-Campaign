@@ -1,0 +1,235 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4 campaigns-page">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 fw-semibold mb-1"><i class="bi bi-megaphone text-primary me-2"></i>Campaigns</h1>
+      <p class="text-muted mb-0">Create, launch, and monitor communication campaigns.</p>
+    </div>
+    <button class="btn btn-primary" (click)="openCreate()"><i class="bi bi-plus-lg me-1"></i>New campaign</button>
+  </div>
+
+  @if (notice()) {
+    <div class="alert alert-info py-2" role="alert">{{ notice() }}</div>
+  }
+
+  <!-- Create / edit panel -->
+  @if (formOpen()) {
+    <div class="card shadow-sm mb-3 border-primary-subtle">
+      <div class="card-header bg-white fw-semibold">
+        {{ editingId() == null ? 'New campaign' : 'Edit campaign #' + editingId() }}
+      </div>
+      <div class="card-body">
+        <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="cname">Campaign name</label>
+              <input id="cname" type="text" class="form-control" formControlName="campaignName"
+                [class.is-invalid]="form.controls.campaignName.invalid && form.controls.campaignName.touched" />
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="cchannel">Channel</label>
+              <select id="cchannel" class="form-select" formControlName="channel">
+                @for (ch of channels; track ch) { <option [value]="ch">{{ ch }}</option> }
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="cform">Form</label>
+              <select id="cform" class="form-select" formControlName="formId">
+                <option [ngValue]="null">— None —</option>
+                @for (f of forms(); track f.formId) {
+                  <option [ngValue]="f.formId">{{ f.formName }}{{ f.version ? ' (' + f.version + ')' : '' }}</option>
+                }
+              </select>
+            </div>
+
+            @if (channel() === 'SMS') {
+              <div class="col-md-6">
+                <label class="form-label" for="ctemplate">SMS template</label>
+                <select id="ctemplate" class="form-select" formControlName="smsTemplateId">
+                  <option [ngValue]="null">— None —</option>
+                  @for (t of templates(); track t.templateId) {
+                    <option [ngValue]="t.templateId">{{ t.templateName }} ({{ t.languages.length }} lang)</option>
+                  }
+                </select>
+                <div class="form-text">Personalized, per-language SMS content sent on Execute. Use <code>{{ '{{FormLink}}' }}</code> for the candidate's unique tracked form link.</div>
+              </div>
+            } @else if (channel() === 'WhatsApp') {
+              <div class="col-md-6">
+                <label class="form-label">WhatsApp template</label>
+                <div class="form-control-plaintext small text-muted border rounded px-2">
+                  <i class="bi bi-info-circle me-1"></i>Chosen when you execute the campaign, on the WhatsApp page. Include a parameter set to <code>{{ '{{FormLink}}' }}</code> for the tracked form link.
+                </div>
+              </div>
+            }
+            <div class="col-md-6">
+              <label class="form-label">Target states</label>
+              <div class="border rounded p-2 state-picker">
+                <!-- Selected chips -->
+                @if ((selectedStateIds() ?? []).length > 0) {
+                  <div class="d-flex flex-wrap gap-1 mb-2">
+                    @for (id of selectedStateIds(); track id) {
+                      <span class="badge text-bg-primary d-inline-flex align-items-center gap-1">
+                        {{ stateName(id) }}
+                        <button type="button" class="btn-close btn-close-white" style="font-size:.6rem"
+                          (click)="toggleState(id)" aria-label="Remove"></button>
+                      </span>
+                    }
+                    <button type="button" class="btn btn-link btn-sm text-muted p-0 ms-1" (click)="clearStates()">Clear all</button>
+                  </div>
+                }
+                <!-- Search -->
+                <input type="text" class="form-control form-control-sm mb-2" placeholder="Search states…"
+                  [ngModel]="stateSearch()" (ngModelChange)="stateSearch.set($event)" [ngModelOptions]="{ standalone: true }" />
+                <!-- Options -->
+                <div class="state-options">
+                  @for (s of filteredStates(); track s.stateId) {
+                    <label class="d-flex align-items-center gap-2 py-1 px-1 rounded state-option">
+                      <input type="checkbox" class="form-check-input mt-0" [checked]="isStateSelected(s.stateId)"
+                        (change)="toggleState(s.stateId)" />
+                      <span>{{ s.stateName }}@if (s.languageCode) { <span class="text-muted small">· {{ s.languageCode }}</span> }</span>
+                    </label>
+                  } @empty {
+                    <div class="text-muted small px-1 py-2">No states match “{{ stateSearch() }}”.</div>
+                  }
+                </div>
+              </div>
+              <div class="form-text">Only candidates in these states receive messages (leave empty for all).</div>
+            </div>
+
+            <div class="col-12 d-flex gap-2">
+              <button type="submit" class="btn btn-success" [disabled]="saving()">
+                @if (saving()) { <span class="spinner-border spinner-border-sm me-1"></span> } @else {}Save
+              </button>
+              <button type="button" class="btn btn-outline-secondary" (click)="closeForm()">Cancel</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Filters -->
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-4">
+          <label class="form-label small mb-1">Search</label>
+          <input type="text" class="form-control form-control-sm" [(ngModel)]="query.search"
+            placeholder="Campaign name" (keyup.enter)="applyFilters()" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm" [(ngModel)]="query.status">
+            <option value="">All</option>
+            @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1">Channel</label>
+          <select class="form-select form-select-sm" [(ngModel)]="query.channel">
+            <option value="">All</option>
+            @for (ch of channels; track ch) { <option [value]="ch">{{ ch }}</option> }
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <button class="btn btn-primary btn-sm w-100" (click)="applyFilters()"><i class="bi bi-funnel me-1"></i>Filter</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th role="button" (click)="sortBy('campaignId')">ID</th>
+            <th role="button" (click)="sortBy('name')">Name</th>
+            <th role="button" (click)="sortBy('channel')">Channel</th>
+            <th role="button" (click)="sortBy('status')">Status</th>
+            <th role="button" (click)="sortBy('recipients')" class="text-end">Recipients</th>
+            <th role="button" (click)="sortBy('createdDate')">Created</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+          } @else if (error()) {
+            <tr><td colspan="7" class="text-center text-danger py-4">{{ error() }}</td></tr>
+          } @else {
+            @for (c of result()?.items ?? []; track c.campaignId) {
+              <tr>
+                <td>{{ c.campaignId }}</td>
+                <td>
+                  <a [routerLink]="['/campaigns', c.campaignId]" class="fw-medium text-decoration-none">{{ c.campaignName }}</a>
+                  <div class="small text-muted">{{ c.createdByName || 'system' }}</div>
+                </td>
+                <td>{{ c.channel }}</td>
+                <td><span class="badge" [class]="statusClass(c.status)">{{ c.status }}</span></td>
+                <td class="text-end">{{ c.recipientCount | number }}</td>
+                <td class="small">{{ c.createdDate | date: 'short' }}</td>
+                <td class="text-end text-nowrap">
+                  <a [routerLink]="['/campaigns', c.campaignId]" class="btn btn-outline-secondary btn-sm" title="Dashboard">
+                    <i class="bi bi-speedometer2"></i>
+                  </a>
+                  @if (canStart(c.status)) {
+                    <button class="btn btn-outline-success btn-sm ms-1" title="Start" [disabled]="rowBusy() === c.campaignId" (click)="start(c.campaignId)"><i class="bi bi-play-fill"></i></button>
+                  }
+                  @if (canStop(c.status)) {
+                    <button class="btn btn-outline-warning btn-sm ms-1" title="Stop" [disabled]="rowBusy() === c.campaignId" (click)="stop(c.campaignId)"><i class="bi bi-stop-fill"></i></button>
+                  }
+                  @if (canSchedule(c.status)) {
+                    <button class="btn btn-outline-info btn-sm ms-1" title="Schedule" [disabled]="rowBusy() === c.campaignId" (click)="openSchedule(c.campaignId)"><i class="bi bi-calendar-event"></i></button>
+                  }
+                  @if (canRetry(c.status)) {
+                    <button class="btn btn-outline-primary btn-sm ms-1" title="Retry" [disabled]="rowBusy() === c.campaignId" (click)="retry(c.campaignId)"><i class="bi bi-arrow-repeat"></i></button>
+                  }
+                  @if (canEdit(c.status)) {
+                    <button class="btn btn-outline-secondary btn-sm ms-1" title="Edit" (click)="openEdit(c)"><i class="bi bi-pencil"></i></button>
+                  }
+                  <button class="btn btn-outline-danger btn-sm ms-1"
+                    [title]="deleteBlockedReason(c) ?? 'Delete'"
+                    [disabled]="rowBusy() === c.campaignId || deleteBlockedReason(c) !== null"
+                    (click)="remove(c.campaignId)"><i class="bi bi-trash"></i></button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="text-center text-muted py-4">No campaigns found</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (result(); as page) {
+      <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="small text-muted">{{ page.totalCount | number }} campaign(s) · page {{ page.page }} of {{ page.totalPages || 1 }}</span>
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary" [disabled]="!page.hasPrevious" (click)="goToPage(page.page - 1)"><i class="bi bi-chevron-left"></i> Prev</button>
+          <button class="btn btn-outline-secondary" [disabled]="!page.hasNext" (click)="goToPage(page.page + 1)">Next <i class="bi bi-chevron-right"></i></button>
+        </div>
+      </div>
+    }
+  </div>
+</div>
+
+<!-- Schedule modal -->
+@if (scheduleFor() != null) {
+  <div class="modal-backdrop-custom" (click)="scheduleFor.set(null)">
+    <div class="card shadow modal-card" (click)="$event.stopPropagation()">
+      <div class="card-header bg-white fw-semibold">Schedule campaign #{{ scheduleFor() }}</div>
+      <div class="card-body">
+        <label class="form-label" for="schedDate">Run at</label>
+        <input id="schedDate" type="datetime-local" class="form-control" [(ngModel)]="scheduleDate" />
+        <p class="form-text">The campaign moves to <strong>Scheduled</strong>. (The time is captured in the audit trail.)</p>
+      </div>
+      <div class="card-footer bg-white d-flex justify-content-end gap-2">
+        <button class="btn btn-outline-secondary" (click)="scheduleFor.set(null)">Cancel</button>
+        <button class="btn btn-primary" [disabled]="!scheduleDate" (click)="confirmSchedule()">Schedule</button>
+      </div>
+    </div>
+  </div>
+}

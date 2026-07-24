@@ -1,0 +1,81 @@
+<div class="form-page">
+  <header class="form-header">
+    <div class="container d-flex align-items-center gap-2">
+      <i class="bi bi-shield-lock-fill text-primary fs-5"></i>
+      <span class="fw-semibold">SIDH</span>
+      @if (info(); as i) {
+        <span class="vr mx-2 d-none d-sm-inline"></span>
+        <span class="text-muted small d-none d-sm-inline">{{ i.campaignName }}</span>
+      }
+    </div>
+  </header>
+
+  <main class="container py-4">
+    @if (loading()) {
+      <div class="text-center text-muted py-5">
+        <div class="spinner-border text-primary mb-3" role="status"><span class="visually-hidden">Loading…</span></div>
+        <p class="mb-0">Loading your form…</p>
+      </div>
+    } @else if (error()) {
+      <div class="form-card mx-auto">
+        <div class="alert alert-danger d-flex align-items-center" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>
+          <span>{{ error() }}</span>
+        </div>
+      </div>
+    } @else if (submitted()) {
+      <div class="card shadow-sm form-card mx-auto text-center">
+        <div class="card-body p-5">
+          <div class="success-badge mb-3"><i class="bi bi-check-lg"></i></div>
+          <h1 class="h4 fw-semibold mb-2">Thank you</h1>
+          <p class="text-muted mb-0">Your response has been submitted successfully.</p>
+        </div>
+      </div>
+    } @else if (info(); as i) {
+      <div class="card shadow-sm form-card mx-auto">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+          <h1 class="h5 mb-0">{{ i.formName }}</h1>
+          @if (languages().length > 0) {
+            <div class="d-flex align-items-center gap-1">
+              <i class="bi bi-translate text-muted"></i>
+              <select class="form-select form-select-sm w-auto" [value]="currentLang()"
+                (change)="changeLanguage($any($event.target).value)" aria-label="Form language">
+                @for (l of selectableLanguages(); track l) {
+                  <option [value]="l">{{ langName(l) }}</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+        <div class="card-body">
+          @if (validationErrors().length > 0) {
+            <div class="alert alert-danger" role="alert">
+              <div class="fw-semibold mb-1"><i class="bi bi-exclamation-circle me-1"></i>Please fix the following:</div>
+              <ul class="mb-0 ps-3">
+                @for (msg of validationErrors(); track msg) {
+                  <li>{{ msg }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          <!-- Server-supplied, validated, BODY-only template injected here -->
+          <div #formHost [innerHTML]="html()"></div>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-end">
+          <button type="button" class="btn btn-primary px-4" (click)="submit()" [disabled]="submitting()">
+            @if (submitting()) {
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ t('submitting') }}
+            } @else {
+              {{ t('submit') }}
+            }
+          </button>
+        </div>
+      </div>
+    }
+  </main>
+
+  <footer class="form-footer text-center text-muted small py-3">
+    Government Communication Platform · Your responses are confidential.
+  </footer>
+</div>

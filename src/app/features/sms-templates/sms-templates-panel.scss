@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+.sms-templates {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.card {
+  border: 0;
+  border-radius: 0.9rem;
+}
+
+.card-header {
+  border-bottom: 1px solid #eef2f6;
+}
+
+.list-group-item.active-row {
+  background: color-mix(in srgb, var(--sidh-primary, #2563eb) 8%, white);
+}

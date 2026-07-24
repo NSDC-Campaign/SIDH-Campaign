@@ -1,0 +1,29 @@
+@if (hasData()) {
+  <div class="line-wrap">
+    <svg viewBox="0 0 100 40" preserveAspectRatio="none" class="line-svg" role="img" aria-label="Trend chart">
+      <defs>
+        <linearGradient [attr.id]="gradientId" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" [attr.stop-color]="color()" stop-opacity="0.28" />
+          <stop offset="100%" [attr.stop-color]="color()" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path [attr.d]="areaPath()" [attr.fill]="'url(#' + gradientId + ')'" stroke="none" />
+      <path
+        [attr.d]="linePath()"
+        fill="none"
+        [attr.stroke]="color()"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+        vector-effect="non-scaling-stroke"
+      />
+    </svg>
+    <div class="line-axis d-flex justify-content-between">
+      <span>{{ firstLabel() }}</span>
+      <span class="text-muted">peak {{ maxValue() | number }}</span>
+      <span>{{ lastLabel() }}</span>
+    </div>
+  </div>
+} @else {
+  <div class="text-center text-muted py-4 small">No activity in this period</div>
+}

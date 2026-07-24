@@ -1,0 +1,34 @@
+:host {
+  display: block;
+}
+
+.sms-page {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.card {
+  border: 0;
+  border-radius: 0.9rem;
+}
+
+.card-header {
+  border-bottom: 1px solid #eef2f6;
+}
+
+.nav-pills .nav-link {
+  color: #475569;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+}
+
+.nav-pills .nav-link.active {
+  background: var(--sidh-primary, #2563eb);
+  border-color: var(--sidh-primary, #2563eb);
+  color: #fff;
+}
+
+thead th[role='button'] {
+  user-select: none;
+  white-space: nowrap;
+}

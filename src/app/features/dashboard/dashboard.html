@@ -1,0 +1,243 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4 dashboard">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-semibold mb-1">Dashboard</h1>
+      <p class="text-muted mb-0">Communication analytics across all channels</p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="load()" [disabled]="loading()">
+      @if (loading()) {
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+      } @else {
+        <i class="bi bi-arrow-clockwise me-1"></i>
+      }
+      Refresh
+    </button>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger d-flex align-items-center" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+      <span>{{ error() }}</span>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="text-center text-muted py-5">
+      <div class="spinner-border text-primary mb-3" role="status"><span class="visually-hidden">Loading…</span></div>
+      <p class="mb-0">Loading dashboard…</p>
+    </div>
+  } @else {
+    <!-- KPI cards -->
+    @if (summary(); as s) {
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-xl-2">
+          <app-stat-card label="Campaigns" [value]="s.totalCampaigns" icon="bi-megaphone" accent="#2563eb" />
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <app-stat-card label="Recipients" [value]="s.totalRecipients" icon="bi-people" accent="#8b5cf6" />
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <app-stat-card label="SMS Sent" [value]="s.totalSmsSent" icon="bi-chat-dots" accent="#16a34a" />
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <app-stat-card label="WhatsApp" [value]="s.totalWhatsAppSent" icon="bi-whatsapp" accent="#25d366" />
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <app-stat-card label="IVRS Calls" [value]="s.totalIvrsCalls" icon="bi-telephone" accent="#f59e0b" />
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <app-stat-card
+            label="Delivery Rate"
+            [value]="s.overallDeliveryRate"
+            suffix="%"
+            icon="bi-check2-circle"
+            accent="#06b6d4"
+            hint="SMS + WhatsApp delivered"
+          />
+        </div>
+      </div>
+
+      <!-- Distribution charts -->
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-4">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Messages by channel</div>
+            <div class="card-body"><app-donut-chart [points]="s.messagesByChannel" /></div>
+          </div>
+        </div>
+        <div class="col-12 col-lg-4">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Campaigns by status</div>
+            <div class="card-body"><app-donut-chart [points]="s.campaignsByStatus" /></div>
+          </div>
+        </div>
+        <div class="col-12 col-lg-4">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Campaigns by channel</div>
+            <div class="card-body"><app-bar-chart [points]="s.campaignsByChannel" /></div>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Trend -->
+    @if (campaign(); as c) {
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Campaigns created — last 30 days</div>
+        <div class="card-body"><app-line-chart [points]="c.campaignsOverTime" color="#2563eb" /></div>
+      </div>
+    }
+
+    <!-- Channel performance -->
+    <div class="row g-3 mb-4">
+      @if (sms(); as sm) {
+        <div class="col-12 col-xl-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <span class="fw-semibold"><i class="bi bi-chat-dots text-success me-2"></i>SMS</span>
+              <span class="badge text-bg-success">{{ sm.deliveryRate }}% delivered</span>
+            </div>
+            <div class="card-body">
+              <div class="row text-center g-2 mb-3">
+                <div class="col"><div class="metric">{{ sm.totalSent | number }}</div><div class="metric-label">Sent</div></div>
+                <div class="col"><div class="metric text-success">{{ sm.delivered | number }}</div><div class="metric-label">Delivered</div></div>
+                <div class="col"><div class="metric text-warning">{{ sm.pending | number }}</div><div class="metric-label">Pending</div></div>
+                <div class="col"><div class="metric text-danger">{{ sm.failed | number }}</div><div class="metric-label">Failed</div></div>
+              </div>
+              <app-line-chart [points]="sm.overTime" color="#16a34a" />
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (whatsapp(); as wa) {
+        <div class="col-12 col-xl-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <span class="fw-semibold"><i class="bi bi-whatsapp me-2" style="color:#25d366"></i>WhatsApp</span>
+              <span class="badge text-bg-success">{{ wa.readRate }}% read</span>
+            </div>
+            <div class="card-body">
+              <div class="row text-center g-2 mb-3">
+                <div class="col"><div class="metric">{{ wa.totalSent | number }}</div><div class="metric-label">Sent</div></div>
+                <div class="col"><div class="metric text-success">{{ wa.delivered | number }}</div><div class="metric-label">Delivered</div></div>
+                <div class="col"><div class="metric text-info">{{ wa.read | number }}</div><div class="metric-label">Read</div></div>
+                <div class="col"><div class="metric text-danger">{{ wa.failed | number }}</div><div class="metric-label">Failed</div></div>
+              </div>
+              <app-line-chart [points]="wa.overTime" color="#25d366" />
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (ivrs(); as iv) {
+        <div class="col-12 col-xl-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <span class="fw-semibold"><i class="bi bi-telephone text-warning me-2"></i>IVRS</span>
+              <span class="badge text-bg-warning">{{ iv.connectRate }}% connected</span>
+            </div>
+            <div class="card-body">
+              <div class="row text-center g-2 mb-3">
+                <div class="col"><div class="metric">{{ iv.totalCalls | number }}</div><div class="metric-label">Calls</div></div>
+                <div class="col"><div class="metric text-success">{{ iv.completed | number }}</div><div class="metric-label">Completed</div></div>
+                <div class="col"><div class="metric text-danger">{{ iv.missed | number }}</div><div class="metric-label">Missed</div></div>
+                <div class="col"><div class="metric">{{ formatDuration(iv.averageDurationSeconds) }}</div><div class="metric-label">Avg time</div></div>
+              </div>
+              <app-line-chart [points]="iv.overTime" color="#f59e0b" />
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (form(); as fm) {
+        <div class="col-12 col-xl-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <span class="fw-semibold"><i class="bi bi-ui-checks text-primary me-2"></i>Forms</span>
+              <span class="badge text-bg-info">{{ fm.submissionRate }}% submitted</span>
+            </div>
+            <div class="card-body">
+              <div class="row text-center g-2 mb-3">
+                <div class="col"><div class="metric">{{ fm.totalForms | number }}</div><div class="metric-label">Forms</div></div>
+                <div class="col"><div class="metric text-success">{{ fm.totalResponses | number }}</div><div class="metric-label">Responses</div></div>
+                <div class="col"><div class="metric">{{ fm.totalFields | number }}</div><div class="metric-label">Fields</div></div>
+                <div class="col"><div class="metric">{{ fm.totalFieldEntries | number }}</div><div class="metric-label">Entries</div></div>
+              </div>
+              <app-line-chart [points]="fm.responsesOverTime" color="#8b5cf6" />
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Tables -->
+    <div class="row g-3">
+      <div class="col-12 col-xl-7">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">
+            <i class="bi bi-trophy me-2 text-warning"></i>Top campaigns
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Campaign</th>
+                  <th>Status</th>
+                  <th class="text-end">Recipients</th>
+                  <th class="text-end">Messages</th>
+                  <th class="text-end">Delivery</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of topCampaigns(); track c.campaignId) {
+                  <tr>
+                    <td>
+                      <div class="fw-medium text-truncate">{{ c.campaignName }}</div>
+                      <div class="small text-muted">{{ c.channel }} · {{ c.createdDate | date: 'mediumDate' }}</div>
+                    </td>
+                    <td><span class="badge" [class]="statusClass(c.status)">{{ c.status }}</span></td>
+                    <td class="text-end">{{ c.recipientCount | number }}</td>
+                    <td class="text-end">{{ c.totalMessages | number }}</td>
+                    <td class="text-end">{{ c.deliveryRate }}%</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="5" class="text-center text-muted py-4">No campaigns yet</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-5">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">
+            <i class="bi bi-clock-history me-2 text-secondary"></i>Recent activity
+          </div>
+          <ul class="list-group list-group-flush activity-list">
+            @for (a of activities(); track a.auditId) {
+              <li class="list-group-item d-flex gap-3 align-items-start">
+                <span class="activity-dot"></span>
+                <div class="flex-grow-1 min-w-0">
+                  <div class="text-truncate">
+                    <span class="fw-medium">{{ a.action || 'Activity' }}</span>
+                    @if (a.entityName) { <span class="text-muted">· {{ a.entityName }}</span> }
+                    @if (a.entityId) { <span class="text-muted">#{{ a.entityId }}</span> }
+                  </div>
+                  <div class="small text-muted">
+                    {{ a.userName || 'System' }} · {{ a.createdDate | date: 'short' }}
+                  </div>
+                </div>
+              </li>
+            } @empty {
+              <li class="list-group-item text-center text-muted py-4">No recent activity</li>
+            }
+          </ul>
+        </div>
+      </div>
+    </div>
+  }
+</div>

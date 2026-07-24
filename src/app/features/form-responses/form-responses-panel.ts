@@ -1,0 +1,176 @@
+import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { FormsAdminService } from '../../core/services/forms-admin.service';
+import { FormResponsesService } from '../../core/services/form-responses.service';
+import { FormMetadata } from '../../core/models/admin-form.models';
+import {
+  FormFieldOptions,
+  FormResponseFilter,
+  FormResponseRow,
+  FormResponseSchema,
+  FormResponseStats,
+} from '../../core/models/form-response.models';
+
+/**
+ * Browse stored form submissions with dynamic, per-form filters. Embedded as the
+ * "Responses" tab of the Forms page (no page chrome of its own).
+ *
+ * Because each form can carry different inputs, the columns and the filter
+ * controls are generated at runtime from the form's response schema (the
+ * distinct submitted fields and their values). No candidate PII is stored —
+ * rows are keyed by the candidate's ReferenceId; any personal detail shown
+ * here is only what the candidate themselves submitted into the form.
+ */
+@Component({
+  selector: 'app-form-responses-panel',
+  imports: [FormsModule, DatePipe],
+  templateUrl: './form-responses-panel.html',
+  styleUrl: './form-responses-panel.scss',
+})
+export class FormResponsesPanel {
+  private readonly formsApi = inject(FormsAdminService);
+  private readonly api = inject(FormResponsesService);
+
+  protected readonly forms = signal<FormMetadata[]>([]);
+  protected readonly selectedFormId = signal<number | null>(null);
+  protected readonly schema = signal<FormResponseSchema | null>(null);
+  protected readonly rows = signal<FormResponseRow[]>([]);
+  protected readonly stats = signal<FormResponseStats | null>(null);
+
+  protected readonly loadingForms = signal(true);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  // Dynamic filter state: field name → selected value ('' = any).
+  protected readonly filterValues = signal<Record<string, string>>({});
+  protected search = '';
+
+  // Paging.
+  protected readonly page = signal(1);
+  protected readonly pageSize = 20;
+  protected readonly totalCount = signal(0);
+  protected readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
+
+  protected readonly fields = computed<FormFieldOptions[]>(() => this.schema()?.fields ?? []);
+  protected readonly columns = computed<string[]>(() => this.fields().map((f) => f.field));
+  protected readonly completionPct = computed(() => Math.round((this.stats()?.completionRate ?? 0) * 100));
+
+  /** Whether any per-field filter or search is currently active (method, since `search` isn't a signal). */
+  protected filtersActive(): boolean {
+    const anyField = Object.values(this.filterValues()).some((v) => v !== '' && v != null);
+    return anyField || this.search.trim().length > 0;
+  }
+
+  constructor() {
+    afterNextRender(() => this.loadForms());
+  }
+
+  private loadForms(): void {
+    this.loadingForms.set(true);
+    this.formsApi.getForms().subscribe({
+      next: (r) => {
+        this.forms.set(r.data ?? []);
+        this.loadingForms.set(false);
+      },
+      error: () => {
+        this.error.set('Could not load forms.');
+        this.loadingForms.set(false);
+      },
+    });
+  }
+
+  protected onFormChange(value: string): void {
+    const formId = value ? Number(value) : null;
+    this.selectedFormId.set(formId);
+    this.schema.set(null);
+    this.rows.set([]);
+    this.stats.set(null);
+    this.filterValues.set({});
+    this.search = '';
+    this.page.set(1);
+    this.totalCount.set(0);
+    if (formId == null) return;
+    this.loadSchema(formId);
+  }
+
+  private loadSchema(formId: number): void {
+    this.api.getSchema(formId).subscribe({
+      next: (r) => {
+        this.schema.set(r.data ?? null);
+        this.runQuery();
+      },
+      error: () => this.error.set('Could not load form fields.'),
+    });
+  }
+
+  protected setFilter(field: string, value: string): void {
+    this.filterValues.update((prev) => ({ ...prev, [field]: value }));
+  }
+
+  protected applyFilters(): void {
+    this.page.set(1);
+    this.runQuery();
+  }
+
+  protected resetFilters(): void {
+    this.filterValues.set({});
+    this.search = '';
+    this.page.set(1);
+    this.runQuery();
+  }
+
+  protected goToPage(next: number): void {
+    if (next < 1 || next > this.totalPages()) return;
+    this.page.set(next);
+    this.runQuery();
+  }
+
+  private runQuery(): void {
+    const formId = this.selectedFormId();
+    if (formId == null) return;
+
+    const values = this.filterValues();
+    const filters: FormResponseFilter[] = Object.entries(values)
+      .filter(([, v]) => v !== '' && v != null)
+      .map(([field, value]) => ({ field, value }));
+
+    const request = {
+      filters,
+      search: this.search.trim() || null,
+      page: this.page(),
+      pageSize: this.pageSize,
+    };
+
+    this.loading.set(true);
+    this.error.set(null);
+    this.api.query(formId, request).subscribe({
+      next: (r) => {
+        this.rows.set(r.data?.items ?? []);
+        this.totalCount.set(r.data?.totalCount ?? 0);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Could not load responses.');
+        this.loading.set(false);
+      },
+    });
+
+    // Completion dashboard runs alongside the list and reflects the same filters.
+    this.api.stats(formId, { ...request, page: 1 }).subscribe({
+      next: (r) => this.stats.set(r.data ?? null),
+      error: () => this.stats.set(null),
+    });
+  }
+
+  /** Bar width (%) for a value's share of the largest bar in its field. */
+  protected barWidth(count: number, values: { count: number }[]): number {
+    const max = values.reduce((m, v) => Math.max(m, v.count), 0);
+    return max > 0 ? Math.round((count / max) * 100) : 0;
+  }
+
+  protected cellValue(row: FormResponseRow, field: string): string {
+    const v = row.values[field];
+    return v == null || v === '' ? '—' : v;
+  }
+}

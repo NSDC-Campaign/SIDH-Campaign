@@ -1,0 +1,113 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4 forms-admin">
+  <div class="mb-3">
+    <h1 class="h3 fw-semibold mb-1"><i class="bi bi-file-earmark-code text-primary me-2"></i>Forms</h1>
+    <p class="text-muted mb-0">Manage form templates and review the responses candidates submit.</p>
+  </div>
+
+  <ul class="nav nav-pills mb-4 gap-2">
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'definitions'" (click)="tab.set('definitions')">
+        <i class="bi bi-file-earmark-code me-1"></i>Definitions
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'responses'" (click)="tab.set('responses')">
+        <i class="bi bi-clipboard-data me-1"></i>Responses
+      </button>
+    </li>
+  </ul>
+
+  @if (tab() === 'definitions') {
+    @if (notice()) {
+      <div class="alert alert-info py-2" role="alert">{{ notice() }}</div>
+    }
+
+    <!-- Upload -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold">Upload a template</div>
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label" for="file">HTML file (.html, max 2 MB)</label>
+          <input id="file" type="file" accept=".html,text/html" class="form-control" (change)="onFileSelected($event)" />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="fname">Form name</label>
+          <input id="fname" type="text" class="form-control" [(ngModel)]="uploadName" />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="fdesc">Description</label>
+          <input id="fdesc" type="text" class="form-control" [(ngModel)]="uploadDescription" />
+        </div>
+        <div class="col-md-1">
+          <label class="form-label" for="fver">Version</label>
+          <input id="fver" type="text" class="form-control" [(ngModel)]="uploadVersion" placeholder="v1" />
+        </div>
+        <div class="col-md-1">
+          <button class="btn btn-primary w-100" (click)="upload()" [disabled]="uploading()">
+            @if (uploading()) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="bi bi-upload"></i> }
+          </button>
+        </div>
+      </div>
+      <div class="form-text mt-2">
+        The file must be BODY-only markup (no &lt;html&gt;/&lt;head&gt;/&lt;body&gt;, no &lt;script&gt;, no inline JS, no external CSS/JS). Use Bootstrap classes and <code>data-*</code> attributes for behaviour.
+      </div>
+    </div>
+  </div>
+
+  <!-- List -->
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>ID</th><th>Name</th><th>Version</th><th>File</th><th>Status</th><th>Created</th><th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+          } @else {
+            @for (f of forms(); track f.formId) {
+              <tr>
+                <td>{{ f.formId }}</td>
+                <td>
+                  <div class="fw-medium">{{ f.formName }}</div>
+                  @if (f.description) { <div class="small text-muted text-truncate">{{ f.description }}</div> }
+                </td>
+                <td>{{ f.version || '—' }}</td>
+                <td class="small font-monospace">{{ f.htmlFile }}</td>
+                <td>
+                  @if (f.isActive) { <span class="badge text-bg-success">Active</span> }
+                  @else { <span class="badge text-bg-secondary">Inactive</span> }
+                </td>
+                <td class="small">{{ f.createdDate | date: 'short' }}</td>
+                <td class="text-end text-nowrap">
+                  <a class="btn btn-outline-secondary btn-sm" [href]="previewUrl(f.htmlFile)" target="_blank" rel="noopener" title="Preview raw template">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                  <button class="btn btn-outline-secondary btn-sm ms-1" [disabled]="busy() === f.formId" (click)="toggleActive(f)"
+                    [title]="f.isActive ? 'Deactivate' : 'Activate'">
+                    <i class="bi" [class.bi-toggle-on]="f.isActive" [class.bi-toggle-off]="!f.isActive"></i>
+                  </button>
+                  <button class="btn btn-outline-danger btn-sm ms-1" [disabled]="busy() === f.formId" (click)="remove(f)" title="Delete">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="text-center text-muted py-4">No forms uploaded yet</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+  }
+
+  @if (tab() === 'responses') {
+    <app-form-responses-panel />
+  }
+</div>

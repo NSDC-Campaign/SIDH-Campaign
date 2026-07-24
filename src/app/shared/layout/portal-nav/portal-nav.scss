@@ -1,0 +1,15 @@
+:host {
+  display: block;
+}
+
+.nav-link {
+  border-radius: 0.5rem;
+  color: #475569;
+  font-size: 0.9rem;
+}
+
+.nav-link.active {
+  background: color-mix(in srgb, var(--sidh-primary, #2563eb) 12%, white);
+  color: var(--sidh-primary, #2563eb);
+  font-weight: 500;
+}

@@ -1,0 +1,53 @@
+<nav class="navbar navbar-expand bg-white border-bottom shadow-sm sticky-top">
+  <div class="container-fluid px-3 px-lg-4">
+    <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" routerLink="/dashboard">
+      <i class="bi bi-shield-lock-fill text-primary"></i>
+      SIDH
+    </a>
+
+    <ul class="navbar-nav flex-row gap-1 me-auto ms-3">
+      <li class="nav-item">
+        <a class="nav-link px-2 px-sm-3" routerLink="/dashboard" routerLinkActive="active">
+          <i class="bi bi-speedometer2 me-1"></i><span class="d-none d-sm-inline">Dashboard</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link px-2 px-sm-3" routerLink="/campaigns" routerLinkActive="active">
+          <i class="bi bi-megaphone me-1"></i><span class="d-none d-sm-inline">Campaigns</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link px-2 px-sm-3" routerLink="/sms" routerLinkActive="active">
+          <i class="bi bi-chat-dots me-1"></i><span class="d-none d-sm-inline">SMS</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link px-2 px-sm-3" routerLink="/whatsapp" routerLinkActive="active">
+          <i class="bi bi-whatsapp me-1"></i><span class="d-none d-sm-inline">WhatsApp</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link px-2 px-sm-3" routerLink="/forms" routerLinkActive="active">
+          <i class="bi bi-file-earmark-code me-1"></i><span class="d-none d-sm-inline">Forms</span>
+        </a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link px-2 px-sm-3" routerLink="/candidates" routerLinkActive="active">
+          <i class="bi bi-people me-1"></i><span class="d-none d-sm-inline">Candidates</span>
+        </a>
+      </li>
+    </ul>
+
+    <div class="d-flex align-items-center gap-2 gap-sm-3">
+      <span class="text-muted small d-none d-md-inline">
+        <i class="bi bi-person-circle me-1"></i>{{ user()?.fullName || user()?.userName }}
+      </span>
+      <a routerLink="/change-password" class="btn btn-outline-secondary btn-sm" title="Change password">
+        <i class="bi bi-shield-lock"></i>
+      </a>
+      <button type="button" class="btn btn-outline-danger btn-sm" (click)="logout()">
+        <i class="bi bi-box-arrow-right me-1"></i><span class="d-none d-sm-inline">Logout</span>
+      </button>
+    </div>
+  </div>
+</nav>

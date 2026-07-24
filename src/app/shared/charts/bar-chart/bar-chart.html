@@ -1,0 +1,17 @@
+@if (bars().length > 0) {
+  <div class="bar-list">
+    @for (bar of bars(); track bar.label) {
+      <div class="bar-row">
+        <div class="bar-head">
+          <span class="bar-label text-truncate">{{ bar.label }}</span>
+          <span class="bar-value">{{ bar.value | number }}</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" [style.width.%]="bar.widthPercent" [style.background]="bar.color"></div>
+        </div>
+      </div>
+    }
+  </div>
+} @else {
+  <div class="text-center text-muted py-4 small">No data available</div>
+}

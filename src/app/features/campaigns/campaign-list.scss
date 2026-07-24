@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+.campaigns-page {
+  max-width: 1300px;
+  margin-inline: auto;
+}
+
+.card {
+  border: 0;
+  border-radius: 0.9rem;
+}
+
+.card-header {
+  border-bottom: 1px solid #eef2f6;
+}
+
+thead th[role='button'] {
+  user-select: none;
+  white-space: nowrap;
+}
+
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1050;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 26rem;
+  border: 0;
+}
+
+.state-picker {
+  background: #fff;
+}
+
+.state-options {
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.state-option {
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--sidh-primary, #2563eb) 8%, white);
+  }
+}

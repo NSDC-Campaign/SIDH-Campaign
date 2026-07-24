@@ -1,0 +1,38 @@
+:host {
+  display: block;
+}
+
+.wa-page {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.card {
+  border: 0;
+  border-radius: 0.9rem;
+}
+
+.card-header {
+  border-bottom: 1px solid #eef2f6;
+}
+
+.nav-pills .nav-link {
+  color: #475569;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+}
+
+.nav-pills .nav-link.active {
+  background: #25d366;
+  border-color: #25d366;
+  color: #fff;
+}
+
+.template-preview {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 0.6rem;
+  padding: 0.75rem 1rem;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+}

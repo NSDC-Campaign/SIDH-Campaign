@@ -1,0 +1,183 @@
+<div class="sms-templates">
+  <p class="text-muted small mb-3">
+    Create multilingual, personalized SMS templates and register them with MSG91. A campaign picks one; each candidate gets the variant for their state's language.
+  </p>
+
+  @if (notice()) {
+    <div class="alert alert-info py-2" role="alert">{{ notice() }}</div>
+  }
+
+  <!-- Create master -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-6">
+          <label class="form-label" for="tname">New template name</label>
+          <input id="tname" type="text" class="form-control" [(ngModel)]="newTemplateName" placeholder="e.g. Registration" />
+        </div>
+        <div class="col-md-2">
+          <button class="btn btn-primary w-100" (click)="createMaster()" [disabled]="busy()">
+            <i class="bi bi-plus-lg me-1"></i>Create
+          </button>
+        </div>
+        <div class="col-md-4">
+          <div class="small text-muted">
+            Approved variables:
+            @for (v of variables(); track v) { <code class="me-1">{{ '{{' + v + '}}' }}</code> }
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <!-- Templates list -->
+    <div class="col-12 col-lg-4">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-white fw-semibold">Templates</div>
+        <ul class="list-group list-group-flush">
+          @if (loading()) {
+            <li class="list-group-item text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></li>
+          } @else {
+            @for (t of templates(); track t.templateId) {
+              <li class="list-group-item d-flex align-items-center gap-2"
+                [class.active-row]="selected()?.templateId === t.templateId" role="button" (click)="select(t)">
+                <div class="flex-grow-1">
+                  <div class="fw-medium">{{ t.templateName }}</div>
+                  <div class="small text-muted">
+                    {{ t.languages.length }} language(s)
+                    @if (t.isRegisteredWithProvider) {
+                      <span class="badge text-bg-success-subtle text-success border border-success-subtle ms-1" title="Registered with MSG91">
+                        <i class="bi bi-patch-check-fill"></i> MSG91
+                      </span>
+                    } @else {
+                      <span class="badge text-bg-light text-muted ms-1" title="Not registered with MSG91">
+                        <i class="bi bi-patch-exclamation"></i> Unregistered
+                      </span>
+                    }
+                  </div>
+                </div>
+                @if (t.isActive) { <span class="badge text-bg-success">Active</span> }
+                @else { <span class="badge text-bg-secondary">Inactive</span> }
+                <button class="btn btn-outline-secondary btn-sm" (click)="toggleActive(t); $event.stopPropagation()" [disabled]="busy()" title="Toggle active">
+                  <i class="bi" [class.bi-toggle-on]="t.isActive" [class.bi-toggle-off]="!t.isActive"></i>
+                </button>
+                <button class="btn btn-outline-danger btn-sm" (click)="removeMaster(t); $event.stopPropagation()" [disabled]="busy()" title="Delete">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </li>
+            } @empty {
+              <li class="list-group-item text-center text-muted py-4">No templates yet</li>
+            }
+          }
+        </ul>
+      </div>
+    </div>
+
+    <!-- Language editor -->
+    <div class="col-12 col-lg-8">
+      @if (selected(); as t) {
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">
+            <i class="bi bi-translate me-2 text-primary"></i>{{ t.templateName }} — languages
+          </div>
+          <div class="card-body">
+            <!-- MSG91 registration -->
+            <div class="border rounded p-3 mb-3 bg-body-tertiary">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <i class="bi bi-cloud-arrow-up text-primary"></i>
+                <span class="fw-semibold">MSG91 registration</span>
+                @if (t.isRegisteredWithProvider) {
+                  <span class="badge text-bg-success ms-auto">{{ t.msg91Status || 'Registered' }}</span>
+                } @else {
+                  <span class="badge text-bg-secondary ms-auto">Not registered</span>
+                }
+              </div>
+
+              @if (t.isRegisteredWithProvider) {
+                <dl class="row mb-2 small">
+                  <dt class="col-4 col-sm-3 text-muted fw-normal">Template id</dt>
+                  <dd class="col-8 col-sm-9 font-monospace text-truncate mb-1">{{ t.msg91TemplateId }}</dd>
+                  @if (t.dltTemplateId) {
+                    <dt class="col-4 col-sm-3 text-muted fw-normal">DLT id</dt>
+                    <dd class="col-8 col-sm-9 font-monospace mb-1">{{ t.dltTemplateId }}</dd>
+                  }
+                  @if (t.senderId) {
+                    <dt class="col-4 col-sm-3 text-muted fw-normal">Sender</dt>
+                    <dd class="col-8 col-sm-9 mb-0">{{ t.senderId }}</dd>
+                  }
+                </dl>
+                <p class="small text-muted mb-2">Sends now use this template's own MSG91 flow. Re-submit to update it.</p>
+              } @else {
+                <p class="small text-muted mb-2">Register this template with MSG91 to send it through its own DLT flow.</p>
+              }
+
+              <div class="row g-2 align-items-end">
+                <div class="col-4 col-md-3">
+                  <label class="form-label small mb-1" for="regLang">Language</label>
+                  <input id="regLang" type="text" class="form-control form-control-sm" [(ngModel)]="regLanguage" placeholder="en" />
+                </div>
+                <div class="col-8 col-md-4">
+                  <label class="form-label small mb-1" for="regDlt">DLT template id <span class="text-muted">(optional)</span></label>
+                  <input id="regDlt" type="text" class="form-control form-control-sm" [(ngModel)]="regDltTemplateId" placeholder="DLT approved id" />
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label small mb-1" for="regSender">Sender <span class="text-muted">(optional)</span></label>
+                  <input id="regSender" type="text" class="form-control form-control-sm" [(ngModel)]="regSenderId" placeholder="e.g. SIDHIN" />
+                </div>
+                <div class="col-6 col-md-2">
+                  <button class="btn btn-primary btn-sm w-100" (click)="registerWithProvider()" [disabled]="busy()">
+                    <i class="bi bi-cloud-arrow-up me-1"></i>{{ t.isRegisteredWithProvider ? 'Update' : 'Register' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Existing variants -->
+            @for (l of t.languages; track l.templateLanguageId) {
+              <div class="border rounded p-2 mb-2 d-flex align-items-start gap-2">
+                <span class="badge text-bg-light text-uppercase">{{ l.language }}</span>
+                <div class="flex-grow-1 small">{{ l.templateContent }}</div>
+                <button class="btn btn-outline-secondary btn-sm" (click)="editLanguage(l)" title="Edit"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-outline-danger btn-sm" (click)="removeLanguage(l)" [disabled]="busy()" title="Remove"><i class="bi bi-trash"></i></button>
+              </div>
+            } @empty {
+              <p class="text-muted small">No language variants yet — add one below.</p>
+            }
+
+            <hr />
+
+            <!-- Add / edit variant -->
+            <div class="row g-2">
+              <div class="col-md-3">
+                <label class="form-label" for="lcode">Language code</label>
+                <input id="lcode" type="text" class="form-control" [(ngModel)]="langCode" placeholder="en / hi / mr / pa" />
+              </div>
+              <div class="col-md-9">
+                <label class="form-label d-flex justify-content-between" for="lcontent">
+                  <span>Content</span>
+                  <span>
+                    @for (v of variables(); track v) {
+                      <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1 me-1" (click)="insertVariable(v)">{{ v }}</button>
+                    }
+                  </span>
+                </label>
+                <textarea id="lcontent" rows="3" class="form-control" [(ngModel)]="langContent"
+                  placeholder="Hi {{ '{{CandidateName}}' }}, ... {{ '{{FormLink}}' }}"></textarea>
+              </div>
+              <div class="col-12">
+                <button class="btn btn-success" (click)="saveLanguage()" [disabled]="busy()">
+                  <i class="bi bi-save me-1"></i>Save language
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <div class="card shadow-sm h-100">
+          <div class="card-body text-center text-muted py-5">Select a template to manage its language variants.</div>
+        </div>
+      }
+    </div>
+  </div>
+</div>

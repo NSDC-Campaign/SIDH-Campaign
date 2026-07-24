@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.donut-svg {
+  width: 130px;
+  height: 130px;
+  flex-shrink: 0;
+}
+
+.donut-track {
+  fill: none;
+  stroke: #eef2f6;
+  stroke-width: 20;
+}
+
+.donut-total {
+  font-size: 1.4rem;
+  font-weight: 600;
+  fill: #1e293b;
+}
+
+.donut-total-label {
+  font-size: 0.7rem;
+  fill: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.donut-legend {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.donut-legend li {
+  font-size: 0.82rem;
+  gap: 0.5rem;
+}
+
+.legend-swatch {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.2rem;
+  flex-shrink: 0;
+}
+
+.legend-label {
+  min-width: 0;
+}
+
+.legend-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.legend-percent {
+  font-size: 0.72rem;
+  min-width: 2.6rem;
+  text-align: right;
+}

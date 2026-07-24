@@ -1,0 +1,474 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4 wa-page">
+  <div class="mb-3">
+    <h1 class="h3 fw-semibold mb-1"><i class="bi bi-whatsapp me-2" style="color:#25d366"></i>WhatsApp Business</h1>
+    <p class="text-muted mb-0">Send template messages, look up status, and review delivery.</p>
+  </div>
+
+  <ul class="nav nav-pills mb-4 gap-2">
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'send'" (click)="setTab('send')"><i class="bi bi-send me-1"></i>Send</button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'templates'" (click)="setTab('templates')"><i class="bi bi-file-earmark-plus me-1"></i>Add template</button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'logs'" (click)="setTab('logs')"><i class="bi bi-list-ul me-1"></i>Logs</button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'status'" (click)="setTab('status')"><i class="bi bi-search me-1"></i>Status lookup</button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" [class.active]="tab() === 'report'" (click)="setTab('report')"><i class="bi bi-graph-up me-1"></i>Delivery report</button>
+    </li>
+  </ul>
+
+  <!-- ============================= SEND ============================= -->
+  @if (tab() === 'send') {
+    <div class="row g-4">
+      <div class="col-12 col-lg-7">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white fw-semibold">Send a template message</div>
+          <div class="card-body">
+            @if (sendResult(); as r) {
+              <div class="alert alert-success" role="alert">
+                <i class="bi bi-check-circle-fill me-2"></i>
+                Logged as #{{ r.whatsAppLogId }} — status <strong>{{ r.deliveryStatus }}</strong>
+                @if (r.messageId) { · <code>{{ r.messageId }}</code> }
+              </div>
+            }
+            @if (sendError()) {
+              <div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ sendError() }}</div>
+            }
+
+            <form [formGroup]="sendForm" (ngSubmit)="submitSend()" novalidate>
+              <div class="row g-3">
+                <div class="col-sm-6">
+                  <label class="form-label" for="wcampaign">Campaign ID</label>
+                  <input id="wcampaign" type="number" min="1" class="form-control" formControlName="campaignId"
+                    [class.is-invalid]="sendForm.controls.campaignId.invalid && sendForm.controls.campaignId.touched" />
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label" for="wref">Candidate reference (SIDH)</label>
+                  <input id="wref" type="text" class="form-control" formControlName="referenceId"
+                    placeholder="e.g. SIDH candidate id"
+                    [class.is-invalid]="sendForm.controls.referenceId.invalid && sendForm.controls.referenceId.touched" />
+                  <div class="form-text">The number is resolved from SIDH — no phone number is entered or stored.</div>
+                </div>
+                <div class="col-12">
+                  <label class="form-label" for="wtemplate">Template</label>
+                  <select id="wtemplate" class="form-select" formControlName="templateName" (change)="onTemplateChange()"
+                    [class.is-invalid]="sendForm.controls.templateName.invalid && sendForm.controls.templateName.touched">
+                    <option value="">
+                      {{ templatesLoading() ? 'Loading templates…' : 'Select a template' }}
+                    </option>
+                    @for (t of templates(); track t.name + t.languageCode) {
+                      <option [value]="t.name">{{ t.name }} ({{ t.languageCode }}) · {{ t.category }}</option>
+                    }
+                  </select>
+                </div>
+
+                @if (selectedTemplate(); as tpl) {
+                  @for (p of params(); track $index) {
+                    <div class="col-sm-6">
+                      <label class="form-label small">Parameter {{ $index + 1 }} <span class="text-muted">(placeholder {{ $index + 1 }})</span></label>
+                      <input type="text" class="form-control" [value]="p"
+                        (input)="updateParam($index, $any($event.target).value)" />
+                    </div>
+                  }
+                  <div class="col-12">
+                    <div class="template-preview">
+                      <div class="small text-muted mb-1"><i class="bi bi-eye me-1"></i>Preview</div>
+                      {{ preview() }}
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <div class="mt-4">
+                <button type="submit" class="btn btn-success" [disabled]="sending()">
+                  @if (sending()) {
+                    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…
+                  } @else {
+                    <i class="bi bi-send me-1"></i>Send message
+                  }
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-5">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">Approved templates</div>
+          <ul class="list-group list-group-flush">
+            @for (t of templates(); track t.name + t.languageCode) {
+              <li class="list-group-item">
+                <div class="d-flex justify-content-between">
+                  <span class="fw-medium">{{ t.name }}</span>
+                  <span class="badge text-bg-light">{{ t.category }}</span>
+                </div>
+                <div class="small text-muted">{{ t.body }}</div>
+              </li>
+            } @empty {
+              <li class="list-group-item text-muted small">
+                {{ templatesLoading() ? 'Loading…' : 'No templates available.' }}
+              </li>
+            }
+          </ul>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================== TEMPLATES ========================= -->
+  @if (tab() === 'templates') {
+    <div class="row g-4">
+      <div class="col-12 col-lg-8">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white fw-semibold">Create a WhatsApp template</div>
+          <div class="card-body">
+            @if (createResult(); as res) {
+              <div class="alert alert-info" role="alert">
+                <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-2"></i>Submitted “{{ res.name }}” for approval</div>
+                <ul class="mb-0 small">
+                  @for (l of res.languages; track l.languageCode) {
+                    <li>
+                      <span class="text-uppercase fw-medium">{{ l.languageCode }}</span> —
+                      @if (l.success) {
+                        <span class="text-success">{{ l.status || 'PENDING' }}</span>
+                        @if (l.templateId) { · <code>{{ l.templateId }}</code> }
+                      } @else {
+                        <span class="text-danger">{{ l.errorMessage || 'rejected' }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+            @if (createError()) {
+              <div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ createError() }}</div>
+            }
+
+            <div class="row g-3 mb-3">
+              <div class="col-sm-8">
+                <label class="form-label" for="ctName">Template name</label>
+                <input id="ctName" type="text" class="form-control" [(ngModel)]="ctName" placeholder="e.g. registration_reminder" />
+                <div class="form-text">Lowercase letters, numbers and underscores.</div>
+              </div>
+              <div class="col-sm-4">
+                <label class="form-label" for="ctCat">Category</label>
+                <select id="ctCat" class="form-select" [(ngModel)]="ctCategory">
+                  <option value="UTILITY">Utility</option>
+                  <option value="MARKETING">Marketing</option>
+                  <option value="AUTHENTICATION">Authentication</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Language variants -->
+            @for (lang of ctLanguages; track $index) {
+              <div class="border rounded p-3 mb-3">
+                <div class="d-flex align-items-center mb-2">
+                  <span class="fw-semibold"><i class="bi bi-translate me-2 text-primary"></i>Language {{ $index + 1 }}</span>
+                  <span class="badge text-bg-light ms-2">{{ paramCount(lang.body) }} param(s)</span>
+                  @if (ctLanguages.length > 1) {
+                    <button type="button" class="btn btn-outline-danger btn-sm ms-auto" (click)="removeLanguage($index)" title="Remove language">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  }
+                </div>
+                <div class="row g-2">
+                  <div class="col-sm-3">
+                    <label class="form-label small mb-1">Language code</label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="lang.languageCode" placeholder="en / hi / mr" />
+                  </div>
+                  <div class="col-sm-9">
+                    <label class="form-label small mb-1">Header <span class="text-muted">(optional)</span></label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="lang.header" maxlength="60" />
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label small mb-1">Body <span class="text-muted">— use {{ '{{1}}' }}, {{ '{{2}}' }}, … for dynamic params</span></label>
+                    <textarea rows="3" class="form-control form-control-sm" [(ngModel)]="lang.body"
+                      placeholder="Hi {{ '{{1}}' }}, your registration for {{ '{{2}}' }} is pending. {{ '{{3}}' }}"></textarea>
+                  </div>
+                  <div class="col-sm-6">
+                    <label class="form-label small mb-1">Footer <span class="text-muted">(optional)</span></label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="lang.footer" maxlength="60" />
+                  </div>
+                  <div class="col-sm-6">
+                    <label class="form-label small mb-1">Sample values <span class="text-muted">(comma-separated)</span></label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="lang.example" placeholder="Asha, Haryana, https://…" />
+                  </div>
+                </div>
+              </div>
+            }
+
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="addLanguage()">
+                <i class="bi bi-plus-lg me-1"></i>Add language
+              </button>
+              <button type="button" class="btn btn-success ms-auto" (click)="submitCreate()" [disabled]="creating()">
+                @if (creating()) {
+                  <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Submitting…
+                } @else {
+                  <i class="bi bi-cloud-arrow-up me-1"></i>Submit for approval
+                }
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-4">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+            <span>Existing templates</span>
+            <button class="btn btn-outline-secondary btn-sm" (click)="loadTemplates()" [disabled]="templatesLoading()" title="Refresh">
+              <i class="bi bi-arrow-clockwise"></i>
+            </button>
+          </div>
+          <ul class="list-group list-group-flush">
+            @for (t of templates(); track t.name + t.languageCode) {
+              <li class="list-group-item">
+                <div class="d-flex justify-content-between">
+                  <span class="fw-medium">{{ t.name }} <span class="text-muted small">({{ t.languageCode }})</span></span>
+                  <span class="badge text-bg-light">{{ t.category }}</span>
+                </div>
+                <div class="small text-muted">{{ t.body }}</div>
+              </li>
+            } @empty {
+              <li class="list-group-item text-muted small">
+                {{ templatesLoading() ? 'Loading…' : 'No templates yet.' }}
+              </li>
+            }
+          </ul>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ============================= LOGS ============================ -->
+  @if (tab() === 'logs') {
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-1">Search</label>
+            <input type="text" class="form-control form-control-sm" [(ngModel)]="logQuery.search"
+              placeholder="Reference, message id, template" (keyup.enter)="applyLogFilters()" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Status</label>
+            <select class="form-select form-select-sm" [(ngModel)]="logQuery.status">
+              <option value="">All</option>
+              <option value="Sent">Sent</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Read">Read</option>
+              <option value="Pending">Pending</option>
+              <option value="Failed">Failed</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Template</label>
+            <input type="text" class="form-control form-control-sm" [(ngModel)]="logQuery.templateName" />
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="form-label small mb-1">Campaign</label>
+            <input type="number" class="form-control form-control-sm" [(ngModel)]="logQuery.campaignId" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">From</label>
+            <input type="date" class="form-control form-control-sm" [(ngModel)]="logQuery.fromDate" />
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="form-label small mb-1">To</label>
+            <input type="date" class="form-control form-control-sm" [(ngModel)]="logQuery.toDate" />
+          </div>
+          <div class="col-6 col-md-1">
+            <button class="btn btn-primary btn-sm w-100" (click)="applyLogFilters()" title="Apply filters">
+              <i class="bi bi-funnel"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th role="button" (click)="sortLogs('whatsAppLogId')">ID</th>
+              <th>Campaign</th>
+              <th>Reference</th>
+              <th>Template</th>
+              <th role="button" (click)="sortLogs('status')">Status</th>
+              <th role="button" (click)="sortLogs('sentDate')">Sent</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (logsLoading()) {
+              <tr><td colspan="7" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+            } @else if (logsError()) {
+              <tr><td colspan="7" class="text-center text-danger py-4">{{ logsError() }}</td></tr>
+            } @else {
+              @for (log of logs()?.items ?? []; track log.whatsAppLogId) {
+                <tr>
+                  <td>{{ log.whatsAppLogId }}</td>
+                  <td>
+                    <div class="text-truncate">{{ log.campaignName || '—' }}</div>
+                    <div class="small text-muted">#{{ log.campaignId }}</div>
+                  </td>
+                  <td class="small">{{ log.referenceId }}</td>
+                  <td class="small">{{ log.templateName || '—' }}</td>
+                  <td><span class="badge" [class]="statusClass(log.deliveryStatus)">{{ log.deliveryStatus || '—' }}</span></td>
+                  <td class="small">{{ log.sentDate ? (log.sentDate | date: 'short') : '—' }}</td>
+                  <td class="text-end text-nowrap">
+                    <button class="btn btn-outline-secondary btn-sm" title="Refresh status"
+                      [disabled]="rowBusy() === log.whatsAppLogId" (click)="refreshRowStatus(log.whatsAppLogId)">
+                      <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                    @if (isFailed(log.deliveryStatus)) {
+                      <button class="btn btn-outline-primary btn-sm ms-1" title="Retry"
+                        [disabled]="rowBusy() === log.whatsAppLogId" (click)="retryRow(log.whatsAppLogId)">
+                        <i class="bi bi-arrow-repeat"></i>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="text-center text-muted py-4">No WhatsApp logs found</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (logs(); as page) {
+        <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="small text-muted">
+            {{ page.totalCount | number }} record(s) · page {{ page.page }} of {{ page.totalPages || 1 }}
+          </span>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-secondary" [disabled]="!page.hasPrevious" (click)="goToLogPage(page.page - 1)">
+              <i class="bi bi-chevron-left"></i> Prev
+            </button>
+            <button class="btn btn-outline-secondary" [disabled]="!page.hasNext" (click)="goToLogPage(page.page + 1)">
+              Next <i class="bi bi-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ============================ STATUS =========================== -->
+  @if (tab() === 'status') {
+    <div class="row g-4">
+      <div class="col-12 col-lg-5">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white fw-semibold">Look up message status</div>
+          <div class="card-body">
+            <label class="form-label" for="lookupId">WhatsApp log ID</label>
+            <div class="input-group">
+              <input id="lookupId" type="number" class="form-control" [ngModel]="lookupId()"
+                (ngModelChange)="lookupId.set($event)" (keyup.enter)="lookup()" />
+              <button class="btn btn-primary" (click)="lookup()" [disabled]="statusLoading() || lookupId() == null">
+                <i class="bi bi-search me-1"></i>Look up
+              </button>
+            </div>
+            @if (statusError()) {
+              <div class="alert alert-danger mt-3 mb-0 py-2 small"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ statusError() }}</div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-7">
+        @if (statusLoading()) {
+          <div class="text-center py-5"><span class="spinner-border text-primary"></span></div>
+        } @else if (statusResult(); as s) {
+          <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <span class="fw-semibold">Message #{{ s.whatsAppLogId }}</span>
+              <span class="badge" [class]="statusClass(s.deliveryStatus)">{{ s.deliveryStatus || '—' }}</span>
+            </div>
+            <div class="card-body">
+              <dl class="row mb-0 small">
+                <dt class="col-4 text-muted fw-normal">Message ID</dt>
+                <dd class="col-8 font-monospace text-truncate">{{ s.messageId || '—' }}</dd>
+                <dt class="col-4 text-muted fw-normal">Sent</dt>
+                <dd class="col-8">{{ s.sentDate ? (s.sentDate | date: 'medium') : '—' }}</dd>
+                <dt class="col-4 text-muted fw-normal">Delivered</dt>
+                <dd class="col-8">{{ s.deliveredDate ? (s.deliveredDate | date: 'medium') : '—' }}</dd>
+                <dt class="col-4 text-muted fw-normal">Read</dt>
+                <dd class="col-8">{{ s.readDate ? (s.readDate | date: 'medium') : '—' }}</dd>
+                @if (s.errorMessage) {
+                  <dt class="col-4 text-danger fw-normal">Error</dt>
+                  <dd class="col-8 text-danger">{{ s.errorMessage }}</dd>
+                }
+              </dl>
+              @if (isFailed(s.deliveryStatus)) {
+                <button class="btn btn-outline-primary btn-sm mt-3" (click)="retryLookup()" [disabled]="statusLoading()">
+                  <i class="bi bi-arrow-repeat me-1"></i>Retry this message
+                </button>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="text-center text-muted py-5">Enter a message ID to look up its delivery status.</div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ============================ REPORT =========================== -->
+  @if (tab() === 'report') {
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <div class="row g-2 align-items-end">
+          <div class="col-8 col-md-3">
+            <label class="form-label small mb-1">Campaign ID <span class="text-muted">(optional)</span></label>
+            <input type="number" class="form-control form-control-sm" [ngModel]="reportCampaignId()"
+              (ngModelChange)="reportCampaignId.set($event)" placeholder="All campaigns" />
+          </div>
+          <div class="col-4 col-md-2">
+            <button class="btn btn-primary btn-sm w-100" (click)="loadReport()" [disabled]="reportLoading()">
+              <i class="bi bi-arrow-clockwise me-1"></i>Run
+            </button>
+          </div>
+          <div class="col-12 col-md-3">
+            <button class="btn btn-outline-primary btn-sm w-100" (click)="retryFailed()">
+              <i class="bi bi-arrow-repeat me-1"></i>Retry failed
+            </button>
+          </div>
+        </div>
+        @if (retryResult()) {
+          <div class="alert alert-info mt-3 mb-0 py-2 small"><i class="bi bi-info-circle me-2"></i>{{ retryResult() }}</div>
+        }
+      </div>
+    </div>
+
+    @if (reportLoading()) {
+      <div class="text-center py-5"><span class="spinner-border text-primary"></span></div>
+    } @else if (report(); as r) {
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-lg"><app-stat-card label="Total sent" [value]="r.totalSent" icon="bi-send" accent="#2563eb" /></div>
+        <div class="col-6 col-lg"><app-stat-card label="Delivered" [value]="r.delivered" icon="bi-check2-circle" accent="#16a34a" [hint]="r.deliveryRate + '%'" /></div>
+        <div class="col-6 col-lg"><app-stat-card label="Read" [value]="r.read" icon="bi-eye" accent="#2563eb" [hint]="r.readRate + '%'" /></div>
+        <div class="col-6 col-lg"><app-stat-card label="Pending" [value]="r.pending" icon="bi-hourglass-split" accent="#f59e0b" /></div>
+        <div class="col-6 col-lg"><app-stat-card label="Failed" [value]="r.failed" icon="bi-x-circle" accent="#ef4444" [hint]="r.failureRate + '%'" /></div>
+      </div>
+      <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">Status breakdown</div>
+        <div class="card-body"><app-donut-chart [points]="reportChart()" /></div>
+      </div>
+    } @else {
+      <div class="text-center text-muted py-5">No report data.</div>
+    }
+  }
+</div>

@@ -1,0 +1,300 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4 campaign-detail">
+  <a routerLink="/campaigns" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Back to campaigns</a>
+
+  @if (notice()) {
+    <div class="alert alert-info py-2 mt-3 mb-0" role="alert">{{ notice() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="text-center text-muted py-5">
+      <div class="spinner-border text-primary mb-3"></div><p class="mb-0">Loading campaign…</p>
+    </div>
+  } @else if (error()) {
+    <div class="alert alert-danger mt-3">{{ error() }}</div>
+  } @else if (dashboard(); as d) {
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-3">
+      <div>
+        <h1 class="h3 fw-semibold mb-1">{{ d.campaignName }}</h1>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge" [class]="statusClass(d.status)">{{ d.status }}</span>
+          <span class="text-muted small">{{ d.channel }} · #{{ d.campaignId }}</span>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        @if (canExecute(d.channel)) {
+          <button class="btn btn-primary btn-sm" (click)="openExecute()" [disabled]="smsNeedsTemplate()"
+            [title]="smsNeedsTemplate() ? 'Attach an SMS template to this campaign first' : 'Send to SIDH candidates'">
+            <i class="bi bi-lightning-charge-fill me-1"></i>Execute
+            @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1">{{ candidateCount() }}</span> }
+          </button>
+        }
+        @if (canStart(d.status)) { <button class="btn btn-success btn-sm" [disabled]="busy()" (click)="start()"><i class="bi bi-play-fill me-1"></i>Start</button> }
+        @if (canStop(d.status)) { <button class="btn btn-warning btn-sm" [disabled]="busy()" (click)="stop()"><i class="bi bi-stop-fill me-1"></i>Stop</button> }
+        @if (canSchedule(d.status)) { <button class="btn btn-info btn-sm text-white" [disabled]="busy()" (click)="scheduleOpen.set(true)"><i class="bi bi-calendar-event me-1"></i>Schedule</button> }
+        @if (canRetry(d.status)) { <button class="btn btn-primary btn-sm" [disabled]="busy()" (click)="retry()"><i class="bi bi-arrow-repeat me-1"></i>Retry</button> }
+      </div>
+    </div>
+
+    @if (smsNeedsTemplate()) {
+      <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <div class="flex-grow-1">
+          This SMS campaign has <strong>no template</strong>, so it can't be executed yet. Attach an SMS template to enable sending.
+        </div>
+        <a routerLink="/campaigns" class="btn btn-sm btn-outline-warning text-nowrap"><i class="bi bi-pencil me-1"></i>Go to Campaigns</a>
+      </div>
+    }
+
+    @if (execResult(); as r) {
+      <div class="alert alert-success d-flex align-items-center" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span>Executed {{ r.channel }} campaign — <strong>{{ r.sent }}</strong> sent, <strong>{{ r.failed }}</strong> failed of {{ r.totalCandidates }} candidate(s).</span>
+      </div>
+    }
+
+    <!-- KPI cards -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg"><app-stat-card label="Recipients" [value]="d.recipientCount" icon="bi-people" accent="#8b5cf6" /></div>
+      <div class="col-6 col-lg"><app-stat-card label="Delivered" [value]="d.deliveredCount" icon="bi-check2-circle" accent="#16a34a" [hint]="d.deliveryRate + '% delivery'" /></div>
+      <div class="col-6 col-lg"><app-stat-card label="SMS" [value]="d.smsCount" icon="bi-chat-dots" accent="#16a34a" /></div>
+      <div class="col-6 col-lg"><app-stat-card label="WhatsApp" [value]="d.whatsAppCount" icon="bi-whatsapp" accent="#25d366" /></div>
+      <div class="col-6 col-lg"><app-stat-card label="IVRS" [value]="d.ivrsCount" icon="bi-telephone" accent="#f59e0b" /></div>
+      <div class="col-6 col-lg"><app-stat-card label="Form responses" [value]="d.formResponseCount" icon="bi-ui-checks" accent="#2563eb" [hint]="d.formSubmissionRate + '% submitted'" /></div>
+    </div>
+
+    <!-- Charts -->
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">Recipients by delivery status</div>
+          <div class="card-body"><app-donut-chart [points]="statusChart()" /></div>
+        </div>
+      </div>
+      <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">Messages by channel</div>
+          <div class="card-body"><app-bar-chart [points]="channelChart()" /></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <!-- Recipients -->
+      <div class="col-12 col-xl-7">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold"><i class="bi bi-people me-2 text-primary"></i>Recipients</span>
+            <div class="d-flex gap-2">
+              <input type="text" class="form-control form-control-sm" style="max-width: 10rem" placeholder="Reference"
+                [(ngModel)]="recipientsQuery.search" (keyup.enter)="applyRecipientFilters()" />
+              <input type="text" class="form-control form-control-sm" style="max-width: 8rem" placeholder="Status"
+                [(ngModel)]="recipientsQuery.deliveryStatus" (keyup.enter)="applyRecipientFilters()" />
+              <button class="btn btn-outline-primary btn-sm" (click)="applyRecipientFilters()"><i class="bi bi-funnel"></i></button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr><th>ID</th><th>Reference</th><th>Status</th><th>Form</th></tr>
+              </thead>
+              <tbody>
+                @if (recipientsLoading()) {
+                  <tr><td colspan="4" class="text-center py-3"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+                } @else {
+                  @for (r of recipients()?.items ?? []; track r.campaignRecipientId) {
+                    <tr>
+                      <td>{{ r.campaignRecipientId }}</td>
+                      <td class="small">{{ r.referenceId }}</td>
+                      <td><span class="badge text-bg-light">{{ r.deliveryStatus || '—' }}</span></td>
+                      <td>
+                        @if (r.formSubmitted) { <i class="bi bi-check-circle-fill text-success"></i> }
+                        @else { <i class="bi bi-dash-circle text-muted"></i> }
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="text-center text-muted py-3">No recipients</td></tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (recipients(); as page) {
+            <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+              <span class="small text-muted">{{ page.totalCount | number }} · page {{ page.page }}/{{ page.totalPages || 1 }}</span>
+              <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-secondary" [disabled]="!page.hasPrevious" (click)="recipientsPage(page.page - 1)"><i class="bi bi-chevron-left"></i></button>
+                <button class="btn btn-outline-secondary" [disabled]="!page.hasNext" (click)="recipientsPage(page.page + 1)"><i class="bi bi-chevron-right"></i></button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="col-12 col-xl-5">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold"><i class="bi bi-clock-history me-2 text-secondary"></i>History</div>
+          <ul class="list-group list-group-flush history-list">
+            @for (h of d.recentHistory; track h.auditId) {
+              <li class="list-group-item d-flex gap-3 align-items-start">
+                <span class="history-dot"></span>
+                <div>
+                  <div class="fw-medium">{{ h.action }}</div>
+                  <div class="small text-muted">{{ h.userName || 'system' }} · {{ h.createdDate | date: 'short' }}</div>
+                </div>
+              </li>
+            } @empty {
+              <li class="list-group-item text-center text-muted py-4">No history yet</li>
+            }
+          </ul>
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Schedule modal -->
+@if (scheduleOpen()) {
+  <div class="modal-backdrop-custom" (click)="scheduleOpen.set(false)">
+    <div class="card shadow modal-card" (click)="$event.stopPropagation()">
+      <div class="card-header bg-white fw-semibold">Schedule campaign</div>
+      <div class="card-body">
+        <label class="form-label" for="schedAt">Run at</label>
+        <input id="schedAt" type="datetime-local" class="form-control" [(ngModel)]="scheduleDate" />
+      </div>
+      <div class="card-footer bg-white d-flex justify-content-end gap-2">
+        <button class="btn btn-outline-secondary" (click)="scheduleOpen.set(false)">Cancel</button>
+        <button class="btn btn-primary" [disabled]="!scheduleDate" (click)="confirmSchedule()">Schedule</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Execute modal -->
+@if (executeOpen()) {
+  <div class="modal-backdrop-custom" (click)="!executing() && executeOpen.set(false)">
+    <div class="card shadow modal-card modal-card-lg" (click)="$event.stopPropagation()">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-lightning-charge-fill text-primary me-1"></i>Execute campaign
+      </div>
+      <div class="card-body">
+        @if (!executing() && !execDone()) {
+        <p class="text-muted small">
+          Choose recipients and send via <strong>{{ dashboard()?.channel }}</strong>.
+          If no candidate is selected, all SIDH candidates are targeted. No phone numbers are stored.
+        </p>
+
+        <!-- Candidate selection -->
+        @if (!pickerOpen()) {
+          <button class="btn btn-outline-primary btn-sm mb-3" (click)="pickerOpen.set(true)">
+            <i class="bi bi-people me-1"></i>Fetch Candidates from SIDH
+          </button>
+        } @else {
+          <div class="border rounded p-2 mb-3 bg-light-subtle">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="small fw-semibold">Select candidates</span>
+              <button class="btn btn-link btn-sm p-0" (click)="pickerOpen.set(false)">Hide</button>
+            </div>
+            <app-candidate-picker [pageSize]="6" [selected]="selectedRefs()" (selectedChange)="selectedRefs.set($event)" />
+          </div>
+        }
+
+        @if (dashboard()?.channel === 'SMS') {
+          @if (smsNeedsTemplate()) {
+            <div class="alert alert-warning py-2 mb-0 small">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i>
+              This campaign has <strong>no SMS template</strong>. Add one from the Campaigns list (Edit) before executing.
+            </div>
+          } @else {
+            <div class="alert alert-info py-2 mb-0 small">
+              <i class="bi bi-translate me-1"></i>
+              Each candidate receives the template
+              @if (detail()?.smsTemplateName) { <strong>“{{ detail()?.smsTemplateName }}”</strong> }@else { <strong>SMS template</strong> },
+              personalized in their state's language. Candidates outside the target states are skipped.
+            </div>
+          }
+        } @else if (dashboard()?.channel === 'WhatsApp') {
+          <div class="mb-2">
+            <label class="form-label" for="execTpl">Template name</label>
+            <input id="execTpl" type="text" class="form-control" [(ngModel)]="execTemplate" placeholder="e.g. welcome_message" />
+          </div>
+          <label class="form-label" for="execParams">Parameters <span class="text-muted">(comma-separated)</span></label>
+          <input id="execParams" type="text" class="form-control" [(ngModel)]="execParams" placeholder="value1, value2" />
+        } @else {
+          <div class="alert alert-info py-2 mb-0 small"><i class="bi bi-telephone me-1"></i>An IVRS call will be placed to every candidate.</div>
+        }
+
+        }
+
+        <!-- Live progress -->
+        @if (executing() || execDone()) {
+          <div>
+            <div class="d-flex justify-content-between align-items-center small mb-1">
+              <span class="fw-semibold">
+                @if (execDone()) {
+                  <i class="bi bi-check2-all text-success me-1"></i>Completed
+                } @else {
+                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Sending…
+                }
+              </span>
+              <span class="text-muted">{{ execProcessed() }} / {{ execTotal() }} · {{ execRemaining() }} left</span>
+            </div>
+            <div class="progress" style="height: 14px" role="progressbar"
+              [attr.aria-valuenow]="execProgressPct()" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar fw-semibold"
+                [class.bg-success]="execDone()"
+                [class.progress-bar-striped]="!execDone()"
+                [class.progress-bar-animated]="!execDone()"
+                [style.width.%]="execProgressPct()">{{ execProgressPct() }}%</div>
+            </div>
+            <div class="d-flex gap-3 small mt-2">
+              <span class="text-success"><i class="bi bi-check2-circle me-1"></i>Sent: <strong>{{ execSent() }}</strong></span>
+              <span class="text-danger"><i class="bi bi-x-circle me-1"></i>Failed: <strong>{{ execFailed() }}</strong></span>
+            </div>
+            @if (execDone()) {
+              <div class="alert alert-success mt-3 mb-0 py-2 small">
+                <i class="bi bi-check-circle-fill me-1"></i>
+                All messages processed — <strong>{{ execSent() }}</strong> sent, <strong>{{ execFailed() }}</strong> failed of {{ execTotal() }}.
+              </div>
+            }
+          </div>
+        }
+
+        @if (execError()) {
+          <div class="alert alert-danger mt-3 mb-0 py-2 small"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ execError() }}</div>
+        }
+      </div>
+      <div class="card-footer bg-white d-flex justify-content-between align-items-center gap-2">
+        @if (execDone()) {
+          <span class="small text-muted"><i class="bi bi-check2-all me-1"></i>Finished</span>
+          <button class="btn btn-primary" (click)="closeExecute()"><i class="bi bi-check-lg me-1"></i>Done</button>
+        } @else {
+          <span class="small text-muted">
+            @if (selectedRefs().length > 0) {
+              <i class="bi bi-check2-square me-1"></i>{{ selectedRefs().length }} selected
+            } @else {
+              <i class="bi bi-broadcast me-1"></i>All candidates
+            }
+          </span>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary" [disabled]="executing()" (click)="executeOpen.set(false)">Cancel</button>
+            <button class="btn btn-primary"
+              [disabled]="executing()
+                || smsNeedsTemplate()
+                || (dashboard()?.channel === 'WhatsApp' && !execTemplate.trim())"
+              (click)="confirmExecute()">
+              @if (executing()) {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…
+              } @else {
+                <i class="bi bi-send me-1"></i>{{ selectedRefs().length > 0 ? 'Send to selected' : 'Send to all' }}
+              }
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}
