@@ -1,1 +1,51 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global styles for the SIDH frontend.
+   Bootstrap and Bootstrap Icons are loaded via angular.json's styles array. */
+
+:root {
+  --sidh-primary: #2563eb;
+  --sidh-auth-bg-start: #eef2ff;
+  --sidh-auth-bg-end: #e0e7ff;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: #f5f6fa;
+  font-family:
+    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Centered gradient backdrop shared by the auth screens (login, forgot,
+   reset password). */
+.auth-page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: linear-gradient(135deg, var(--sidh-auth-bg-start) 0%, var(--sidh-auth-bg-end) 100%);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 26rem;
+  border: 0;
+  border-radius: 1rem;
+}
+
+/* Circular icon badge at the top of each auth card. */
+.auth-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sidh-primary) 12%, white);
+  color: var(--sidh-primary);
+  font-size: 1.5rem;
+}
