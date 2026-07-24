@@ -3,5 +3,6 @@
 // by proxy.conf.json, so no CORS configuration is required on the backend.
 export const environment = {
   production: false,
-  apiBaseUrl: 'http://localhost:5236/api',
+  //apiBaseUrl: 'http://localhost:5236/api',
+  apiBaseUrl:'https://5f74-122-176-53-219.ngrok-free.app/api'
 };
