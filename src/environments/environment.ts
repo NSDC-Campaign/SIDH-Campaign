@@ -3,5 +3,5 @@
 // (or a reverse proxy) so `/api` resolves, or replace with the absolute API URL.
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://f47f-122-176-53-219.ngrok-free.app/api'
+  apiBaseUrl: 'https://53bf-36-50-197-248.ngrok-free.app/api'
 };
