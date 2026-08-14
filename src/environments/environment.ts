@@ -3,5 +3,6 @@
 // (or a reverse proxy) so `/api` resolves, or replace with the absolute API URL.
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://53bf-36-50-197-248.ngrok-free.app/api'
+  apiBaseUrl:'https://sidhapi20260814152101-c4hdayffd9djdgfv.canadacentral-01.azurewebsites.net/api'
+
 };
