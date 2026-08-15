@@ -4,4 +4,5 @@ export interface SidhCandidateSummary {
   name: string | null;
   phone: string | null;
   gender: string | null;
+  state: string | null;
 }
