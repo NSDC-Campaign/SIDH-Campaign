@@ -4,5 +4,5 @@
 export const environment = {
   production: false,
  // apiBaseUrl: 'http://localhost:5236/api',
-  apiBaseUrl:'https://sidhapi20260814152101-c4hdayffd9djdgfv.canadacentral-01.azurewebsites.net/api'
+  apiBaseUrl:'https://sidh-h5esftgpaqeeg0cn.canadacentral-01.azurewebsites.net/api'
 };
