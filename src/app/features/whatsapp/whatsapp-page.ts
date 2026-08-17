@@ -5,6 +5,7 @@ import { PickerComponent } from '@ctrl/ngx-emoji-mart';
 import { EmojiEvent } from '@ctrl/ngx-emoji-mart/ngx-emoji';
 import { PagedResult } from '../../core/models/paged-result';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
+import { StatesService } from '../../core/services/states.service';
 import {
   WhatsAppButtonType,
   WhatsAppDeliveryReport,
@@ -50,7 +51,10 @@ const EMPTY_LANG_DRAFT = (): TemplateLangDraft => ({
   buttons: [],
 });
 
-/** Per-type button caps, matching Meta's template editor. */
+/**
+ * Per-type button caps for template BUTTONS components, per Meta's docs:
+ * https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/components#buttons
+ */
 const BUTTON_TYPE_LIMITS: Record<WhatsAppButtonType, number> = {
   QuickReply: 10,
   PhoneNumber: 1,
@@ -72,8 +76,14 @@ const BUTTON_TYPE_LABELS: Record<WhatsAppButtonType, string> = {
 export class WhatsAppPage {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(WhatsAppService);
+  private readonly states = inject(StatesService);
 
   protected readonly tab = signal<Tab>('send');
+
+  // Distinct language codes sourced from the States table — 'en' is always
+  // available as a fallback even before the states load (or if the table
+  // has no 'en' state), so a new language row always has a valid selection.
+  protected readonly languageOptions = signal<string[]>(['en']);
 
   // --- Templates ----------------------------------------------------------
   protected readonly templates = signal<WhatsAppTemplate[]>([]);
@@ -141,6 +151,21 @@ export class WhatsAppPage {
     afterNextRender(() => {
       this.loadTemplates();
       this.loadReport();
+      this.loadLanguageOptions();
+    });
+  }
+
+  private loadLanguageOptions(): void {
+    this.states.getStates().subscribe({
+      next: (res) => {
+        const codes = new Set<string>(['en']);
+        for (const s of res.data ?? []) {
+          if (s.languageCode) codes.add(s.languageCode.trim());
+        }
+        this.languageOptions.set([...codes].sort());
+      },
+      // Keep the 'en' fallback already set if the states list can't be loaded.
+      error: () => {},
     });
   }
 
@@ -248,6 +273,7 @@ export class WhatsAppPage {
   }
 
   protected canAddButtonType(lang: TemplateLangDraft, type: WhatsAppButtonType): boolean {
+    // Meta caps templates at 10 button components in total.
     return lang.buttons.length < 10 && this.buttonCount(lang, type) < BUTTON_TYPE_LIMITS[type];
   }
 

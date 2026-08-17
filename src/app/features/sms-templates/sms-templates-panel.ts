@@ -1,6 +1,7 @@
 import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SmsTemplateService } from '../../core/services/sms-template.service';
+import { StatesService } from '../../core/services/states.service';
 import { SmsTemplate, SmsTemplateLanguage } from '../../core/models/sms-template.models';
 
 /**
@@ -16,6 +17,7 @@ import { SmsTemplate, SmsTemplateLanguage } from '../../core/models/sms-template
 })
 export class SmsTemplatesPanel {
   private readonly api = inject(SmsTemplateService);
+  private readonly states = inject(StatesService);
 
   protected readonly templates = signal<SmsTemplate[]>([]);
   protected readonly selected = signal<SmsTemplate | null>(null);
@@ -23,6 +25,11 @@ export class SmsTemplatesPanel {
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly notice = signal<string | null>(null);
+
+  // Distinct language codes sourced from the States table — 'en' is always
+  // available as a fallback even before the states load (or if the table
+  // has no 'en' state), so both language selectors always have a valid option.
+  protected readonly languageOptions = signal<string[]>(['en']);
 
   protected newTemplateName = '';
   protected langCode = '';
@@ -37,6 +44,21 @@ export class SmsTemplatesPanel {
     afterNextRender(() => {
       this.load();
       this.api.getVariables().subscribe({ next: (r) => this.variables.set(r.data ?? []) });
+      this.loadLanguageOptions();
+    });
+  }
+
+  private loadLanguageOptions(): void {
+    this.states.getStates().subscribe({
+      next: (r) => {
+        const codes = new Set<string>(['en']);
+        for (const s of r.data ?? []) {
+          if (s.languageCode) codes.add(s.languageCode.trim());
+        }
+        this.languageOptions.set([...codes].sort());
+      },
+      // Keep the 'en' fallback already set if the states list can't be loaded.
+      error: () => {},
     });
   }
 

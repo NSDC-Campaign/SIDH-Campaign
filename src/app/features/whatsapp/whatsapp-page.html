@@ -183,7 +183,12 @@
                 <div class="row g-2">
                   <div class="col-sm-3">
                     <label class="form-label small mb-1">Language code</label>
-                    <input type="text" class="form-control form-control-sm" [(ngModel)]="lang.languageCode" placeholder="en / hi / mr" />
+                    <select class="form-select form-select-sm" [(ngModel)]="lang.languageCode">
+                      <option value="">Select…</option>
+                      @for (code of languageOptions(); track code) {
+                        <option [value]="code">{{ code }}</option>
+                      }
+                    </select>
                   </div>
                   <div class="col-sm-9">
                     <label class="form-label small mb-1">Header <span class="text-muted">(optional)</span></label>

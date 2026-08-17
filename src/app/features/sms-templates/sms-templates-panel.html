@@ -1,6 +1,6 @@
 <div class="sms-templates">
   <p class="text-muted small mb-3">
-    Create multilingual, personalized SMS templates and register them with MSG91. A campaign picks one; each candidate gets the variant for their state's language.
+    Create multilingual, personalized SMS templates and register them. A campaign picks one; each candidate gets the variant for their state's language.
   </p>
 
   @if (notice()) {
@@ -47,11 +47,11 @@
                   <div class="small text-muted">
                     {{ t.languages.length }} language(s)
                     @if (t.isRegisteredWithProvider) {
-                      <span class="badge text-bg-success-subtle text-success border border-success-subtle ms-1" title="Registered with MSG91">
-                        <i class="bi bi-patch-check-fill"></i> MSG91
+                      <span class="badge text-bg-success-subtle text-success border border-success-subtle ms-1" title="Registered">
+                        <i class="bi bi-patch-check-fill"></i> Registered
                       </span>
                     } @else {
-                      <span class="badge text-bg-light text-muted ms-1" title="Not registered with MSG91">
+                      <span class="badge text-bg-light text-muted ms-1" title="Not registered">
                         <i class="bi bi-patch-exclamation"></i> Unregistered
                       </span>
                     }
@@ -82,11 +82,11 @@
             <i class="bi bi-translate me-2 text-primary"></i>{{ t.templateName }} — languages
           </div>
           <div class="card-body">
-            <!-- MSG91 registration -->
+            <!-- Registration -->
             <div class="border rounded p-3 mb-3 bg-body-tertiary">
               <div class="d-flex align-items-center gap-2 mb-2">
                 <i class="bi bi-cloud-arrow-up text-primary"></i>
-                <span class="fw-semibold">MSG91 registration</span>
+                <span class="fw-semibold">Registration</span>
                 @if (t.isRegisteredWithProvider) {
                   <span class="badge text-bg-success ms-auto">{{ t.msg91Status || 'Registered' }}</span>
                 } @else {
@@ -107,15 +107,19 @@
                     <dd class="col-8 col-sm-9 mb-0">{{ t.senderId }}</dd>
                   }
                 </dl>
-                <p class="small text-muted mb-2">Sends now use this template's own MSG91 flow. Re-submit to update it.</p>
+                <p class="small text-muted mb-2">Sends now use this template's own flow. Re-submit to update it.</p>
               } @else {
-                <p class="small text-muted mb-2">Register this template with MSG91 to send it through its own DLT flow.</p>
+                <p class="small text-muted mb-2">Register this template to send it through its own DLT flow.</p>
               }
 
               <div class="row g-2 align-items-end">
                 <div class="col-4 col-md-3">
                   <label class="form-label small mb-1" for="regLang">Language</label>
-                  <input id="regLang" type="text" class="form-control form-control-sm" [(ngModel)]="regLanguage" placeholder="en" />
+                  <select id="regLang" class="form-select form-select-sm" [(ngModel)]="regLanguage">
+                    @for (code of languageOptions(); track code) {
+                      <option [value]="code">{{ code }}</option>
+                    }
+                  </select>
                 </div>
                 <div class="col-8 col-md-4">
                   <label class="form-label small mb-1" for="regDlt">DLT template id <span class="text-muted">(optional)</span></label>
@@ -151,7 +155,12 @@
             <div class="row g-2">
               <div class="col-md-3">
                 <label class="form-label" for="lcode">Language code</label>
-                <input id="lcode" type="text" class="form-control" [(ngModel)]="langCode" placeholder="en / hi / mr / pa" />
+                <select id="lcode" class="form-select" [(ngModel)]="langCode">
+                  <option value="">Select…</option>
+                  @for (code of languageOptions(); track code) {
+                    <option [value]="code">{{ code }}</option>
+                  }
+                </select>
               </div>
               <div class="col-md-9">
                 <label class="form-label d-flex justify-content-between" for="lcontent">
