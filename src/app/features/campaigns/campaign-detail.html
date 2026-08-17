@@ -218,8 +218,28 @@
           }
         } @else if (dashboard()?.channel === 'WhatsApp') {
           <div class="mb-2">
-            <label class="form-label" for="execTpl">Template name</label>
-            <input id="execTpl" type="text" class="form-control" [(ngModel)]="execTemplate" placeholder="e.g. welcome_message" />
+            <label class="form-label" for="execTpl">Template</label>
+            @if (whatsAppTemplatesLoading()) {
+              <div class="small text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Loading templates…</div>
+            } @else if (whatsAppTemplates().length === 0) {
+              <div class="alert alert-warning py-2 mb-0 small">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                No approved WhatsApp templates found. Register one from the WhatsApp page first.
+              </div>
+            } @else {
+              <select id="execTpl" class="form-select" [(ngModel)]="execTemplate">
+                <option value="">Select a template…</option>
+                @for (t of whatsAppTemplates(); track t.name + t.languageCode) {
+                  <option [value]="t.name">{{ t.name }} ({{ t.languageCode }})</option>
+                }
+              </select>
+              @if (selectedWhatsAppTemplate(); as tpl) {
+                <div class="form-text">
+                  Language <strong>{{ tpl.languageCode }}</strong>
+                  @if (tpl.parameterCount > 0) { · {{ tpl.parameterCount }} parameter(s) expected }
+                </div>
+              }
+            }
           </div>
           <label class="form-label" for="execParams">Parameters <span class="text-muted">(comma-separated)</span></label>
           <input id="execParams" type="text" class="form-control" [(ngModel)]="execParams" placeholder="value1, value2" />

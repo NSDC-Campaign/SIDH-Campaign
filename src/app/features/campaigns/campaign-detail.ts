@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
 import { CampaignService } from '../../core/services/campaign.service';
 import { SidhService } from '../../core/services/sidh.service';
+import { WhatsAppService } from '../../core/services/whatsapp.service';
 import { PagedResult } from '../../core/models/paged-result';
 import {
   CampaignDashboard,
@@ -13,6 +14,7 @@ import {
   CampaignRecipient,
   CampaignRecipientQuery,
 } from '../../core/models/campaign.models';
+import { WhatsAppTemplate } from '../../core/models/whatsapp.models';
 import { ApiResponse } from '../../core/models/auth.models';
 import { ChartPoint } from '../../core/models/dashboard.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
@@ -31,6 +33,7 @@ export class CampaignDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(CampaignService);
   private readonly sidh = inject(SidhService);
+  private readonly whatsapp = inject(WhatsAppService);
 
   protected readonly campaignId = Number(this.route.snapshot.paramMap.get('id'));
 
@@ -62,6 +65,18 @@ export class CampaignDetailPage {
   protected execMessage = '';
   protected execTemplate = '';
   protected execParams = '';
+
+  // WhatsApp template picker — the language code is derived from the chosen
+  // template (Meta/MSG91 templates are registered per-language) rather than
+  // typed by the operator, so the execute request always carries the language
+  // the template was actually approved under.
+  protected readonly whatsAppTemplates = signal<WhatsAppTemplate[]>([]);
+  protected readonly whatsAppTemplatesLoading = signal(false);
+
+  /** Plain method (not computed) — execTemplate is an ngModel field, not a signal. */
+  protected selectedWhatsAppTemplate(): WhatsAppTemplate | null {
+    return this.whatsAppTemplates().find((t) => t.name === this.execTemplate) ?? null;
+  }
 
   // Live progress (client-driven batched send)
   protected readonly execTotal = signal(0);
@@ -137,6 +152,17 @@ export class CampaignDetailPage {
     this.selectedRefs.set([]);
     this.resetProgress();
     this.executeOpen.set(true);
+
+    if (this.dashboard()?.channel === 'WhatsApp' && this.whatsAppTemplates().length === 0) {
+      this.whatsAppTemplatesLoading.set(true);
+      this.whatsapp.getTemplates().subscribe({
+        next: (res) => {
+          this.whatsAppTemplates.set(res.data ?? []);
+          this.whatsAppTemplatesLoading.set(false);
+        },
+        error: () => this.whatsAppTemplatesLoading.set(false),
+      });
+    }
   }
 
   protected closeExecute(): void {
@@ -170,6 +196,7 @@ export class CampaignDetailPage {
     const params = this.execParams.trim()
       ? this.execParams.split(',').map((p) => p.trim()).filter(Boolean)
       : null;
+    const languageCode = channel === 'WhatsApp' ? (this.selectedWhatsAppTemplate()?.languageCode ?? 'en') : null;
 
     this.execError.set(null);
     this.execResult.set(null);
@@ -186,6 +213,7 @@ export class CampaignDetailPage {
             referenceIds: slice,
             message: channel === 'SMS' ? this.execMessage : null,
             templateName: channel === 'WhatsApp' ? this.execTemplate : null,
+            languageCode,
             parameters: channel === 'WhatsApp' ? params : null,
           }),
         );

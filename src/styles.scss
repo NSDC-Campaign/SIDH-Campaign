@@ -1,5 +1,6 @@
 /* Global styles for the SIDH frontend.
    Bootstrap and Bootstrap Icons are loaded via angular.json's styles array. */
+@import '@ctrl/ngx-emoji-mart/picker';
 
 :root {
   --sidh-primary: #2563eb;

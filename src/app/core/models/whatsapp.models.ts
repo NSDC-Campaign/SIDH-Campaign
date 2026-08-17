@@ -79,15 +79,38 @@ export interface WhatsAppLogQuery {
   sortDescending?: boolean;
 }
 
+export type WhatsAppHeaderType = 'None' | 'Text' | 'Media' | 'Location';
+export type WhatsAppHeaderMediaFormat = 'Image' | 'Video' | 'Document';
+
 /** One language variant when creating a WhatsApp template. */
 export interface WhatsAppTemplateLanguageInput {
   languageCode: string;
   /** Body text, using {{1}}, {{2}}, … for the dynamic parameters. */
   body: string;
+  headerType?: WhatsAppHeaderType | null;
+  /** Header text — required when headerType is "Text". */
   header?: string | null;
+  /** Required when headerType is "Media". */
+  headerMediaFormat?: WhatsAppHeaderMediaFormat | null;
+  /** Required when headerType is "Media" (obtained via Meta's Resumable Upload API). */
+  headerMediaHandle?: string | null;
   footer?: string | null;
   /** Sample values for the body placeholders, in order. */
   example?: string[] | null;
+  /** Buttons, in submission order (same-type buttons must stay contiguous). */
+  buttons?: WhatsAppTemplateButtonInput[] | null;
+}
+
+export type WhatsAppButtonType = 'QuickReply' | 'PhoneNumber' | 'Url';
+
+/** One template button (max 25-char label; 10 QuickReply / 1 PhoneNumber / 2 Url per template). */
+export interface WhatsAppTemplateButtonInput {
+  type: WhatsAppButtonType;
+  text: string;
+  /** Required for PhoneNumber buttons. */
+  phoneNumber?: string | null;
+  /** Required for Url buttons. */
+  url?: string | null;
 }
 
 /** A new WhatsApp template (one name, one or more language variants). */
