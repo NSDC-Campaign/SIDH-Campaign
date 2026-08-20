@@ -51,6 +51,13 @@ export class FormRenderPage {
 
   private readonly token = this.route.snapshot.paramMap.get('token') ?? '';
 
+  // Agent-assisted filling (Ozonetel screen-pop): the agent link variant carries
+  // ?src=agent plus optional agentId/callId — passed through on submit so the
+  // response records who filled the form. Absent for candidate links.
+  private readonly source = this.route.snapshot.queryParamMap.get('src');
+  private readonly agentId = this.route.snapshot.queryParamMap.get('agentId');
+  private readonly callId = this.route.snapshot.queryParamMap.get('callId');
+
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly submitting = signal(false);
@@ -165,7 +172,13 @@ export class FormRenderPage {
     this.submitting.set(true);
     const values = serialize(host);
 
-    this.api.submit({ token: this.token, values }).subscribe({
+    this.api.submit({
+      token: this.token,
+      values,
+      source: this.source,
+      agentId: this.agentId,
+      callId: this.callId,
+    }).subscribe({
       next: (res) => {
         this.submitting.set(false);
         if (res.success) {

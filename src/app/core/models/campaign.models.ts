@@ -128,3 +128,19 @@ export interface CampaignDashboard {
   messagesByChannel: CampaignBreakdownItem[];
   recentHistory: CampaignHistoryEntry[];
 }
+
+/** One candidate's generated form links (name is transient from SIDH, never stored). */
+export interface GeneratedFormLink {
+  referenceId: string;
+  name: string | null;
+  /** Bare link for the candidate — submissions record SubmittedBy=Candidate. */
+  candidateUrl: string;
+  /** Same link with agent markers — submissions record SubmittedBy=OzonetelAgent. */
+  agentUrl: string;
+}
+
+/** POST /api/campaigns/{id}/generate-links */
+export interface GenerateFormLinksRequest {
+  /** Selected SIDH reference ids; empty/null targets all candidates. */
+  referenceIds?: string[] | null;
+}

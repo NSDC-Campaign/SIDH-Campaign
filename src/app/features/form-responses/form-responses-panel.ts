@@ -45,6 +45,8 @@ export class FormResponsesPanel {
   // Dynamic filter state: field name → selected value ('' = any).
   protected readonly filterValues = signal<Record<string, string>>({});
   protected search = '';
+  /** '' = all, 'Candidate' or 'OzonetelAgent' — who filled the form. */
+  protected submittedBy = '';
 
   // Paging.
   protected readonly page = signal(1);
@@ -59,7 +61,7 @@ export class FormResponsesPanel {
   /** Whether any per-field filter or search is currently active (method, since `search` isn't a signal). */
   protected filtersActive(): boolean {
     const anyField = Object.values(this.filterValues()).some((v) => v !== '' && v != null);
-    return anyField || this.search.trim().length > 0;
+    return anyField || this.search.trim().length > 0 || this.submittedBy !== '';
   }
 
   constructor() {
@@ -88,6 +90,7 @@ export class FormResponsesPanel {
     this.stats.set(null);
     this.filterValues.set({});
     this.search = '';
+    this.submittedBy = '';
     this.page.set(1);
     this.totalCount.set(0);
     if (formId == null) return;
@@ -116,6 +119,7 @@ export class FormResponsesPanel {
   protected resetFilters(): void {
     this.filterValues.set({});
     this.search = '';
+    this.submittedBy = '';
     this.page.set(1);
     this.runQuery();
   }
@@ -138,6 +142,7 @@ export class FormResponsesPanel {
     const request = {
       filters,
       search: this.search.trim() || null,
+      submittedBy: this.submittedBy || null,
       page: this.page(),
       pageSize: this.pageSize,
     };

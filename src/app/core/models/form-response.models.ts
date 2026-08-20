@@ -26,6 +26,8 @@ export interface FormResponseQueryRequest {
   toDate?: string | null;
   filters?: FormResponseFilter[];
   search?: string | null;
+  /** "Candidate" or "OzonetelAgent" to filter by submission source; omitted = all. */
+  submittedBy?: string | null;
   page: number;
   pageSize: number;
 }
@@ -36,6 +38,10 @@ export interface FormResponseRow {
   campaignId: number;
   referenceId: string;
   submittedDate: string;
+  /** "Candidate" or "OzonetelAgent". */
+  submittedBy: string;
+  /** Agent identifier when the submission was agent-assisted. */
+  agentId: string | null;
   values: Record<string, string | null>;
 }
 

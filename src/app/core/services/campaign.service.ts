@@ -15,6 +15,8 @@ import {
   CampaignSummary,
   CreateCampaignRequest,
   ExecuteCampaignRequest,
+  GeneratedFormLink,
+  GenerateFormLinksRequest,
   ScheduleCampaignRequest,
 } from '../models/campaign.models';
 
@@ -70,6 +72,11 @@ export class CampaignService {
 
   execute(id: number, request: ExecuteCampaignRequest): Observable<ApiResponse<CampaignExecutionResult>> {
     return this.http.post<ApiResponse<CampaignExecutionResult>>(`${this.baseUrl}/${id}/execute`, request);
+  }
+
+  /** Generates encoded per-candidate form links without sending anything. */
+  generateLinks(id: number, request: GenerateFormLinksRequest): Observable<ApiResponse<GeneratedFormLink[]>> {
+    return this.http.post<ApiResponse<GeneratedFormLink[]>>(`${this.baseUrl}/${id}/generate-links`, request);
   }
 
   getDashboard(id: number): Observable<ApiResponse<CampaignDashboard>> {
