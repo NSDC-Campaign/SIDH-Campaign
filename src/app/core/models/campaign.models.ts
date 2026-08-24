@@ -1,6 +1,10 @@
 // Contracts mirroring the SIDH_Api campaign endpoints (api/campaigns/*).
 
 export const CAMPAIGN_CHANNELS = ['SMS', 'WhatsApp', 'IVRS', 'Form'] as const;
+
+/** Who a follow-up campaign targets within its series. */
+export const CAMPAIGN_AUDIENCE_MODES = ['All', 'NonResponders', 'Responders'] as const;
+export type CampaignAudienceMode = (typeof CAMPAIGN_AUDIENCE_MODES)[number];
 export const CAMPAIGN_STATUSES = [
   'Draft',
   'Scheduled',
@@ -19,6 +23,11 @@ export interface CampaignSummary {
   createdBy: number | null;
   createdByName: string | null;
   formId: number | null;
+  /** The campaign this one follows up; null for a standalone campaign. */
+  sourceCampaignId: number | null;
+  sourceCampaignName: string | null;
+  /** All, NonResponders or Responders. */
+  audienceMode: string | null;
   createdDate: string;
   recipientCount: number;
 }
@@ -30,6 +39,12 @@ export interface CampaignDetail extends CampaignSummary {
   stateIds: number[];
   /** Ozonetel-side outbound campaign that receives this campaign's bulk data. */
   ozonetelCampaignName: string | null;
+  /** Head of the follow-up series this campaign belongs to. */
+  rootCampaignId: number | null;
+  /** Whether candidates new to SIDH since the series began are swept in. */
+  includeNewCandidates: boolean;
+  /** False once the campaign has pushed — the follow-up rule is then frozen. */
+  canEditAudience: boolean;
   smsCount: number;
   whatsAppCount: number;
   ivrsCount: number;
@@ -46,6 +61,15 @@ export interface CreateCampaignRequest {
   stateIds?: number[] | null;
   /** Name of the pre-created outbound campaign in the Ozonetel portal. */
   ozonetelCampaignName?: string | null;
+  /**
+   * The campaign this one follows up. Any campaign of a series is equivalent —
+   * the audience is resolved across the whole series.
+   */
+  sourceCampaignId?: number | null;
+  /** All, NonResponders or Responders. Defaults to NonResponders once a source is set. */
+  audienceMode?: string | null;
+  /** Sweep in candidates that joined SIDH after the series began. */
+  includeNewCandidates?: boolean;
 }
 
 export interface ScheduleCampaignRequest {
@@ -158,6 +182,11 @@ export interface OzonetelPushRequest {
    * here opts it back into this push.
    */
   includePendingReferenceIds?: string[] | null;
+  /**
+   * Candidates this campaign has already pushed are excluded by default — listing
+   * one here sends it again deliberately.
+   */
+  includeAlreadyPushedReferenceIds?: string[] | null;
 }
 
 /** Outcome of a push to Ozonetel. */
@@ -171,6 +200,10 @@ export interface OzonetelPushResult {
   skippedNoPhone: number;
   /** Non-responders from an earlier campaign that were held back. */
   excludedPending: number;
+  /** Candidates this campaign had already pushed and were not re-pushed. */
+  excludedAlreadyPushed: number;
+  /** Candidates dropped because they already submitted this campaign's form. */
+  excludedResponded: number;
   uploads: OzonetelUpload[];
 }
 
@@ -202,15 +235,55 @@ export interface PushCandidatePreview {
   pendingCampaignId: number | null;
   pendingCampaignName: string | null;
   pendingSentDate: string | null;
+  /** When THIS campaign last pushed the candidate to Ozonetel. */
+  pushedDate: string | null;
 }
 
 /** POST /api/campaigns/{id}/push-preview — what a push would send, before sending. */
 export interface CampaignPushPreview {
   campaignId: number;
   ozonetelCampaignName: string | null;
+  /** Candidates SIDH holds in the campaign's states, before any rule or narrowing. */
   totalInStates: number;
+  /** The audience resolved from those — the universe a manual selection narrows within. */
+  totalInAudience: number;
+  /** Present when this campaign follows up an earlier one. */
+  series: CampaignSeriesSummary | null;
   /** Pushed by default. */
   included: PushCandidatePreview[];
   /** Held back — non-responders from an earlier campaign; tick to include. */
   excludedPending: PushCandidatePreview[];
+  /** Held back — this campaign already pushed them; tick to send again. */
+  excludedAlreadyPushed: PushCandidatePreview[];
+  /** Dropped outright: already submitted this campaign's own form. Not re-includable. */
+  excludedResponded: number;
+}
+
+/** One campaign's contribution to a follow-up series funnel. */
+export interface CampaignSeriesStep {
+  campaignId: number;
+  campaignName: string;
+  channel: string;
+  contacted: number;
+  responded: number;
+  isCurrent: boolean;
+}
+
+/**
+ * How a follow-up campaign's audience was arrived at. Contacted and responded
+ * accumulate across the whole series, not just the campaign being followed up.
+ */
+export interface CampaignSeriesSummary {
+  rootCampaignId: number;
+  rootCampaignName: string | null;
+  sourceCampaignId: number | null;
+  sourceCampaignName: string | null;
+  steps: CampaignSeriesStep[];
+  audienceMode: string;
+  includeNewCandidates: boolean;
+  contacted: number;
+  responded: number;
+  stillOpen: number;
+  newSinceSeriesStarted: number;
+  noLongerInSidh: number;
 }

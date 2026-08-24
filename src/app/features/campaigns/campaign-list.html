@@ -30,17 +30,20 @@
             <div class="col-md-3">
               <label class="form-label" for="cchannel">Channel</label>
               <select id="cchannel" class="form-select" formControlName="channel">
-                @for (ch of channels; track ch) { <option [value]="ch">{{ ch }}</option> }
+                @for (ch of channelOptions(); track ch) { <option [value]="ch">{{ ch }}</option> }
               </select>
+              <div class="form-text">The channel Ozonetel delivers this campaign's form link over.</div>
             </div>
             <div class="col-md-3">
-              <label class="form-label" for="cform">Form</label>
-              <select id="cform" class="form-select" formControlName="formId">
-                <option [ngValue]="null">— None —</option>
+              <label class="form-label" for="cform">Form <span class="text-danger">*</span></label>
+              <select id="cform" class="form-select" formControlName="formId"
+                [class.is-invalid]="form.controls.formId.invalid && form.controls.formId.touched">
+                <option [ngValue]="null" disabled>— Select a form —</option>
                 @for (f of forms(); track f.formId) {
                   <option [ngValue]="f.formId">{{ f.formName }}{{ f.version ? ' (' + f.version + ')' : '' }}</option>
                 }
               </select>
+              <div class="invalid-feedback">A form is required — the campaign exists to deliver its link.</div>
             </div>
 
             <div class="col-md-6">
@@ -52,6 +55,57 @@
                 — Ozonetel then runs the SMS / WhatsApp / IVRS / calling.
               </div>
             </div>
+            <!-- Follow-up: reach the people an earlier campaign didn't hear back from -->
+            <div class="col-12">
+              <div class="border rounded p-3 bg-light-subtle">
+                <div class="row g-3 align-items-start">
+                  <div class="col-md-5">
+                    <label class="form-label" for="csource">Follow-up of campaign</label>
+                    <select id="csource" class="form-select" formControlName="sourceCampaignId">
+                      <option [ngValue]="null">— None (standalone campaign) —</option>
+                      @for (c of availableSources(); track c.campaignId) {
+                        <option [ngValue]="c.campaignId">{{ c.campaignName }} ({{ c.channel }})</option>
+                      }
+                    </select>
+                    <div class="form-text">
+                      Picking any campaign of a series is equivalent — the audience is worked out across
+                      the whole series, so nobody who has already replied is contacted again.
+                    </div>
+                  </div>
+
+                  @if (isFollowUp()) {
+                    <div class="col-md-4">
+                      <label class="form-label" for="caudience">Send to</label>
+                      <select id="caudience" class="form-select" formControlName="audienceMode">
+                        <option value="NonResponders">Candidates who have not submitted the form</option>
+                        <option value="Responders">Candidates who have submitted the form</option>
+                        <option value="All">Everyone in the series</option>
+                      </select>
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label d-block">New candidates</label>
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="cnewcands"
+                          formControlName="includeNewCandidates" />
+                        <label class="form-check-label" for="cnewcands">
+                          Include candidates added to SIDH since the series began
+                        </label>
+                      </div>
+                    </div>
+                  }
+
+                  @if (audienceLocked()) {
+                    <div class="col-12">
+                      <div class="alert alert-warning py-2 mb-0 small">
+                        <i class="bi bi-lock me-1"></i>This campaign has already been pushed, so its
+                        follow-up rule is fixed. Create a new follow-up campaign to reach a different group.
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+
             <div class="col-md-6">
               <label class="form-label">Target states</label>
               <div class="border rounded p-2 state-picker">
@@ -119,7 +173,7 @@
           <label class="form-label small mb-1">Channel</label>
           <select class="form-select form-select-sm" [(ngModel)]="query.channel">
             <option value="">All</option>
-            @for (ch of channels; track ch) { <option [value]="ch">{{ ch }}</option> }
+            @for (ch of filterChannels; track ch) { <option [value]="ch">{{ ch }}</option> }
           </select>
         </div>
         <div class="col-6 col-md-2">
@@ -155,6 +209,11 @@
                 <td>{{ c.campaignId }}</td>
                 <td>
                   <a [routerLink]="['/campaigns', c.campaignId]" class="fw-medium text-decoration-none">{{ c.campaignName }}</a>
+                  @if (c.sourceCampaignId) {
+                    <span class="badge text-bg-light border ms-1" [title]="'Follows up ' + (c.sourceCampaignName || ('#' + c.sourceCampaignId))">
+                      <i class="bi bi-diagram-3 me-1"></i>{{ c.audienceMode === 'Responders' ? 'follow-up: responded' : 'follow-up' }}
+                    </span>
+                  }
                   <div class="small text-muted">{{ c.createdByName || 'system' }}</div>
                 </td>
                 <td>{{ c.channel }}</td>

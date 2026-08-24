@@ -185,11 +185,25 @@ export class CampaignDetailPage {
   protected readonly previewLoading = signal(false);
   protected readonly includedPendingRefs = signal<string[]>([]);
 
+  /** Already-pushed candidates the operator has deliberately ticked to send again. */
+  protected readonly repushRefs = signal<string[]>([]);
+
+  /**
+   * The candidates this campaign can push, as resolved by the server before any
+   * manual narrowing — the picker's universe. Captured from the first unnarrowed
+   * preview and held while the panel is open: recomputing it from a narrowed
+   * preview would shrink the list to whatever is currently ticked, leaving no way
+   * back. Null until that first preview arrives.
+   */
+  protected readonly audienceRefs = signal<string[] | null>(null);
+
   protected openOzonetel(): void {
     this.pushError.set(null);
     this.pushResult.set(null);
     this.ozonetelSelectedRefs.set([]);
     this.includedPendingRefs.set([]);
+    this.repushRefs.set([]);
+    this.audienceRefs.set(null);
     this.ozonetelPickerOpen.set(true);
     this.ozonetelOpen.set(true);
     this.loadPreview();
@@ -205,9 +219,23 @@ export class CampaignDetailPage {
     this.api.getPushPreview(this.campaignId, { referenceIds: this.ozonetelSelectedRefs() }).subscribe({
       next: (res) => {
         this.preview.set(res.data ?? null);
-        // Drop any ticks for candidates no longer in the held-back list.
+
+        // The unnarrowed preview defines what this campaign may push at all: the
+        // three buckets together are the audience, held-back candidates included —
+        // they are eligible, they just need their own tick to actually send.
+        if (res.data && this.ozonetelSelectedRefs().length === 0) {
+          this.audienceRefs.set([
+            ...res.data.included.map((c) => c.referenceId),
+            ...res.data.excludedPending.map((c) => c.referenceId),
+            ...res.data.excludedAlreadyPushed.map((c) => c.referenceId),
+          ]);
+        }
+
+        // Drop any ticks for candidates no longer in the held-back lists.
         const stillPending = new Set((res.data?.excludedPending ?? []).map((c) => c.referenceId));
         this.includedPendingRefs.update((refs) => refs.filter((r) => stillPending.has(r)));
+        const stillPushed = new Set((res.data?.excludedAlreadyPushed ?? []).map((c) => c.referenceId));
+        this.repushRefs.update((refs) => refs.filter((r) => stillPushed.has(r)));
         this.previewLoading.set(false);
       },
       error: () => {
@@ -233,10 +261,29 @@ export class CampaignDetailPage {
     );
   }
 
-  /** Candidates that will actually be pushed: the default set plus any re-included non-responders. */
+  protected isRepushIncluded(referenceId: string): boolean {
+    return this.repushRefs().includes(referenceId);
+  }
+
+  protected toggleRepush(referenceId: string, include: boolean): void {
+    this.repushRefs.update((refs) =>
+      include ? [...new Set([...refs, referenceId])] : refs.filter((r) => r !== referenceId),
+    );
+  }
+
+  protected toggleAllRepush(include: boolean): void {
+    this.repushRefs.set(
+      include ? (this.preview()?.excludedAlreadyPushed ?? []).map((c) => c.referenceId) : [],
+    );
+  }
+
+  /**
+   * Candidates that will actually be pushed: the default set, plus any re-included
+   * non-responders, plus any already-pushed candidates ticked to send again.
+   */
   protected readonly pushCount = computed(() => {
     const p = this.preview();
-    return p ? p.included.length + this.includedPendingRefs().length : 0;
+    return p ? p.included.length + this.includedPendingRefs().length + this.repushRefs().length : 0;
   });
 
   protected confirmPush(): void {
@@ -245,6 +292,7 @@ export class CampaignDetailPage {
     this.api.pushToOzonetel(this.campaignId, {
       referenceIds: this.ozonetelSelectedRefs(),
       includePendingReferenceIds: this.includedPendingRefs(),
+      includeAlreadyPushedReferenceIds: this.repushRefs(),
     }).subscribe({
       next: (res) => {
         this.pushing.set(false);

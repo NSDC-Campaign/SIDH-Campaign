@@ -29,6 +29,15 @@ export class CandidatePicker {
    */
   readonly allowedStates = input<string[]>([]);
 
+  /**
+   * When non-null, only these reference ids are listed — the caller has already
+   * worked out which candidates are eligible (e.g. a campaign's resolved audience
+   * after its follow-up rule). Deliberately kept as a plain id list so this stays
+   * a generic picker; null means "no such restriction", which is not the same as
+   * an empty list (that legitimately means nothing is eligible).
+   */
+  readonly allowedReferenceIds = input<string[] | null>(null);
+
   protected readonly candidates = signal<SidhCandidateSummary[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
@@ -39,11 +48,17 @@ export class CandidatePicker {
   protected readonly filtered = computed<SidhCandidateSummary[]>(() => {
     let list = this.candidates();
 
-    // State restriction first, so the search box only ever searches within the
+    // Restrictions first, so the search box only ever searches within the
     // candidates this picker is actually allowed to offer.
     const states = this.allowedStates().map((s) => s.trim().toLowerCase()).filter((s) => s.length > 0);
     if (states.length > 0) {
       list = list.filter((c) => c.state != null && states.includes(c.state.trim().toLowerCase()));
+    }
+
+    const allowedIds = this.allowedReferenceIds();
+    if (allowedIds != null) {
+      const ids = new Set(allowedIds.map((r) => r.trim().toLowerCase()));
+      list = list.filter((c) => ids.has(c.referenceId.trim().toLowerCase()));
     }
 
     const term = this.searchTerm().toLowerCase();

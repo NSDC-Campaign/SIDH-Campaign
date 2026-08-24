@@ -32,11 +32,29 @@ export class CampaignList {
   private readonly templatesApi = inject(SmsTemplateService);
 
   /**
-   * Only Form campaigns are created here now — SMS / WhatsApp / IVRS are run from
-   * the Ozonetel portal. CAMPAIGN_CHANNELS still lists them so existing campaigns
-   * on those channels keep displaying correctly.
+   * A new campaign is created on the channel Ozonetel will deliver its form link
+   * over — SMS or WhatsApp. IVRS and the older link-only Form campaigns can no
+   * longer be chosen, but stay filterable so existing ones remain reachable.
    */
-  protected readonly channels = CAMPAIGN_CHANNELS.filter((c) => c === 'Form');
+  protected readonly channels = CAMPAIGN_CHANNELS.filter((c) => c === 'SMS' || c === 'WhatsApp');
+
+  /** Every channel ever used, for the list filter — legacy campaigns included. */
+  protected readonly filterChannels = CAMPAIGN_CHANNELS;
+
+  /** Channel of the campaign being edited, when it is one no longer selectable. */
+  private readonly legacyChannel = signal<string | null>(null);
+
+  /**
+   * Channels offered in the create/edit panel: SMS and WhatsApp, plus the edited
+   * campaign's own channel when it predates the narrowing — so opening an older
+   * campaign shows its real channel instead of an empty select, and saving it
+   * unchanged is accepted by the API.
+   */
+  protected readonly channelOptions = computed<string[]>(() => {
+    const legacy = this.legacyChannel();
+    const selectable = [...this.channels] as string[];
+    return legacy && !selectable.includes(legacy) ? [...selectable, legacy] : selectable;
+  });
   protected readonly statuses = CAMPAIGN_STATUSES;
   protected readonly forms = signal<FormMetadata[]>([]);
   protected readonly states = signal<StateOption[]>([]);
@@ -63,17 +81,44 @@ export class CampaignList {
   protected readonly saving = signal(false);
   protected readonly form = this.fb.nonNullable.group({
     campaignName: ['', [Validators.required, Validators.maxLength(200)]],
-    channel: ['Form', [Validators.required]],
-    formId: [null as number | null],
+    channel: ['SMS', [Validators.required]],
+    // Every campaign delivers a form link, so the form is mandatory on both channels.
+    formId: [null as number | null, [Validators.required]],
     smsTemplateId: [null as number | null],
     stateIds: [[] as number[]],
     ozonetelCampaignName: ['', [Validators.maxLength(200)]],
+    // Follow-up: blank source = a standalone campaign, and the audience controls
+    // below are meaningless without one.
+    sourceCampaignId: [null as number | null],
+    audienceMode: ['NonResponders'],
+    includeNewCandidates: [true],
   });
 
   /** The chosen channel, tracked reactively so the form shows channel-specific fields. */
   protected readonly channel = toSignal(this.form.controls.channel.valueChanges, {
     initialValue: this.form.controls.channel.value,
   });
+
+  // --- Follow-up ----------------------------------------------------------
+
+  /** Campaigns that can be followed up — anything already created. */
+  protected readonly sourceCampaigns = signal<CampaignSummary[]>([]);
+
+  /** The picked source campaign; null means this is a standalone campaign. */
+  protected readonly sourceCampaignId = toSignal(this.form.controls.sourceCampaignId.valueChanges, {
+    initialValue: this.form.controls.sourceCampaignId.value,
+  });
+
+  /** True once a campaign is being followed up — the audience controls only apply then. */
+  protected readonly isFollowUp = computed(() => this.sourceCampaignId() != null);
+
+  /** Whether the audience rule can still be changed (frozen after the first push). */
+  protected readonly audienceLocked = signal(false);
+
+  /** The source campaign's own row, for the "follows up X (SMS)" hint. */
+  protected readonly selectedSource = computed(() =>
+    this.sourceCampaigns().find((c) => c.campaignId === this.sourceCampaignId()) ?? null,
+  );
 
   // --- Target-states searchable multi-select ------------------------------
   protected readonly stateSearch = signal('');
@@ -127,7 +172,24 @@ export class CampaignList {
         next: (res) => this.templates.set((res.data ?? []).filter((t) => t.isActive)),
         error: () => this.templates.set([]),
       });
+      this.loadSourceCampaigns();
     });
+  }
+
+  /** Campaigns available to follow up, newest first. */
+  private loadSourceCampaigns(): void {
+    this.api
+      .getCampaigns({ page: 1, pageSize: 100, sortBy: 'createdDate', sortDescending: true })
+      .subscribe({
+        next: (res) => this.sourceCampaigns.set(res.data?.items ?? []),
+        error: () => this.sourceCampaigns.set([]),
+      });
+  }
+
+  /** The dropdown never offers the campaign being edited — it cannot follow itself. */
+  protected availableSources(): CampaignSummary[] {
+    const editing = this.editingId();
+    return this.sourceCampaigns().filter((c) => c.campaignId !== editing);
   }
 
   protected load(): void {
@@ -170,26 +232,67 @@ export class CampaignList {
   // --- Create / edit ------------------------------------------------------
   protected openCreate(): void {
     this.editingId.set(null);
+    this.legacyChannel.set(null);
+    this.audienceLocked.set(false);
     this.stateSearch.set('');
-    this.form.reset({ campaignName: '', channel: 'Form', formId: null, smsTemplateId: null, stateIds: [], ozonetelCampaignName: '' });
+    this.form.reset({
+      campaignName: '',
+      channel: 'SMS',
+      formId: null,
+      smsTemplateId: null,
+      stateIds: [],
+      ozonetelCampaignName: '',
+      sourceCampaignId: null,
+      audienceMode: 'NonResponders',
+      includeNewCandidates: true,
+    });
+    this.form.controls.sourceCampaignId.enable();
+    this.form.controls.audienceMode.enable();
+    this.form.controls.includeNewCandidates.enable();
     this.formOpen.set(true);
   }
 
   protected openEdit(c: CampaignSummary): void {
     this.editingId.set(c.campaignId);
+    this.legacyChannel.set(c.channel);
     this.stateSearch.set('');
-    this.form.reset({ campaignName: c.campaignName, channel: c.channel, formId: c.formId, smsTemplateId: null, stateIds: [], ozonetelCampaignName: '' });
+    this.audienceLocked.set(false);
+    this.form.reset({
+      campaignName: c.campaignName,
+      channel: c.channel,
+      formId: c.formId,
+      smsTemplateId: null,
+      stateIds: [],
+      ozonetelCampaignName: '',
+      sourceCampaignId: c.sourceCampaignId ?? null,
+      audienceMode: c.audienceMode ?? 'NonResponders',
+      includeNewCandidates: true,
+    });
     this.formOpen.set(true);
-    // Load full detail for the template, targeted states and Ozonetel campaign name.
+    // Load full detail for the template, targeted states, Ozonetel campaign name
+    // and the follow-up rule.
     this.api.getCampaign(c.campaignId).subscribe({
       next: (res) => {
-        if (res.data) {
-          this.form.patchValue({
-            smsTemplateId: res.data.smsTemplateId,
-            stateIds: res.data.stateIds ?? [],
-            ozonetelCampaignName: res.data.ozonetelCampaignName ?? '',
-          });
-        }
+        if (!res.data) return;
+        this.form.patchValue({
+          smsTemplateId: res.data.smsTemplateId,
+          stateIds: res.data.stateIds ?? [],
+          ozonetelCampaignName: res.data.ozonetelCampaignName ?? '',
+          sourceCampaignId: res.data.sourceCampaignId ?? null,
+          audienceMode: res.data.audienceMode ?? 'NonResponders',
+          includeNewCandidates: res.data.includeNewCandidates,
+        });
+
+        // Once the campaign has pushed, its recipient list was built from this
+        // rule and the series funnel is read back through it — so it is frozen.
+        const locked = res.data.canEditAudience === false;
+        this.audienceLocked.set(locked);
+        const controls = [
+          this.form.controls.sourceCampaignId,
+          this.form.controls.audienceMode,
+          this.form.controls.includeNewCandidates,
+        ];
+        controls.forEach((ctrl) => (locked ? ctrl.disable() : ctrl.enable()));
       },
     });
   }
@@ -209,6 +312,13 @@ export class CampaignList {
     if (value.channel !== 'SMS') {
       value.smsTemplateId = null;
     }
+    // Without a campaign to follow up there is no series, so the audience rule
+    // must not travel — the API rejects a filter with nothing to filter against.
+    if (value.sourceCampaignId == null) {
+      value.sourceCampaignId = null;
+      value.audienceMode = 'All';
+      value.includeNewCandidates = false;
+    }
     const id = this.editingId();
     const request$ = id == null ? this.api.create(value) : this.api.update(id, value);
     request$.subscribe({
@@ -218,6 +328,8 @@ export class CampaignList {
           this.formOpen.set(false);
           this.flash(id == null ? 'Campaign created.' : 'Campaign updated.');
           this.load();
+          // A new campaign is itself followable from now on.
+          this.loadSourceCampaigns();
         } else {
           this.flash(res.message || 'Save failed.', true);
         }

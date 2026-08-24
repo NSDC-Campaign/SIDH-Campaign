@@ -552,6 +552,8 @@
             @if (p.failedRows > 0) { · {{ p.failedRows }} failed }
             @if (p.skippedNoPhone > 0) { · {{ p.skippedNoPhone }} skipped (no number in SIDH) }
             @if (p.excludedPending > 0) { · {{ p.excludedPending }} held back (didn't respond earlier) }
+            @if (p.excludedAlreadyPushed > 0) { · {{ p.excludedAlreadyPushed }} skipped (already pushed) }
+            @if (p.excludedResponded > 0) { · {{ p.excludedResponded }} skipped (already responded) }
           </div>
         }
 
@@ -560,12 +562,17 @@
             <div class="small fw-semibold mb-2">
               Narrow the selection
               <span class="text-muted">
-                (optional — none selected = all candidates
-                @if (campaignStateNames().length > 0) { in {{ campaignStateNames().join(', ') }} }
-                @else { in the campaign's states })
+                @if (audienceRefs(); as refs) {
+                  (optional — none selected = all {{ refs.length }}
+                  @if (preview()?.series) { candidate(s) this follow-up targets)
+                  } @else { candidate(s) this campaign targets) }
+                } @else {
+                  (optional — none selected = every candidate this campaign targets)
+                }
               </span>
             </div>
             <app-candidate-picker [pageSize]="6" [allowedStates]="campaignStateNames()"
+              [allowedReferenceIds]="audienceRefs()"
               [selected]="ozonetelSelectedRefs()"
               (selectedChange)="ozonetelSelectedRefs.set($event); loadPreview()" />
           </div>
@@ -574,14 +581,126 @@
           @if (previewLoading()) {
             <div class="small text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Resolving candidates…</div>
           } @else if (preview(); as pv) {
+            <!-- Follow-up series: show the funnel that produced this audience -->
+            @if (pv.series; as s) {
+              <div class="border rounded mb-2">
+                <div class="px-2 py-2 bg-body-secondary border-bottom small">
+                  <i class="bi bi-diagram-3 me-1"></i>Follow-up of
+                  <strong>{{ s.sourceCampaignName || ('#' + s.sourceCampaignId) }}</strong> —
+                  targeting
+                  {{ s.audienceMode === 'Responders' ? 'candidates who submitted the form'
+                     : s.audienceMode === 'NonResponders' ? 'candidates who have not submitted the form'
+                     : 'everyone in the series' }}.
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Campaign</th>
+                        <th>Channel</th>
+                        <th class="text-end">Contacted</th>
+                        <th class="text-end">Responded</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (step of s.steps; track step.campaignId) {
+                        <tr [class.table-primary]="step.isCurrent">
+                          <td>
+                            {{ step.campaignName }}
+                            @if (step.isCurrent) { <span class="badge text-bg-primary ms-1">this campaign</span> }
+                          </td>
+                          <td>{{ step.channel }}</td>
+                          <td class="text-end">{{ step.contacted | number }}</td>
+                          <td class="text-end">{{ step.responded | number }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                    <tfoot class="border-top">
+                      <tr class="fw-semibold">
+                        <td colspan="2">Across the series</td>
+                        <td class="text-end">{{ s.contacted | number }}</td>
+                        <td class="text-end">{{ s.responded | number }}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <div class="px-2 py-2 border-top small d-flex flex-wrap gap-3">
+                  <span><strong>{{ s.stillOpen | number }}</strong> still open</span>
+                  <span [class.text-muted]="!s.includeNewCandidates">
+                    <strong>{{ s.newSinceSeriesStarted | number }}</strong> new since the series began
+                    ({{ s.includeNewCandidates ? 'included' : 'excluded' }})
+                  </span>
+                  @if (s.noLongerInSidh > 0) {
+                    <span class="text-warning-emphasis">
+                      <i class="bi bi-exclamation-circle me-1"></i>{{ s.noLongerInSidh | number }} no longer in SIDH
+                    </span>
+                  }
+                </div>
+              </div>
+            }
+
             <div class="d-flex flex-wrap gap-3 small mb-2">
               <span><i class="bi bi-people me-1"></i>{{ pv.totalInStates }} in target states</span>
+              @if (pv.totalInAudience !== pv.totalInStates) {
+                <span><i class="bi bi-funnel me-1"></i>{{ pv.totalInAudience }} targeted by this campaign</span>
+              }
               <span class="text-success"><i class="bi bi-check2-circle me-1"></i>{{ pv.included.length }} included</span>
               @if (pv.excludedPending.length > 0) {
                 <span class="text-warning-emphasis"><i class="bi bi-exclamation-circle me-1"></i>{{ pv.excludedPending.length }} held back</span>
               }
+              @if (pv.excludedAlreadyPushed.length > 0) {
+                <span class="text-warning-emphasis"><i class="bi bi-send-check me-1"></i>{{ pv.excludedAlreadyPushed.length }} already pushed</span>
+              }
+              @if (pv.excludedResponded > 0) {
+                <span class="text-success"><i class="bi bi-check2-all me-1"></i>{{ pv.excludedResponded }} already responded</span>
+              }
               <span class="fw-semibold ms-auto">Will push: {{ pushCount() }}</span>
             </div>
+
+            @if (pv.excludedAlreadyPushed.length > 0) {
+              <div class="border rounded mb-2">
+                <div class="d-flex justify-content-between align-items-center px-2 py-2 bg-warning-subtle border-bottom">
+                  <span class="small">
+                    <i class="bi bi-send-check me-1"></i>
+                    <strong>{{ pv.excludedAlreadyPushed.length }}</strong> candidate(s) were already pushed to Ozonetel
+                    by this campaign and have not responded yet — excluded so they are not contacted twice.
+                    Tick to send again.
+                  </span>
+                  <div class="btn-group btn-group-sm ms-2 text-nowrap">
+                    <button type="button" class="btn btn-outline-secondary" (click)="toggleAllRepush(true)">All</button>
+                    <button type="button" class="btn btn-outline-secondary" (click)="toggleAllRepush(false)">None</button>
+                  </div>
+                </div>
+                <div class="table-responsive" style="max-height: 15rem; overflow-y: auto">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th style="width: 3rem"></th>
+                        <th>Reference</th>
+                        <th>Name</th>
+                        <th>State</th>
+                        <th>Pushed</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (c of pv.excludedAlreadyPushed; track c.referenceId) {
+                        <tr [class.table-success]="isRepushIncluded(c.referenceId)">
+                          <td>
+                            <input type="checkbox" class="form-check-input"
+                              [checked]="isRepushIncluded(c.referenceId)"
+                              (change)="toggleRepush(c.referenceId, $any($event.target).checked)" />
+                          </td>
+                          <td class="small">{{ c.referenceId }}</td>
+                          <td class="small">{{ c.name || '—' }}</td>
+                          <td class="small">{{ c.state || '—' }}</td>
+                          <td class="small">{{ c.pushedDate ? (c.pushedDate | date: 'short') : '—' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
 
             @if (pv.excludedPending.length > 0) {
               <div class="border rounded">
@@ -640,24 +759,40 @@
       </div>
       <div class="card-footer bg-white d-flex justify-content-between align-items-center">
         <span class="small text-muted">
-          @if (ozonetelSelectedRefs().length > 0) {
-            <i class="bi bi-check2-square me-1"></i>{{ ozonetelSelectedRefs().length }} selected
+          @if (pushResult(); as p) {
+            <i class="bi bi-check-circle-fill text-success me-1"></i>{{ p.queuedRows }} row(s) queued with Ozonetel
           } @else {
-            <i class="bi bi-broadcast me-1"></i>All candidates in target states
-          }
-          @if (includedPendingRefs().length > 0) {
-            · <span class="text-success">+{{ includedPendingRefs().length }} re-included</span>
+            @if (ozonetelSelectedRefs().length > 0) {
+              <i class="bi bi-check2-square me-1"></i>{{ ozonetelSelectedRefs().length }} selected
+            } @else {
+              <i class="bi bi-broadcast me-1"></i>All candidates this campaign targets
+            }
+            @if (includedPendingRefs().length > 0) {
+              · <span class="text-success">+{{ includedPendingRefs().length }} re-included</span>
+            }
+            @if (repushRefs().length > 0) {
+              · <span class="text-success">+{{ repushRefs().length }} re-pushed</span>
+            }
           }
         </span>
         <div class="d-flex gap-2">
-          <button class="btn btn-outline-secondary" [disabled]="pushing()" (click)="closeOzonetel()">Close</button>
-          <button class="btn btn-primary" [disabled]="pushing()" (click)="confirmPush()">
-            @if (pushing()) {
-              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Uploading…
-            } @else {
-              <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to Ozonetel
-            }
-          </button>
+          @if (pushResult()) {
+            <!-- The push is done. Offer a deliberate restart rather than leaving a
+                 live Push button that would re-resolve and mostly be refused. -->
+            <button class="btn btn-outline-secondary" (click)="openOzonetel()">
+              <i class="bi bi-arrow-repeat me-1"></i>Push again
+            </button>
+            <button class="btn btn-primary" (click)="closeOzonetel()">Done</button>
+          } @else {
+            <button class="btn btn-outline-secondary" [disabled]="pushing()" (click)="closeOzonetel()">Close</button>
+            <button class="btn btn-primary" [disabled]="pushing()" (click)="confirmPush()">
+              @if (pushing()) {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Uploading…
+              } @else {
+                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to Ozonetel
+              }
+            </button>
+          }
         </div>
       </div>
     </div>
