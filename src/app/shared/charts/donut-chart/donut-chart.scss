@@ -21,6 +21,34 @@
   stroke-width: 20;
 }
 
+.donut-seg {
+  stroke-width: 20;
+  cursor: pointer;
+  transition:
+    stroke-dasharray 0.9s cubic-bezier(0.25, 0.8, 0.35, 1),
+    stroke-width 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.donut-seg.is-hovered {
+  stroke-width: 26;
+}
+
+.donut-seg.is-dimmed {
+  opacity: 0.35;
+}
+
+.donut-legend li {
+  cursor: pointer;
+  border-radius: 0.3rem;
+  padding: 0.1rem 0.3rem;
+  transition: background-color 0.15s ease;
+}
+
+.donut-legend li.is-hovered {
+  background: #f1f5f9;
+}
+
 .donut-total {
   font-size: 1.4rem;
   font-weight: 600;

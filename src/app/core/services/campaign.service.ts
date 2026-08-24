@@ -15,9 +15,12 @@ import {
   CampaignSummary,
   CreateCampaignRequest,
   ExecuteCampaignRequest,
+  CampaignPushPreview,
   GeneratedFormLink,
   GenerateFormLinksRequest,
-  ScheduleCampaignRequest,
+  OzonetelPushRequest,
+  OzonetelPushResult,
+  OzonetelUpload,
 } from '../models/campaign.models';
 
 @Injectable({ providedIn: 'root' })
@@ -54,22 +57,6 @@ export class CampaignService {
     return this.http.delete<ApiResponse<string>>(`${this.baseUrl}/${id}`);
   }
 
-  start(id: number): Observable<ApiResponse<CampaignDetail>> {
-    return this.http.post<ApiResponse<CampaignDetail>>(`${this.baseUrl}/${id}/start`, {});
-  }
-
-  stop(id: number): Observable<ApiResponse<CampaignDetail>> {
-    return this.http.post<ApiResponse<CampaignDetail>>(`${this.baseUrl}/${id}/stop`, {});
-  }
-
-  retry(id: number): Observable<ApiResponse<CampaignDetail>> {
-    return this.http.post<ApiResponse<CampaignDetail>>(`${this.baseUrl}/${id}/retry`, {});
-  }
-
-  schedule(id: number, request: ScheduleCampaignRequest): Observable<ApiResponse<CampaignDetail>> {
-    return this.http.post<ApiResponse<CampaignDetail>>(`${this.baseUrl}/${id}/schedule`, request);
-  }
-
   execute(id: number, request: ExecuteCampaignRequest): Observable<ApiResponse<CampaignExecutionResult>> {
     return this.http.post<ApiResponse<CampaignExecutionResult>>(`${this.baseUrl}/${id}/execute`, request);
   }
@@ -77,6 +64,21 @@ export class CampaignService {
   /** Generates encoded per-candidate form links without sending anything. */
   generateLinks(id: number, request: GenerateFormLinksRequest): Observable<ApiResponse<GeneratedFormLink[]>> {
     return this.http.post<ApiResponse<GeneratedFormLink[]>>(`${this.baseUrl}/${id}/generate-links`, request);
+  }
+
+  /** What a push would send, including earlier-campaign non-responders held back for review. */
+  getPushPreview(id: number, request: OzonetelPushRequest): Observable<ApiResponse<CampaignPushPreview>> {
+    return this.http.post<ApiResponse<CampaignPushPreview>>(`${this.baseUrl}/${id}/push-preview`, request);
+  }
+
+  /** Pushes the campaign's candidates (phone + form URLs) to its Ozonetel outbound campaign. */
+  pushToOzonetel(id: number, request: OzonetelPushRequest): Observable<ApiResponse<OzonetelPushResult>> {
+    return this.http.post<ApiResponse<OzonetelPushResult>>(`${this.baseUrl}/${id}/push-to-ozonetel`, request);
+  }
+
+  /** Bulk-upload history for a campaign, newest first. */
+  getOzonetelUploads(id: number): Observable<ApiResponse<OzonetelUpload[]>> {
+    return this.http.get<ApiResponse<OzonetelUpload[]>>(`${this.baseUrl}/${id}/ozonetel-uploads`);
   }
 
   getDashboard(id: number): Observable<ApiResponse<CampaignDashboard>> {

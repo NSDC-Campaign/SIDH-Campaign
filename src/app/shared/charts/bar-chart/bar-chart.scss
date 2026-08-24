@@ -39,5 +39,27 @@
 .bar-fill {
   height: 100%;
   border-radius: 1rem;
-  transition: width 0.4s ease;
+  transition: width 0.8s cubic-bezier(0.25, 0.8, 0.35, 1);
+}
+
+.bar-row {
+  border-radius: 0.4rem;
+  padding: 0.15rem 0.35rem;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.bar-row.is-hovered {
+  background: #f1f5f9;
+}
+
+.bar-row.is-clickable {
+  cursor: pointer;
+}
+
+.bar-row.is-clickable.is-hovered {
+  transform: translateX(2px);
+}
+
+.bar-row.is-active {
+  background: #e0e7ff;
 }

@@ -1,7 +1,7 @@
 import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { environment } from '../../../environments/environment';
+import { RouterLink } from '@angular/router';
 import { FormsAdminService } from '../../core/services/forms-admin.service';
 import { FormMetadata } from '../../core/models/admin-form.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
@@ -11,13 +11,12 @@ type Tab = 'definitions' | 'responses';
 
 @Component({
   selector: 'app-forms-admin-page',
-  imports: [FormsModule, DatePipe, PortalNav, FormResponsesPanel],
+  imports: [FormsModule, DatePipe, RouterLink, PortalNav, FormResponsesPanel],
   templateUrl: './forms-admin-page.html',
   styleUrl: './forms-admin-page.scss',
 })
 export class FormsAdminPage {
   private readonly api = inject(FormsAdminService);
-  private readonly origin = environment.apiBaseUrl.replace(/\/api\/?$/, '');
 
   protected readonly tab = signal<Tab>('definitions');
 
@@ -113,10 +112,6 @@ export class FormsAdminPage {
         this.flash(err?.error?.message || 'Delete failed.', true);
       },
     });
-  }
-
-  protected previewUrl(htmlFile: string | null): string {
-    return htmlFile ? `${this.origin}/forms/${htmlFile}` : '#';
   }
 
   private flash(text: string, isError = false): void {

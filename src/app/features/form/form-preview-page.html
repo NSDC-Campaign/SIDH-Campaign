@@ -1,0 +1,56 @@
+<div class="form-page">
+  <header class="form-header">
+    <div class="container d-flex align-items-center gap-2">
+      <img src="images/skill-india-big-logo.svg" alt="SIDH Logo" class="auth-logo">
+      <span class="vr mx-2 d-none d-sm-inline"></span>
+      <span class="badge text-bg-warning">Preview</span>
+      <span class="text-muted small d-none d-sm-inline">Responses are not recorded</span>
+    </div>
+  </header>
+
+  <main class="container py-4">
+    @if (loading()) {
+      <div class="text-center text-muted py-5">
+        <div class="spinner-border text-primary mb-3" role="status"><span class="visually-hidden">Loading…</span></div>
+        <p class="mb-0">Loading the form preview…</p>
+      </div>
+    } @else if (error()) {
+      <div class="form-card mx-auto">
+        <div class="alert alert-danger d-flex align-items-center" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>
+          <span>{{ error() }}</span>
+        </div>
+      </div>
+    } @else {
+      <div class="card shadow-sm form-card mx-auto">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+          <h1 class="h5 mb-0">{{ formName }}</h1>
+          @if (languages().length > 0) {
+            <div class="d-flex align-items-center gap-1">
+              <i class="bi bi-translate text-muted"></i>
+              <select class="form-select form-select-sm w-auto" [value]="currentLang()"
+                (change)="changeLanguage($any($event.target).value)" aria-label="Form language">
+                @for (l of selectableLanguages(); track l) {
+                  <option [value]="l">{{ langName(l) }}</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+        <div class="card-body">
+          <!-- Server-supplied, validated, BODY-only template injected here -->
+          <div #formHost [innerHTML]="html()"></div>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-end">
+          <button type="button" class="btn btn-primary px-4" disabled title="Submission is disabled in preview">
+            Submit
+          </button>
+        </div>
+      </div>
+    }
+  </main>
+
+  <footer class="form-footer text-center text-muted small py-3">
+    Preview mode · This is how the form appears to candidates.
+  </footer>
+</div>

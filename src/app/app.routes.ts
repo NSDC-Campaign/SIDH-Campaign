@@ -20,6 +20,14 @@ export const routes: Routes = [
     loadChildren: () => import('./features/campaigns/campaigns.routes').then((m) => m.CAMPAIGNS_ROUTES),
   },
   {
+    // Admin rendered preview of a form template — same renderer chrome as the
+    // candidate page, but loaded by file name and without submission.
+    path: 'forms/preview/:file',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/form/form-preview-page').then((m) => m.FormPreviewPage),
+    title: 'Form preview · SIDH',
+  },
+  {
     path: 'forms',
     canActivate: [authGuard],
     loadComponent: () => import('./features/forms-admin/forms-admin-page').then((m) => m.FormsAdminPage),
@@ -31,14 +39,17 @@ export const routes: Routes = [
     loadComponent: () => import('./features/candidates/candidates-page').then((m) => m.CandidatesPage),
     title: 'SIDH Candidates · SIDH',
   },
-  {
-    path: 'sms',
-    loadChildren: () => import('./features/sms/sms.routes').then((m) => m.SMS_ROUTES),
-  },
-  {
-    path: 'whatsapp',
-    loadChildren: () => import('./features/whatsapp/whatsapp.routes').then((m) => m.WHATSAPP_ROUTES),
-  },
+  // SMS and WhatsApp campaigns now run on the Ozonetel portal, so these feature
+  // routes are disabled here. The features are intentionally kept in the codebase
+  // (not deleted) — re-enable by restoring these two route entries.
+  // {
+  //   path: 'sms',
+  //   loadChildren: () => import('./features/sms/sms.routes').then((m) => m.SMS_ROUTES),
+  // },
+  // {
+  //   path: 'whatsapp',
+  //   loadChildren: () => import('./features/whatsapp/whatsapp.routes').then((m) => m.WHATSAPP_ROUTES),
+  // },
   {
     // Public candidate form — the single generic renderer. No auth guard.
     path: 'form/:token',

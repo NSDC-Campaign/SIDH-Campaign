@@ -71,6 +71,15 @@
               </select>
             </div>
             <div class="col-sm-6 col-lg-4 col-xl-3">
+              <label class="form-label" for="stateFilter">State</label>
+              <select id="stateFilter" class="form-select form-select-sm" [(ngModel)]="stateId">
+                <option value="">Any</option>
+                @for (s of stateOptions(); track s.stateId) {
+                  <option [value]="s.stateId">{{ s.stateName }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-sm-6 col-lg-4 col-xl-3">
               <label class="form-label" for="searchBox">Search (any value)</label>
               <input
                 id="searchBox"
@@ -181,6 +190,8 @@
               <th class="text-nowrap">Reference</th>
               <th class="text-nowrap">Submitted</th>
               <th class="text-nowrap">Submitted by</th>
+              <th class="text-nowrap">State</th>
+              <th class="text-nowrap">Language</th>
               @for (col of columns(); track col) {
                 <th class="text-nowrap">{{ col }}</th>
               }
@@ -189,13 +200,13 @@
           <tbody>
             @if (loading()) {
               <tr>
-                <td [attr.colspan]="columns().length + 3" class="text-center text-muted py-4">
+                <td [attr.colspan]="columns().length + 5" class="text-center text-muted py-4">
                   <span class="spinner-border spinner-border-sm me-2"></span>Loading…
                 </td>
               </tr>
             } @else if (rows().length === 0) {
               <tr>
-                <td [attr.colspan]="columns().length + 3" class="text-center text-muted py-4">
+                <td [attr.colspan]="columns().length + 5" class="text-center text-muted py-4">
                   No responses match the current filters.
                 </td>
               </tr>
@@ -209,6 +220,12 @@
                       {{ row.submittedBy === 'OzonetelAgent' ? 'Agent' : 'Candidate' }}
                     </span>
                     @if (row.agentId) { <span class="small text-muted ms-1">{{ row.agentId }}</span> }
+                  </td>
+                  <td class="text-nowrap">{{ row.stateName || '—' }}</td>
+                  <td class="text-nowrap">
+                    @if (row.language) {
+                      <span class="badge text-bg-light text-uppercase">{{ row.language }}</span>
+                    } @else { — }
                   </td>
                   @for (col of columns(); track col) {
                     <td>{{ cellValue(row, col) }}</td>

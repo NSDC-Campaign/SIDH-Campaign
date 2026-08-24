@@ -5,4 +5,6 @@ export interface SidhCandidateSummary {
   phone: string | null;
   gender: string | null;
   state: string | null;
+  /** The state's unique id (States.StateId), as reported by SIDH. */
+  stateId: number | null;
 }

@@ -1,9 +1,21 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, afterNextRender, computed, input, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ChartPoint } from '../../../core/models/dashboard.models';
 
-/** Dependency-free SVG area + line spark chart for daily trend series.
-    viewBox is fixed and stretched with preserveAspectRatio="none". */
+interface HoverPoint {
+  index: number;
+  label: string;
+  value: number;
+  /** Position as percentages of the chart box (the SVG is stretched, so HTML overlay markers use %). */
+  xPct: number;
+  yPct: number;
+}
+
+/**
+ * Dependency-free SVG area + line chart for daily trend series. The line draws
+ * itself in on first render; moving the pointer across the chart tracks the
+ * nearest day and shows a marker + tooltip with its exact value.
+ */
 @Component({
   selector: 'app-line-chart',
   imports: [DecimalPipe],
@@ -24,6 +36,14 @@ export class LineChart {
   private static counter = 0;
   private static nextId(): number {
     return ++LineChart.counter;
+  }
+
+  /** Flips after first client render so the draw-in transition can play. */
+  protected readonly revealed = signal(false);
+  protected readonly hover = signal<HoverPoint | null>(null);
+
+  constructor() {
+    afterNextRender(() => setTimeout(() => this.revealed.set(true), 30));
   }
 
   protected readonly hasData = computed(() => this.points().some((p) => p.value > 0));
@@ -60,4 +80,30 @@ export class LineChart {
 
   protected readonly firstLabel = computed(() => this.points()[0]?.label ?? '');
   protected readonly lastLabel = computed(() => this.points().at(-1)?.label ?? '');
+
+  /** Tracks the day nearest to the pointer; the overlay positions by percentage. */
+  protected onMove(event: MouseEvent): void {
+    const target = event.currentTarget as HTMLElement;
+    const rect = target.getBoundingClientRect();
+    const n = this.points().length;
+    if (n === 0 || rect.width === 0) return;
+
+    const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const index = n <= 1 ? 0 : Math.round(fraction * (n - 1));
+    const point = this.points()[index];
+    const coord = this.coords()[index];
+    if (!point || !coord) return;
+
+    this.hover.set({
+      index,
+      label: point.label,
+      value: point.value,
+      xPct: (coord.x / this.width) * 100,
+      yPct: (coord.y / this.height) * 100,
+    });
+  }
+
+  protected onLeave(): void {
+    this.hover.set(null);
+  }
 }

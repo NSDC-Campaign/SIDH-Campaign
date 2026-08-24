@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
 import { CampaignService } from '../../core/services/campaign.service';
 import { FormsAdminService } from '../../core/services/forms-admin.service';
 import { StatesService } from '../../core/services/states.service';
@@ -14,11 +13,9 @@ import { PagedResult } from '../../core/models/paged-result';
 import {
   CAMPAIGN_CHANNELS,
   CAMPAIGN_STATUSES,
-  CampaignDetail,
   CampaignQuery,
   CampaignSummary,
 } from '../../core/models/campaign.models';
-import { ApiResponse } from '../../core/models/auth.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 
 @Component({
@@ -34,7 +31,12 @@ export class CampaignList {
   private readonly statesApi = inject(StatesService);
   private readonly templatesApi = inject(SmsTemplateService);
 
-  protected readonly channels = CAMPAIGN_CHANNELS;
+  /**
+   * Only Form campaigns are created here now — SMS / WhatsApp / IVRS are run from
+   * the Ozonetel portal. CAMPAIGN_CHANNELS still lists them so existing campaigns
+   * on those channels keep displaying correctly.
+   */
+  protected readonly channels = CAMPAIGN_CHANNELS.filter((c) => c === 'Form');
   protected readonly statuses = CAMPAIGN_STATUSES;
   protected readonly forms = signal<FormMetadata[]>([]);
   protected readonly states = signal<StateOption[]>([]);
@@ -61,10 +63,11 @@ export class CampaignList {
   protected readonly saving = signal(false);
   protected readonly form = this.fb.nonNullable.group({
     campaignName: ['', [Validators.required, Validators.maxLength(200)]],
-    channel: ['SMS', [Validators.required]],
+    channel: ['Form', [Validators.required]],
     formId: [null as number | null],
     smsTemplateId: [null as number | null],
     stateIds: [[] as number[]],
+    ozonetelCampaignName: ['', [Validators.maxLength(200)]],
   });
 
   /** The chosen channel, tracked reactively so the form shows channel-specific fields. */
@@ -108,10 +111,6 @@ export class CampaignList {
   protected stateName(id: number): string {
     return this.states().find((s) => s.stateId === id)?.stateName ?? String(id);
   }
-
-  // Schedule modal
-  protected readonly scheduleFor = signal<number | null>(null);
-  protected scheduleDate = '';
 
   constructor() {
     afterNextRender(() => {
@@ -172,20 +171,24 @@ export class CampaignList {
   protected openCreate(): void {
     this.editingId.set(null);
     this.stateSearch.set('');
-    this.form.reset({ campaignName: '', channel: 'SMS', formId: null, smsTemplateId: null, stateIds: [] });
+    this.form.reset({ campaignName: '', channel: 'Form', formId: null, smsTemplateId: null, stateIds: [], ozonetelCampaignName: '' });
     this.formOpen.set(true);
   }
 
   protected openEdit(c: CampaignSummary): void {
     this.editingId.set(c.campaignId);
     this.stateSearch.set('');
-    this.form.reset({ campaignName: c.campaignName, channel: c.channel, formId: c.formId, smsTemplateId: null, stateIds: [] });
+    this.form.reset({ campaignName: c.campaignName, channel: c.channel, formId: c.formId, smsTemplateId: null, stateIds: [], ozonetelCampaignName: '' });
     this.formOpen.set(true);
-    // Load full detail for the template + targeted states.
+    // Load full detail for the template, targeted states and Ozonetel campaign name.
     this.api.getCampaign(c.campaignId).subscribe({
       next: (res) => {
         if (res.data) {
-          this.form.patchValue({ smsTemplateId: res.data.smsTemplateId, stateIds: res.data.stateIds ?? [] });
+          this.form.patchValue({
+            smsTemplateId: res.data.smsTemplateId,
+            stateIds: res.data.stateIds ?? [],
+            ozonetelCampaignName: res.data.ozonetelCampaignName ?? '',
+          });
         }
       },
     });
@@ -226,19 +229,6 @@ export class CampaignList {
     });
   }
 
-  // --- Lifecycle ----------------------------------------------------------
-  protected start(id: number): void {
-    this.runAction(id, this.api.start(id), 'Campaign started.');
-  }
-
-  protected stop(id: number): void {
-    this.runAction(id, this.api.stop(id), 'Campaign stopped.');
-  }
-
-  protected retry(id: number): void {
-    this.runAction(id, this.api.retry(id), 'Campaign retry triggered.');
-  }
-
   protected remove(id: number): void {
     this.rowBusy.set(id);
     this.api.delete(id).subscribe({
@@ -258,59 +248,7 @@ export class CampaignList {
     });
   }
 
-  protected openSchedule(id: number): void {
-    this.scheduleFor.set(id);
-    this.scheduleDate = '';
-  }
-
-  protected confirmSchedule(): void {
-    const id = this.scheduleFor();
-    if (id == null || !this.scheduleDate) return;
-    const iso = new Date(this.scheduleDate).toISOString();
-    this.rowBusy.set(id);
-    this.api.schedule(id, { scheduledDate: iso }).subscribe({
-      next: (res) => {
-        this.rowBusy.set(null);
-        this.scheduleFor.set(null);
-        if (res.success) {
-          this.flash('Campaign scheduled.');
-          this.load();
-        } else {
-          this.flash(res.message || 'Schedule failed.', true);
-        }
-      },
-      error: (err) => {
-        this.rowBusy.set(null);
-        this.scheduleFor.set(null);
-        this.flash(err?.error?.message || 'Schedule failed.', true);
-      },
-    });
-  }
-
-  private runAction(id: number, request$: Observable<ApiResponse<CampaignDetail>>, ok: string): void {
-    this.rowBusy.set(id);
-    request$.subscribe({
-      next: (res) => {
-        this.rowBusy.set(null);
-        if (res.success) {
-          this.flash(ok);
-          this.load();
-        } else {
-          this.flash(res.message || 'Action failed.', true);
-        }
-      },
-      error: (err) => {
-        this.rowBusy.set(null);
-        this.flash(err?.error?.message || 'Action failed.', true);
-      },
-    });
-  }
-
   // --- Status rules (mirror the backend state machine) --------------------
-  protected canStart = (s: string) => ['Draft', 'Scheduled', 'Stopped', 'Failed'].includes(s);
-  protected canStop = (s: string) => ['Running', 'Scheduled'].includes(s);
-  protected canSchedule = (s: string) => ['Draft', 'Stopped'].includes(s);
-  protected canRetry = (s: string) => ['Failed', 'Stopped'].includes(s);
   protected canEdit = (s: string) => ['Draft', 'Scheduled', 'Stopped'].includes(s);
   protected canDelete = (s: string) => ['Draft', 'Cancelled', 'Failed'].includes(s);
 

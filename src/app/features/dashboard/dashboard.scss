@@ -48,3 +48,28 @@
   margin-top: 0.4rem;
   flex-shrink: 0;
 }
+
+/* Insights: animated completion bars ease to their width on data change. */
+.completion-bar {
+  transition: width 0.9s cubic-bezier(0.25, 0.8, 0.35, 1);
+}
+
+.completion-row .completion-track {
+  background: #eef2f6;
+}
+
+.completion-row {
+  border-radius: 0.4rem;
+  padding: 0.2rem 0.35rem;
+  transition: background-color 0.15s ease;
+}
+
+.completion-row:hover {
+  background: #f1f5f9;
+}
+
+/* Polar-area chart cards need a bounded canvas height (maintainAspectRatio off). */
+.polar-body {
+  height: 260px;
+  position: relative;
+}

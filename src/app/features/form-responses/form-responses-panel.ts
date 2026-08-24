@@ -3,6 +3,8 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FormsAdminService } from '../../core/services/forms-admin.service';
 import { FormResponsesService } from '../../core/services/form-responses.service';
+import { StatesService } from '../../core/services/states.service';
+import { StateOption } from '../../core/models/sms-template.models';
 import { FormMetadata } from '../../core/models/admin-form.models';
 import {
   FormFieldOptions,
@@ -31,6 +33,10 @@ import {
 export class FormResponsesPanel {
   private readonly formsApi = inject(FormsAdminService);
   private readonly api = inject(FormResponsesService);
+  private readonly statesApi = inject(StatesService);
+
+  /** State options for the filter — the id is the value, the name is only the label. */
+  protected readonly stateOptions = signal<StateOption[]>([]);
 
   protected readonly forms = signal<FormMetadata[]>([]);
   protected readonly selectedFormId = signal<number | null>(null);
@@ -47,6 +53,8 @@ export class FormResponsesPanel {
   protected search = '';
   /** '' = all, 'Candidate' or 'OzonetelAgent' — who filled the form. */
   protected submittedBy = '';
+  /** '' = all states; otherwise a States.StateId as string (from the select). */
+  protected stateId = '';
 
   // Paging.
   protected readonly page = signal(1);
@@ -61,11 +69,14 @@ export class FormResponsesPanel {
   /** Whether any per-field filter or search is currently active (method, since `search` isn't a signal). */
   protected filtersActive(): boolean {
     const anyField = Object.values(this.filterValues()).some((v) => v !== '' && v != null);
-    return anyField || this.search.trim().length > 0 || this.submittedBy !== '';
+    return anyField || this.search.trim().length > 0 || this.submittedBy !== '' || this.stateId !== '';
   }
 
   constructor() {
-    afterNextRender(() => this.loadForms());
+    afterNextRender(() => {
+      this.loadForms();
+      this.statesApi.getStates().subscribe({ next: (r) => this.stateOptions.set(r.data ?? []) });
+    });
   }
 
   private loadForms(): void {
@@ -91,6 +102,7 @@ export class FormResponsesPanel {
     this.filterValues.set({});
     this.search = '';
     this.submittedBy = '';
+    this.stateId = '';
     this.page.set(1);
     this.totalCount.set(0);
     if (formId == null) return;
@@ -120,6 +132,7 @@ export class FormResponsesPanel {
     this.filterValues.set({});
     this.search = '';
     this.submittedBy = '';
+    this.stateId = '';
     this.page.set(1);
     this.runQuery();
   }
@@ -143,6 +156,7 @@ export class FormResponsesPanel {
       filters,
       search: this.search.trim() || null,
       submittedBy: this.submittedBy || null,
+      stateId: this.stateId ? Number(this.stateId) : null,
       page: this.page(),
       pageSize: this.pageSize,
     };

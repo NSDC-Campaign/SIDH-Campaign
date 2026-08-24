@@ -1,8 +1,7 @@
 <nav class="navbar navbar-expand bg-white border-bottom shadow-sm sticky-top">
   <div class="container-fluid px-3 px-lg-4">
-    <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" routerLink="/dashboard">
-      <i class="bi bi-shield-lock-fill text-primary"></i>
-      SIDH
+    <a class="navbar-brand fw-semibold d-flex align-items-center gap-2" routerLink="/dashboard">      
+      <img src="images/skill-india-big-logo.svg" alt="SIDH Logo" class="auth-logo" />
     </a>
 
     <ul class="navbar-nav flex-row gap-1 me-auto ms-3">
@@ -16,16 +15,11 @@
           <i class="bi bi-megaphone me-1"></i><span class="d-none d-sm-inline">Campaigns</span>
         </a>
       </li>
-      <li class="nav-item">
-        <a class="nav-link px-2 px-sm-3" routerLink="/sms" routerLinkActive="active">
-          <i class="bi bi-chat-dots me-1"></i><span class="d-none d-sm-inline">SMS</span>
-        </a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link px-2 px-sm-3" routerLink="/whatsapp" routerLinkActive="active">
-          <i class="bi bi-whatsapp me-1"></i><span class="d-none d-sm-inline">WhatsApp</span>
-        </a>
-      </li>
+      <!--
+        SMS and WhatsApp are now run by Ozonetel from their own portal, so those
+        screens are hidden from the menu. The backend modules and their routes are
+        intentionally left in place (not deleted) so they can be re-enabled.
+      -->
       <li class="nav-item">
         <a class="nav-link px-2 px-sm-3" routerLink="/forms" routerLinkActive="active">
           <i class="bi bi-file-earmark-code me-1"></i><span class="d-none d-sm-inline">Forms</span>

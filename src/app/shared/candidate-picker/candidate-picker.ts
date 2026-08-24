@@ -22,6 +22,12 @@ export class CandidatePicker {
   readonly pageSize = input(10);
   /** Two-way: the selected reference ids. */
   readonly selected = model<string[]>([]);
+  /**
+   * When non-empty, only candidates in these states are listed. Used so a
+   * campaign's picker shows exactly the candidates that campaign can target —
+   * otherwise an operator could tick someone the server would silently drop.
+   */
+  readonly allowedStates = input<string[]>([]);
 
   protected readonly candidates = signal<SidhCandidateSummary[]>([]);
   protected readonly loading = signal(true);
@@ -31,11 +37,21 @@ export class CandidatePicker {
   protected search = '';
 
   protected readonly filtered = computed<SidhCandidateSummary[]>(() => {
+    let list = this.candidates();
+
+    // State restriction first, so the search box only ever searches within the
+    // candidates this picker is actually allowed to offer.
+    const states = this.allowedStates().map((s) => s.trim().toLowerCase()).filter((s) => s.length > 0);
+    if (states.length > 0) {
+      list = list.filter((c) => c.state != null && states.includes(c.state.trim().toLowerCase()));
+    }
+
     const term = this.searchTerm().toLowerCase();
-    const list = this.candidates();
     if (!term) return list;
     return list.filter((c) =>
-      `${c.referenceId} ${c.name ?? ''} ${c.phone ?? ''} ${c.gender ?? ''}`.toLowerCase().includes(term),
+      `${c.referenceId} ${c.name ?? ''} ${c.phone ?? ''} ${c.gender ?? ''} ${c.state ?? ''}`
+        .toLowerCase()
+        .includes(term),
     );
   });
 

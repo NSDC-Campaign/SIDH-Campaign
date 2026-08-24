@@ -1,28 +1,38 @@
 @if (total() > 0) {
   <div class="donut-wrap">
-    <svg viewBox="0 0 160 160" class="donut-svg" role="img" aria-label="Doughnut chart">
+    <svg viewBox="0 0 160 160" class="donut-svg" role="img" aria-label="Doughnut chart" (mouseleave)="hovered.set(null)">
       <g transform="rotate(-90 80 80)">
         <circle cx="80" cy="80" [attr.r]="radius" class="donut-track" />
-        @for (seg of segments(); track seg.label) {
+        @for (seg of segments(); track seg.label; let i = $index) {
           <circle
             cx="80"
             cy="80"
             [attr.r]="radius"
             fill="none"
+            class="donut-seg"
+            [class.is-hovered]="hovered() === i"
+            [class.is-dimmed]="hovered() !== null && hovered() !== i"
             [attr.stroke]="seg.color"
-            stroke-width="20"
-            [attr.stroke-dasharray]="seg.dashArray"
+            [attr.stroke-dasharray]="revealed() ? seg.dashArray : '0 ' + circumference"
             [attr.stroke-dashoffset]="seg.dashOffset"
+            [style.transition-delay.ms]="i * 90"
+            (mouseenter)="hovered.set(i)"
           />
         }
       </g>
-      <text x="80" y="74" text-anchor="middle" class="donut-total">{{ total() | number }}</text>
-      <text x="80" y="92" text-anchor="middle" class="donut-total-label">Total</text>
+      @if (focus(); as f) {
+        <text x="80" y="70" text-anchor="middle" class="donut-total" [attr.fill]="f.color">{{ f.value | number }}</text>
+        <text x="80" y="88" text-anchor="middle" class="donut-total-label">{{ f.label }}</text>
+        <text x="80" y="102" text-anchor="middle" class="donut-total-label">{{ f.percent }}%</text>
+      } @else {
+        <text x="80" y="74" text-anchor="middle" class="donut-total">{{ total() | number }}</text>
+        <text x="80" y="92" text-anchor="middle" class="donut-total-label">Total</text>
+      }
     </svg>
 
-    <ul class="donut-legend list-unstyled mb-0">
-      @for (seg of segments(); track seg.label) {
-        <li class="d-flex align-items-center">
+    <ul class="donut-legend list-unstyled mb-0" (mouseleave)="hovered.set(null)">
+      @for (seg of segments(); track seg.label; let i = $index) {
+        <li class="d-flex align-items-center" [class.is-hovered]="hovered() === i" (mouseenter)="hovered.set(i)">
           <span class="legend-swatch" [style.background]="seg.color"></span>
           <span class="legend-label text-truncate">{{ seg.label }}</span>
           <span class="legend-value ms-auto">{{ seg.value | number }}</span>

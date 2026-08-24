@@ -2,31 +2,39 @@ import { Component, afterNextRender, computed, inject, signal } from '@angular/c
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable, firstValueFrom } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
+import { BaseChartDirective } from 'ng2-charts';
+import { ChartConfiguration } from 'chart.js';
 import { CampaignService } from '../../core/services/campaign.service';
+import { DashboardService } from '../../core/services/dashboard.service';
 import { SidhService } from '../../core/services/sidh.service';
+import { StatesService } from '../../core/services/states.service';
 import { WhatsAppService } from '../../core/services/whatsapp.service';
+import { FormInsights } from '../../core/models/dashboard.models';
 import { PagedResult } from '../../core/models/paged-result';
 import {
   CampaignDashboard,
   CampaignDetail,
   CampaignExecutionResult,
   CampaignRecipient,
+  CampaignPushPreview,
   CampaignRecipientQuery,
   GeneratedFormLink,
+  OzonetelPushResult,
+  OzonetelUpload,
 } from '../../core/models/campaign.models';
 import { WhatsAppTemplate } from '../../core/models/whatsapp.models';
-import { ApiResponse } from '../../core/models/auth.models';
 import { ChartPoint } from '../../core/models/dashboard.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 import { StatCard } from '../../shared/charts/stat-card/stat-card';
 import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { BarChart } from '../../shared/charts/bar-chart/bar-chart';
+import { LineChart } from '../../shared/charts/line-chart/line-chart';
 import { CandidatePicker } from '../../shared/candidate-picker/candidate-picker';
 
 @Component({
   selector: 'app-campaign-detail',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, CandidatePicker],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, BaseChartDirective],
   templateUrl: './campaign-detail.html',
   styleUrl: './campaign-detail.scss',
 })
@@ -34,7 +42,9 @@ export class CampaignDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(CampaignService);
   private readonly sidh = inject(SidhService);
+  private readonly states = inject(StatesService);
   private readonly whatsapp = inject(WhatsAppService);
+  private readonly dashboardApi = inject(DashboardService);
 
   protected readonly campaignId = Number(this.route.snapshot.paramMap.get('id'));
 
@@ -44,14 +54,10 @@ export class CampaignDetailPage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
-  protected readonly busy = signal(false);
 
   protected readonly recipients = signal<PagedResult<CampaignRecipient> | null>(null);
   protected readonly recipientsQuery: CampaignRecipientQuery = { page: 1, pageSize: 10, search: '', deliveryStatus: '' };
   protected readonly recipientsLoading = signal(false);
-
-  protected readonly scheduleOpen = signal(false);
-  protected scheduleDate = '';
 
   // Bulk execution
   protected readonly candidateCount = signal<number | null>(null);
@@ -66,6 +72,215 @@ export class CampaignDetailPage {
   protected execMessage = '';
   protected execTemplate = '';
   protected execParams = '';
+
+  // Push to Ozonetel: uploads phone + both personalized form URLs for every
+  // candidate in the campaign's target states (optionally narrowed by the
+  // picker). Ozonetel then runs the SMS / WhatsApp / IVRS / calling campaign.
+  protected readonly ozonetelOpen = signal(false);
+  protected readonly pushing = signal(false);
+  protected readonly pushResult = signal<OzonetelPushResult | null>(null);
+  protected readonly pushError = signal<string | null>(null);
+  protected readonly ozonetelPickerOpen = signal(false);
+  protected readonly ozonetelSelectedRefs = signal<string[]>([]);
+  protected readonly uploads = signal<OzonetelUpload[]>([]);
+  protected readonly uploadsLoading = signal(false);
+
+  /** True when the campaign has no Ozonetel campaign name — a push would be rejected. */
+  protected readonly needsOzonetelName = computed<boolean>(() => {
+    const detail = this.detail();
+    return detail != null && !detail.ozonetelCampaignName;
+  });
+
+  // Target states, resolved from the campaign's stored state ids. The candidate
+  // pickers are restricted to these so an operator can only tick candidates the
+  // campaign can actually target — the server applies the same filter.
+  private readonly stateNameById = signal<Map<number, string>>(new Map());
+
+  protected readonly campaignStateNames = computed<string[]>(() => {
+    const ids = this.detail()?.stateIds ?? [];
+    const map = this.stateNameById();
+    return ids.map((id) => map.get(id)).filter((n): n is string => !!n);
+  });
+
+  private loadStates(): void {
+    this.states.getStates().subscribe({
+      next: (res) => {
+        this.stateNameById.set(new Map((res.data ?? []).map((s) => [s.stateId, s.stateName])));
+      },
+    });
+  }
+
+  // --- Campaign analytics ---------------------------------------------------
+  // Per-campaign drill-down of the dashboard insights: this page IS the campaign
+  // filter, so only a state filter is offered — restricted to the campaign's own
+  // target states (other states cannot have data for this campaign).
+  protected readonly analyticsStateId = signal<string>('');
+  protected readonly campaignInsights = signal<FormInsights | null>(null);
+  protected readonly analyticsLoading = signal(false);
+
+  /** {id, name} options for the analytics state filter — the campaign's targets only. */
+  protected readonly analyticsStateOptions = computed(() => {
+    const map = this.stateNameById();
+    return (this.detail()?.stateIds ?? [])
+      .map((id) => ({ stateId: id, stateName: map.get(id) ?? `#${id}` }))
+      .sort((a, b) => a.stateName.localeCompare(b.stateName));
+  });
+
+  protected loadCampaignAnalytics(): void {
+    this.analyticsLoading.set(true);
+    const stateId = this.analyticsStateId() ? Number(this.analyticsStateId()) : null;
+    this.dashboardApi.getFormInsights(stateId, this.campaignId).subscribe({
+      next: (res) => {
+        this.campaignInsights.set(res.data ?? null);
+        this.analyticsLoading.set(false);
+      },
+      error: () => {
+        this.campaignInsights.set(null);
+        this.analyticsLoading.set(false);
+      },
+    });
+  }
+
+  /** Chart.js polar-area: this campaign's submissions by fill-in language. */
+  protected readonly languagePolar = computed<ChartConfiguration<'polarArea'>['data']>(() => {
+    const points = this.campaignInsights()?.responsesByLanguage ?? [];
+    return {
+      labels: points.map((p) => p.label),
+      datasets: [{ data: points.map((p) => p.value) }],
+    };
+  });
+
+  /**
+   * Chart.js polar-area: forms filled across ALL campaigns (state-scoped), with
+   * THIS campaign's wedge highlighted so its standing is visible at a glance.
+   */
+  protected readonly comparePolar = computed<ChartConfiguration<'polarArea'>['data']>(() => {
+    const points = this.campaignInsights()?.responsesByCampaign ?? [];
+    return {
+      labels: points.map((p) => p.label),
+      datasets: [{
+        data: points.map((p) => p.value),
+        backgroundColor: points.map((p) =>
+          p.campaignId === this.campaignId ? 'rgba(37, 99, 235, 0.85)' : 'rgba(148, 163, 184, 0.35)'),
+        borderColor: points.map((p) =>
+          p.campaignId === this.campaignId ? 'rgb(37, 99, 235)' : 'rgb(148, 163, 184)'),
+      }],
+    };
+  });
+
+  protected readonly polarOptions: ChartConfiguration<'polarArea'>['options'] = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: 'right', labels: { boxWidth: 12 } } },
+  };
+
+  /** Responses by state within this campaign, as plain chart points. */
+  protected readonly campaignStateChart = computed(() =>
+    (this.campaignInsights()?.responsesByState ?? []).map((s) => ({ label: s.label, value: s.value })),
+  );
+
+  // Non-responder review: candidates who never submitted an earlier campaign's
+  // form are held back by default, and the operator ticks any to re-include.
+  protected readonly preview = signal<CampaignPushPreview | null>(null);
+  protected readonly previewLoading = signal(false);
+  protected readonly includedPendingRefs = signal<string[]>([]);
+
+  protected openOzonetel(): void {
+    this.pushError.set(null);
+    this.pushResult.set(null);
+    this.ozonetelSelectedRefs.set([]);
+    this.includedPendingRefs.set([]);
+    this.ozonetelPickerOpen.set(true);
+    this.ozonetelOpen.set(true);
+    this.loadPreview();
+  }
+
+  protected closeOzonetel(): void {
+    this.ozonetelOpen.set(false);
+  }
+
+  /** Re-resolves the preview whenever the manual selection changes. */
+  protected loadPreview(): void {
+    this.previewLoading.set(true);
+    this.api.getPushPreview(this.campaignId, { referenceIds: this.ozonetelSelectedRefs() }).subscribe({
+      next: (res) => {
+        this.preview.set(res.data ?? null);
+        // Drop any ticks for candidates no longer in the held-back list.
+        const stillPending = new Set((res.data?.excludedPending ?? []).map((c) => c.referenceId));
+        this.includedPendingRefs.update((refs) => refs.filter((r) => stillPending.has(r)));
+        this.previewLoading.set(false);
+      },
+      error: () => {
+        this.preview.set(null);
+        this.previewLoading.set(false);
+      },
+    });
+  }
+
+  protected isPendingIncluded(referenceId: string): boolean {
+    return this.includedPendingRefs().includes(referenceId);
+  }
+
+  protected togglePending(referenceId: string, include: boolean): void {
+    this.includedPendingRefs.update((refs) =>
+      include ? [...new Set([...refs, referenceId])] : refs.filter((r) => r !== referenceId),
+    );
+  }
+
+  protected toggleAllPending(include: boolean): void {
+    this.includedPendingRefs.set(
+      include ? (this.preview()?.excludedPending ?? []).map((c) => c.referenceId) : [],
+    );
+  }
+
+  /** Candidates that will actually be pushed: the default set plus any re-included non-responders. */
+  protected readonly pushCount = computed(() => {
+    const p = this.preview();
+    return p ? p.included.length + this.includedPendingRefs().length : 0;
+  });
+
+  protected confirmPush(): void {
+    this.pushing.set(true);
+    this.pushError.set(null);
+    this.api.pushToOzonetel(this.campaignId, {
+      referenceIds: this.ozonetelSelectedRefs(),
+      includePendingReferenceIds: this.includedPendingRefs(),
+    }).subscribe({
+      next: (res) => {
+        this.pushing.set(false);
+        if (res.success && res.data) {
+          this.pushResult.set(res.data);
+          this.ozonetelPickerOpen.set(false);
+          this.loadUploads();
+          this.loadRecipients();
+        } else {
+          this.pushError.set(res.message || 'Could not push to Ozonetel.');
+        }
+      },
+      error: (err) => {
+        this.pushing.set(false);
+        this.pushError.set(err?.error?.message || 'Could not push to Ozonetel.');
+      },
+    });
+  }
+
+  protected loadUploads(): void {
+    this.uploadsLoading.set(true);
+    this.api.getOzonetelUploads(this.campaignId).subscribe({
+      next: (res) => {
+        this.uploads.set(res.data ?? []);
+        this.uploadsLoading.set(false);
+      },
+      error: () => this.uploadsLoading.set(false),
+    });
+  }
+
+  protected uploadStatusClass(status: string): string {
+    const s = (status ?? '').toLowerCase();
+    if (s === 'completed') return 'text-bg-success';
+    if (s === 'failed') return 'text-bg-danger';
+    return 'text-bg-secondary';
+  }
 
   // Form links (Ozonetel demo): generate encoded per-candidate URLs without
   // sending anything, for hand-off to an external campaign operator.
@@ -146,9 +361,6 @@ export class CampaignDetailPage {
   protected readonly statusChart = computed<ChartPoint[]>(() =>
     (this.dashboard()?.recipientsByStatus ?? []).map((s) => ({ label: s.label, value: s.value })),
   );
-  protected readonly channelChart = computed<ChartPoint[]>(() =>
-    (this.dashboard()?.messagesByChannel ?? []).map((s) => ({ label: s.label, value: s.value })),
-  );
 
   /**
    * True when this is an SMS campaign that can't be executed yet because no SMS
@@ -166,6 +378,9 @@ export class CampaignDetailPage {
       this.loadDashboard();
       this.loadDetail();
       this.loadRecipients();
+      this.loadUploads();
+      this.loadStates();
+      this.loadCampaignAnalytics();
       this.sidh.getCandidates().subscribe({
         next: (res) => {
           const candidates = res.data ?? [];
@@ -335,49 +550,6 @@ export class CampaignDetailPage {
     this.recipientsQuery.page = page;
     this.loadRecipients();
   }
-
-  // --- Lifecycle ----------------------------------------------------------
-  protected start(): void {
-    this.runAction(this.api.start(this.campaignId), 'Campaign started.');
-  }
-  protected stop(): void {
-    this.runAction(this.api.stop(this.campaignId), 'Campaign stopped.');
-  }
-  protected retry(): void {
-    this.runAction(this.api.retry(this.campaignId), 'Campaign retry triggered.');
-  }
-
-  protected confirmSchedule(): void {
-    if (!this.scheduleDate) return;
-    const iso = new Date(this.scheduleDate).toISOString();
-    this.runAction(this.api.schedule(this.campaignId, { scheduledDate: iso }), 'Campaign scheduled.');
-    this.scheduleOpen.set(false);
-  }
-
-  private runAction(request$: Observable<ApiResponse<CampaignDetail>>, ok: string): void {
-    this.busy.set(true);
-    request$.subscribe({
-      next: (res) => {
-        this.busy.set(false);
-        if (res.success) {
-          this.flash(ok);
-          this.loadDashboard();
-        } else {
-          this.flash(res.message || 'Action failed.', true);
-        }
-      },
-      error: (err) => {
-        this.busy.set(false);
-        this.flash(err?.error?.message || 'Action failed.', true);
-      },
-    });
-  }
-
-  // --- Status rules -------------------------------------------------------
-  protected canStart = (s: string) => ['Draft', 'Scheduled', 'Stopped', 'Failed'].includes(s);
-  protected canStop = (s: string) => ['Running', 'Scheduled'].includes(s);
-  protected canSchedule = (s: string) => ['Draft', 'Stopped'].includes(s);
-  protected canRetry = (s: string) => ['Failed', 'Stopped'].includes(s);
 
   protected statusClass(status: string): string {
     const s = (status ?? '').toLowerCase();

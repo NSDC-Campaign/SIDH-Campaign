@@ -85,9 +85,12 @@
                 </td>
                 <td class="small">{{ f.createdDate | date: 'short' }}</td>
                 <td class="text-end text-nowrap">
-                  <a class="btn btn-outline-secondary btn-sm" [href]="previewUrl(f.htmlFile)" target="_blank" rel="noopener" title="Preview raw template">
-                    <i class="bi bi-eye"></i>
-                  </a>
+                  @if (f.htmlFile) {
+                    <a class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener" title="Preview form"
+                      [routerLink]="['/forms/preview', f.htmlFile]" [queryParams]="{ name: f.formName }">
+                      <i class="bi bi-eye"></i>
+                    </a>
+                  }
                   <button class="btn btn-outline-secondary btn-sm ms-1" [disabled]="busy() === f.formId" (click)="toggleActive(f)"
                     [title]="f.isActive ? 'Deactivate' : 'Activate'">
                     <i class="bi" [class.bi-toggle-on]="f.isActive" [class.bi-toggle-off]="!f.isActive"></i>

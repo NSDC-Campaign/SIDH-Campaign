@@ -6,7 +6,7 @@
       <h1 class="h3 fw-semibold mb-1">Dashboard</h1>
       <p class="text-muted mb-0">Communication analytics across all channels</p>
     </div>
-    <button type="button" class="btn btn-primary" (click)="load()" [disabled]="loading()">
+    <button type="button" class="btn btn-primary" (click)="load(); loadInsights()" [disabled]="loading()">
       @if (loading()) {
         <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
       } @else {
@@ -38,122 +38,171 @@
         <div class="col-6 col-md-4 col-xl-2">
           <app-stat-card label="Recipients" [value]="s.totalRecipients" icon="bi-people" accent="#8b5cf6" />
         </div>
+        <!--
+          SMS / WhatsApp / IVRS metrics are hidden: those channels now run on the
+          Ozonetel portal, so this app's own counters for them are always zero.
+          The backend statistics endpoints are intentionally left in place.
+        -->
         <div class="col-6 col-md-4 col-xl-2">
-          <app-stat-card label="SMS Sent" [value]="s.totalSmsSent" icon="bi-chat-dots" accent="#16a34a" />
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <app-stat-card label="WhatsApp" [value]="s.totalWhatsAppSent" icon="bi-whatsapp" accent="#25d366" />
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <app-stat-card label="IVRS Calls" [value]="s.totalIvrsCalls" icon="bi-telephone" accent="#f59e0b" />
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <app-stat-card
-            label="Delivery Rate"
-            [value]="s.overallDeliveryRate"
-            suffix="%"
-            icon="bi-check2-circle"
-            accent="#06b6d4"
-            hint="SMS + WhatsApp delivered"
-          />
+          <app-stat-card label="Form Responses" [value]="s.totalFormResponses" icon="bi-ui-checks" accent="#2563eb" />
         </div>
       </div>
 
-      <!-- Distribution charts -->
-      <div class="row g-3 mb-4">
-        <div class="col-12 col-lg-4">
+    }
+
+    <!-- ==================== State-scoped insights ==================== -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 fw-semibold mb-0">
+          Insights
+          @if (selectedStateName(); as name) { <span class="badge text-bg-primary ms-1">{{ name }}</span> }
+        </h2>
+        <span class="small text-muted">Every chart below follows the state filter</span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        @if (insightsLoading()) { <span class="spinner-border spinner-border-sm text-primary"></span> }
+        <label class="small text-muted" for="stateFilter">State</label>
+        <select id="stateFilter" class="form-select form-select-sm" style="width: auto"
+          [ngModel]="selectedStateId()" (ngModelChange)="selectedStateId.set($event); onStateFilterChange()">
+          <option value="">All states</option>
+          @for (s of stateOptions(); track s.stateId) {
+            <option [value]="s.stateId">{{ s.stateName }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    @if (insights(); as ins) {
+      <!-- Completion headline -->
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-md-4 col-xl-2">
+          <app-stat-card label="Links Sent" [value]="ins.totalSent" icon="bi-send" accent="#0ea5e9" />
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+          <app-stat-card label="Forms Submitted" [value]="ins.totalSubmitted" icon="bi-check2-circle" accent="#16a34a" />
+        </div>
+        <div class="col-12 col-md-4 col-xl-3">
           <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">Messages by channel</div>
-            <div class="card-body"><app-donut-chart [points]="s.messagesByChannel" /></div>
+            <div class="card-body py-2">
+              <div class="small text-muted text-uppercase">Completion rate</div>
+              <div class="h4 fw-semibold mb-1">{{ ins.completionRate }}%</div>
+              <div class="progress" style="height: 7px" role="progressbar" [attr.aria-valuenow]="ins.completionRate">
+                <div class="progress-bar bg-success completion-bar" [style.width.%]="ins.completionRate"></div>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="col-12 col-lg-4">
+      </div>
+
+
+      <!-- Comparison row: where responses come from, and which campaigns earn them.
+           Per-campaign drill-down (language split, source, campaign trend) lives on
+           each campaign's detail page. -->
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">
+              Responses by state
+              <span class="text-muted fw-normal small">· click a bar to filter</span>
+            </div>
+            <div class="card-body">
+              <app-bar-chart [points]="stateChart()" [clickable]="true"
+                [activeLabel]="selectedStateName()" (barClick)="onStateBarClick($event)" />
+            </div>
+          </div>
+        </div>
+        <div class="col-12 col-lg-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">
+              Forms filled by campaign
+              <span class="text-muted fw-normal small">· click a wedge to open the campaign</span>
+            </div>
+            <div class="card-body polar-body">
+              @if (ins.responsesByCampaign.length > 0) {
+                <canvas baseChart type="polarArea" [data]="campaignPolar()" [options]="polarOptions"></canvas>
+              } @else {
+                <div class="text-center text-muted py-4 small">No responses yet</div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Campaigns -->
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-5">
           <div class="card shadow-sm h-100">
             <div class="card-header bg-white fw-semibold">Campaigns by status</div>
-            <div class="card-body"><app-donut-chart [points]="s.campaignsByStatus" /></div>
+            <div class="card-body"><app-donut-chart [points]="ins.campaignsByStatus" /></div>
           </div>
         </div>
-        <div class="col-12 col-lg-4">
+        <div class="col-12 col-lg-7">
           <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">Campaigns by channel</div>
-            <div class="card-body"><app-bar-chart [points]="s.campaignsByChannel" /></div>
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-trophy me-1 text-warning"></i>Campaign completion</div>
+            <div class="card-body">
+              @for (c of ins.campaignCompletion; track c.campaignId) {
+                <div class="completion-row mb-3">
+                  <div class="d-flex justify-content-between align-items-baseline small mb-1">
+                    <span class="fw-medium text-truncate me-2">{{ c.campaignName }}</span>
+                    <span class="text-nowrap">
+                      <span class="text-success fw-semibold">{{ c.submitted | number }}</span>
+                      <span class="text-muted">/ {{ c.sent | number }} · {{ c.rate }}%</span>
+                    </span>
+                  </div>
+                  <div class="progress completion-track" style="height: 9px">
+                    <div class="progress-bar bg-success completion-bar" [style.width.%]="c.rate"
+                      [title]="c.submitted + ' of ' + c.sent + ' submitted'"></div>
+                  </div>
+                </div>
+              } @empty {
+                <div class="text-center text-muted py-4 small">No campaigns with recipients yet</div>
+              }
+            </div>
           </div>
         </div>
       </div>
+
+      <!-- Ozonetel upload health -->
+      @if (ins.recentUploads.length > 0) {
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white fw-semibold"><i class="bi bi-cloud-arrow-up me-1"></i>Recent Ozonetel uploads</div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Pushed</th><th>Campaign</th><th>Ozonetel campaign</th><th>Status</th>
+                  <th class="text-end">Rows</th><th class="text-end">Processed</th><th class="text-end">Failed</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (u of ins.recentUploads; track u.uploadId) {
+                  <tr>
+                    <td class="small text-nowrap">{{ u.createdDate | date: 'short' }}</td>
+                    <td class="small">{{ u.campaignName }}</td>
+                    <td class="small">{{ u.ozonetelCampaignName }}</td>
+                    <td><span class="badge" [class]="uploadStatusClass(u.status)">{{ u.status }}</span></td>
+                    <td class="text-end small">{{ u.totalRows }}</td>
+                    <td class="text-end small text-success">{{ u.numbersProcessed ?? '—' }}</td>
+                    <td class="text-end small text-danger">{{ u.numbersNotProcessed ?? '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
     }
 
-    <!-- Trend -->
-    @if (campaign(); as c) {
-      <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white fw-semibold">Campaigns created — last 30 days</div>
-        <div class="card-body"><app-line-chart [points]="c.campaignsOverTime" color="#2563eb" /></div>
-      </div>
-    }
 
     <!-- Channel performance -->
     <div class="row g-3 mb-4">
-      @if (sms(); as sm) {
-        <div class="col-12 col-xl-6">
-          <div class="card shadow-sm h-100">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-              <span class="fw-semibold"><i class="bi bi-chat-dots text-success me-2"></i>SMS</span>
-              <span class="badge text-bg-success">{{ sm.deliveryRate }}% delivered</span>
-            </div>
-            <div class="card-body">
-              <div class="row text-center g-2 mb-3">
-                <div class="col"><div class="metric">{{ sm.totalSent | number }}</div><div class="metric-label">Sent</div></div>
-                <div class="col"><div class="metric text-success">{{ sm.delivered | number }}</div><div class="metric-label">Delivered</div></div>
-                <div class="col"><div class="metric text-warning">{{ sm.pending | number }}</div><div class="metric-label">Pending</div></div>
-                <div class="col"><div class="metric text-danger">{{ sm.failed | number }}</div><div class="metric-label">Failed</div></div>
-              </div>
-              <app-line-chart [points]="sm.overTime" color="#16a34a" />
-            </div>
-          </div>
-        </div>
-      }
-
-      @if (whatsapp(); as wa) {
-        <div class="col-12 col-xl-6">
-          <div class="card shadow-sm h-100">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-              <span class="fw-semibold"><i class="bi bi-whatsapp me-2" style="color:#25d366"></i>WhatsApp</span>
-              <span class="badge text-bg-success">{{ wa.readRate }}% read</span>
-            </div>
-            <div class="card-body">
-              <div class="row text-center g-2 mb-3">
-                <div class="col"><div class="metric">{{ wa.totalSent | number }}</div><div class="metric-label">Sent</div></div>
-                <div class="col"><div class="metric text-success">{{ wa.delivered | number }}</div><div class="metric-label">Delivered</div></div>
-                <div class="col"><div class="metric text-info">{{ wa.read | number }}</div><div class="metric-label">Read</div></div>
-                <div class="col"><div class="metric text-danger">{{ wa.failed | number }}</div><div class="metric-label">Failed</div></div>
-              </div>
-              <app-line-chart [points]="wa.overTime" color="#25d366" />
-            </div>
-          </div>
-        </div>
-      }
-
-      @if (ivrs(); as iv) {
-        <div class="col-12 col-xl-6">
-          <div class="card shadow-sm h-100">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-              <span class="fw-semibold"><i class="bi bi-telephone text-warning me-2"></i>IVRS</span>
-              <span class="badge text-bg-warning">{{ iv.connectRate }}% connected</span>
-            </div>
-            <div class="card-body">
-              <div class="row text-center g-2 mb-3">
-                <div class="col"><div class="metric">{{ iv.totalCalls | number }}</div><div class="metric-label">Calls</div></div>
-                <div class="col"><div class="metric text-success">{{ iv.completed | number }}</div><div class="metric-label">Completed</div></div>
-                <div class="col"><div class="metric text-danger">{{ iv.missed | number }}</div><div class="metric-label">Missed</div></div>
-                <div class="col"><div class="metric">{{ formatDuration(iv.averageDurationSeconds) }}</div><div class="metric-label">Avg time</div></div>
-              </div>
-              <app-line-chart [points]="iv.overTime" color="#f59e0b" />
-            </div>
-          </div>
-        </div>
-      }
-
+      <!--
+        SMS / WhatsApp / IVRS performance cards are hidden: those channels run on
+        the Ozonetel portal, so this app has no delivery data for them. Forms are
+        the only channel this application now measures.
+      -->
       @if (form(); as fm) {
-        <div class="col-12 col-xl-6">
+        <div class="col-12">
           <div class="card shadow-sm h-100">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
               <span class="fw-semibold"><i class="bi bi-ui-checks text-primary me-2"></i>Forms</span>
@@ -166,7 +215,6 @@
                 <div class="col"><div class="metric">{{ fm.totalFields | number }}</div><div class="metric-label">Fields</div></div>
                 <div class="col"><div class="metric">{{ fm.totalFieldEntries | number }}</div><div class="metric-label">Entries</div></div>
               </div>
-              <app-line-chart [points]="fm.responsesOverTime" color="#8b5cf6" />
             </div>
           </div>
         </div>

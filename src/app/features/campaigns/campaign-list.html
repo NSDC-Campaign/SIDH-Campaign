@@ -43,25 +43,15 @@
               </select>
             </div>
 
-            @if (channel() === 'SMS') {
-              <div class="col-md-6">
-                <label class="form-label" for="ctemplate">SMS template</label>
-                <select id="ctemplate" class="form-select" formControlName="smsTemplateId">
-                  <option [ngValue]="null">— None —</option>
-                  @for (t of templates(); track t.templateId) {
-                    <option [ngValue]="t.templateId">{{ t.templateName }} ({{ t.languages.length }} lang)</option>
-                  }
-                </select>
-                <div class="form-text">Personalized, per-language SMS content sent on Execute. Use <code>{{ '{{FormLink}}' }}</code> for the candidate's unique tracked form link.</div>
+            <div class="col-md-6">
+              <label class="form-label" for="cozonetel">Ozonetel campaign name</label>
+              <input id="cozonetel" type="text" class="form-control" formControlName="ozonetelCampaignName"
+                placeholder="e.g. SIDH_Feedback_Aug" />
+              <div class="form-text">
+                The outbound campaign already created in the Ozonetel portal. Candidates are uploaded into it
+                — Ozonetel then runs the SMS / WhatsApp / IVRS / calling.
               </div>
-            } @else if (channel() === 'WhatsApp') {
-              <div class="col-md-6">
-                <label class="form-label">WhatsApp template</label>
-                <div class="form-control-plaintext small text-muted border rounded px-2">
-                  <i class="bi bi-info-circle me-1"></i>Chosen when you execute the campaign, on the WhatsApp page. Include a parameter set to <code>{{ '{{FormLink}}' }}</code> for the tracked form link.
-                </div>
-              </div>
-            }
+            </div>
             <div class="col-md-6">
               <label class="form-label">Target states</label>
               <div class="border rounded p-2 state-picker">
@@ -175,18 +165,6 @@
                   <a [routerLink]="['/campaigns', c.campaignId]" class="btn btn-outline-secondary btn-sm" title="Dashboard">
                     <i class="bi bi-speedometer2"></i>
                   </a>
-                  @if (canStart(c.status)) {
-                    <button class="btn btn-outline-success btn-sm ms-1" title="Start" [disabled]="rowBusy() === c.campaignId" (click)="start(c.campaignId)"><i class="bi bi-play-fill"></i></button>
-                  }
-                  @if (canStop(c.status)) {
-                    <button class="btn btn-outline-warning btn-sm ms-1" title="Stop" [disabled]="rowBusy() === c.campaignId" (click)="stop(c.campaignId)"><i class="bi bi-stop-fill"></i></button>
-                  }
-                  @if (canSchedule(c.status)) {
-                    <button class="btn btn-outline-info btn-sm ms-1" title="Schedule" [disabled]="rowBusy() === c.campaignId" (click)="openSchedule(c.campaignId)"><i class="bi bi-calendar-event"></i></button>
-                  }
-                  @if (canRetry(c.status)) {
-                    <button class="btn btn-outline-primary btn-sm ms-1" title="Retry" [disabled]="rowBusy() === c.campaignId" (click)="retry(c.campaignId)"><i class="bi bi-arrow-repeat"></i></button>
-                  }
                   @if (canEdit(c.status)) {
                     <button class="btn btn-outline-secondary btn-sm ms-1" title="Edit" (click)="openEdit(c)"><i class="bi bi-pencil"></i></button>
                   }
@@ -215,21 +193,3 @@
     }
   </div>
 </div>
-
-<!-- Schedule modal -->
-@if (scheduleFor() != null) {
-  <div class="modal-backdrop-custom" (click)="scheduleFor.set(null)">
-    <div class="card shadow modal-card" (click)="$event.stopPropagation()">
-      <div class="card-header bg-white fw-semibold">Schedule campaign #{{ scheduleFor() }}</div>
-      <div class="card-body">
-        <label class="form-label" for="schedDate">Run at</label>
-        <input id="schedDate" type="datetime-local" class="form-control" [(ngModel)]="scheduleDate" />
-        <p class="form-text">The campaign moves to <strong>Scheduled</strong>. (The time is captured in the audit trail.)</p>
-      </div>
-      <div class="card-footer bg-white d-flex justify-content-end gap-2">
-        <button class="btn btn-outline-secondary" (click)="scheduleFor.set(null)">Cancel</button>
-        <button class="btn btn-primary" [disabled]="!scheduleDate" (click)="confirmSchedule()">Schedule</button>
-      </div>
-    </div>
-  </div>
-}

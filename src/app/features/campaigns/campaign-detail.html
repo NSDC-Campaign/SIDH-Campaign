@@ -24,30 +24,38 @@
         </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
-        @if (canExecute(d.channel)) {
-          <button class="btn btn-primary btn-sm" (click)="openExecute()" [disabled]="smsNeedsTemplate()"
-            [title]="smsNeedsTemplate() ? 'Attach an SMS template to this campaign first' : 'Send to SIDH candidates'">
-            <i class="bi bi-lightning-charge-fill me-1"></i>Execute
-            @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1">{{ candidateCount() }}</span> }
-          </button>
-        }
+        <button class="btn btn-primary btn-sm" (click)="openOzonetel()" [disabled]="needsOzonetelName()"
+          [title]="needsOzonetelName() ? 'Set this campaign\'s Ozonetel campaign name first (Edit campaign)' : 'Upload candidates to Ozonetel'">
+          <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to Ozonetel
+          @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1">{{ candidateCount() }}</span> }
+        </button>
         <button class="btn btn-outline-primary btn-sm" (click)="openGenerateLinks()" title="Generate per-candidate form links (no message is sent)">
           <i class="bi bi-link-45deg me-1"></i>Form Links
         </button>
-        @if (canStart(d.status)) { <button class="btn btn-success btn-sm" [disabled]="busy()" (click)="start()"><i class="bi bi-play-fill me-1"></i>Start</button> }
-        @if (canStop(d.status)) { <button class="btn btn-warning btn-sm" [disabled]="busy()" (click)="stop()"><i class="bi bi-stop-fill me-1"></i>Stop</button> }
-        @if (canSchedule(d.status)) { <button class="btn btn-info btn-sm text-white" [disabled]="busy()" (click)="scheduleOpen.set(true)"><i class="bi bi-calendar-event me-1"></i>Schedule</button> }
-        @if (canRetry(d.status)) { <button class="btn btn-primary btn-sm" [disabled]="busy()" (click)="retry()"><i class="bi bi-arrow-repeat me-1"></i>Retry</button> }
       </div>
     </div>
 
-    @if (smsNeedsTemplate()) {
+    @if (needsOzonetelName()) {
       <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
         <i class="bi bi-exclamation-triangle-fill"></i>
         <div class="flex-grow-1">
-          This SMS campaign has <strong>no template</strong>, so it can't be executed yet. Attach an SMS template to enable sending.
+          This campaign has <strong>no Ozonetel campaign name</strong>, so its candidates can't be uploaded yet.
+          Set the name of the outbound campaign created in the Ozonetel portal.
         </div>
         <a routerLink="/campaigns" class="btn btn-sm btn-outline-warning text-nowrap"><i class="bi bi-pencil me-1"></i>Go to Campaigns</a>
+      </div>
+    }
+
+    @if (pushResult(); as p) {
+      <div class="alert alert-success d-flex align-items-center" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span>
+          Pushed to Ozonetel campaign <strong>{{ p.ozonetelCampaignName }}</strong> —
+          <strong>{{ p.queuedRows }}</strong> queued
+          @if (p.failedRows > 0) { , <strong>{{ p.failedRows }}</strong> failed }
+          @if (p.skippedNoPhone > 0) { , {{ p.skippedNoPhone }} skipped (no number in SIDH) }
+          of {{ p.totalCandidates }} candidate(s).
+        </span>
       </div>
     }
 
@@ -58,31 +66,97 @@
       </div>
     }
 
-    <!-- KPI cards -->
+    <!-- KPI cards. Per-channel message counts (SMS / WhatsApp / IVRS) are hidden:
+         those channels run on the Ozonetel portal, so this app never counts them. -->
     <div class="row g-3 mb-4">
       <div class="col-6 col-lg"><app-stat-card label="Recipients" [value]="d.recipientCount" icon="bi-people" accent="#8b5cf6" /></div>
-      <div class="col-6 col-lg"><app-stat-card label="Delivered" [value]="d.deliveredCount" icon="bi-check2-circle" accent="#16a34a" [hint]="d.deliveryRate + '% delivery'" /></div>
-      <div class="col-6 col-lg"><app-stat-card label="SMS" [value]="d.smsCount" icon="bi-chat-dots" accent="#16a34a" /></div>
-      <div class="col-6 col-lg"><app-stat-card label="WhatsApp" [value]="d.whatsAppCount" icon="bi-whatsapp" accent="#25d366" /></div>
-      <div class="col-6 col-lg"><app-stat-card label="IVRS" [value]="d.ivrsCount" icon="bi-telephone" accent="#f59e0b" /></div>
       <div class="col-6 col-lg"><app-stat-card label="Form responses" [value]="d.formResponseCount" icon="bi-ui-checks" accent="#2563eb" [hint]="d.formSubmissionRate + '% submitted'" /></div>
     </div>
 
-    <!-- Charts -->
+    <!-- Charts. "Messages by channel" is hidden for the same reason. -->
     <div class="row g-3 mb-4">
-      <div class="col-12 col-lg-6">
+      <div class="col-12">
         <div class="card shadow-sm h-100">
           <div class="card-header bg-white fw-semibold">Recipients by delivery status</div>
           <div class="card-body"><app-donut-chart [points]="statusChart()" /></div>
         </div>
       </div>
-      <div class="col-12 col-lg-6">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-white fw-semibold">Messages by channel</div>
-          <div class="card-body"><app-bar-chart [points]="channelChart()" /></div>
-        </div>
+    </div>
+
+    <!-- Campaign analytics: this page IS the campaign filter; only state applies. -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h2 class="h5 fw-semibold mb-0">Campaign analytics</h2>
+        <span class="small text-muted">Responses to this campaign — every chart follows the state filter</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        @if (analyticsLoading()) { <span class="spinner-border spinner-border-sm text-primary"></span> }
+        <label class="small text-muted" for="analyticsState">State</label>
+        <select id="analyticsState" class="form-select form-select-sm" style="width: auto"
+          [ngModel]="analyticsStateId()" (ngModelChange)="analyticsStateId.set($event); loadCampaignAnalytics()">
+          <option value="">All target states</option>
+          @for (s of analyticsStateOptions(); track s.stateId) {
+            <option [value]="s.stateId">{{ s.stateName }}</option>
+          }
+        </select>
       </div>
     </div>
+
+    @if (campaignInsights(); as ci) {
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Submissions — last 30 days</div>
+            <div class="card-body"><app-line-chart [points]="ci.submissionsOverTime" color="#16a34a" /></div>
+          </div>
+        </div>
+        <div class="col-12 col-lg-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">
+              Submissions by language
+              <span class="text-muted fw-normal small">· polar</span>
+            </div>
+            <div class="card-body polar-body">
+              @if (ci.responsesByLanguage.length > 0) {
+                <canvas baseChart type="polarArea" [data]="languagePolar()" [options]="polarOptions"></canvas>
+              } @else {
+                <div class="text-center text-muted py-4 small">No responses yet</div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-4">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Candidate vs Agent</div>
+            <div class="card-body"><app-donut-chart [points]="ci.responsesBySource" /></div>
+          </div>
+        </div>
+        <div class="col-12 col-lg-4">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">Responses by state</div>
+            <div class="card-body"><app-bar-chart [points]="campaignStateChart()" /></div>
+          </div>
+        </div>
+        <div class="col-12 col-lg-4">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">
+              This campaign vs others
+              <span class="text-muted fw-normal small">· forms filled</span>
+            </div>
+            <div class="card-body polar-body">
+              @if (ci.responsesByCampaign.length > 0) {
+                <canvas baseChart type="polarArea" [data]="comparePolar()" [options]="polarOptions"></canvas>
+              } @else {
+                <div class="text-center text-muted py-4 small">No responses yet</div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    }
 
     <div class="row g-3">
       <!-- Recipients -->
@@ -156,25 +230,63 @@
         </div>
       </div>
     </div>
+
+    <!-- Ozonetel upload history -->
+    <div class="card shadow-sm mt-4">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold"><i class="bi bi-cloud-arrow-up me-1"></i>Ozonetel uploads</span>
+        <button class="btn btn-outline-secondary btn-sm" (click)="loadUploads()" [disabled]="uploadsLoading()" title="Refresh">
+          <i class="bi bi-arrow-clockwise"></i>
+        </button>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="text-nowrap">Pushed</th>
+              <th class="text-nowrap">Ozonetel campaign</th>
+              <th class="text-nowrap">Status</th>
+              <th class="text-nowrap text-end">Rows</th>
+              <th class="text-nowrap text-end">Processed</th>
+              <th class="text-nowrap text-end">Not processed</th>
+              <th class="text-nowrap">Transaction</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (uploadsLoading()) {
+              <tr><td colspan="7" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Loading…</td></tr>
+            } @else {
+              @for (u of uploads(); track u.uploadId) {
+                <tr>
+                  <td class="text-nowrap small">{{ u.createdDate | date: 'short' }}</td>
+                  <td class="small">{{ u.ozonetelCampaignName }}</td>
+                  <td>
+                    <span class="badge" [class]="uploadStatusClass(u.status)">{{ u.status }}</span>
+                    @if (u.errorMessage) { <div class="small text-danger">{{ u.errorMessage }}</div> }
+                    @if (u.failedFilePath) {
+                      <a class="small d-block" [href]="u.failedFilePath" target="_blank" rel="noopener">Failed rows file</a>
+                    }
+                  </td>
+                  <td class="text-end small">{{ u.totalRows }}</td>
+                  <td class="text-end small">{{ u.numbersProcessed ?? '—' }}</td>
+                  <td class="text-end small">{{ u.numbersNotProcessed ?? '—' }}</td>
+                  <td class="small"><code>{{ u.transactionId || '—' }}</code></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="text-center text-muted py-4">No uploads yet — use “Push to Ozonetel”.</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (uploads().length > 0) {
+        <div class="card-footer bg-white small text-muted">
+          Ozonetel processes uploads asynchronously — a row stays <strong>Queued</strong> until their callback reports the result.
+        </div>
+      }
+    </div>
   }
 </div>
-
-<!-- Schedule modal -->
-@if (scheduleOpen()) {
-  <div class="modal-backdrop-custom" (click)="scheduleOpen.set(false)">
-    <div class="card shadow modal-card" (click)="$event.stopPropagation()">
-      <div class="card-header bg-white fw-semibold">Schedule campaign</div>
-      <div class="card-body">
-        <label class="form-label" for="schedAt">Run at</label>
-        <input id="schedAt" type="datetime-local" class="form-control" [(ngModel)]="scheduleDate" />
-      </div>
-      <div class="card-footer bg-white d-flex justify-content-end gap-2">
-        <button class="btn btn-outline-secondary" (click)="scheduleOpen.set(false)">Cancel</button>
-        <button class="btn btn-primary" [disabled]="!scheduleDate" (click)="confirmSchedule()">Schedule</button>
-      </div>
-    </div>
-  </div>
-}
 
 <!-- Execute modal -->
 @if (executeOpen()) {
@@ -345,7 +457,8 @@
             <div class="d-flex justify-content-between align-items-center mb-2">
               <span class="small fw-semibold">Select candidates <span class="text-muted">(none selected = all)</span></span>
             </div>
-            <app-candidate-picker [pageSize]="6" [selected]="linkSelectedRefs()" (selectedChange)="linkSelectedRefs.set($event)" />
+            <app-candidate-picker [pageSize]="6" [allowedStates]="campaignStateNames()"
+              [selected]="linkSelectedRefs()" (selectedChange)="linkSelectedRefs.set($event)" />
           </div>
         }
 
@@ -406,6 +519,143 @@
               <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Generating…
             } @else {
               <i class="bi bi-link-45deg me-1"></i>Generate links
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Push to Ozonetel modal -->
+@if (ozonetelOpen()) {
+  <div class="modal-backdrop-custom" (click)="!pushing() && closeOzonetel()">
+    <div class="card shadow modal-card modal-card-lg" (click)="$event.stopPropagation()">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-cloud-arrow-up-fill text-primary me-1"></i>Push candidates to Ozonetel
+      </div>
+      <div class="card-body">
+        <p class="small text-muted">
+          Uploads each candidate's phone number and their two personalized form URLs into the Ozonetel
+          campaign <strong>{{ detail()?.ozonetelCampaignName }}</strong>. Ozonetel runs the campaign and picks the URL
+          that suits it — the agent URL for calling, the candidate URL for SMS/WhatsApp. No message is sent from here.
+        </p>
+
+        @if (pushError()) {
+          <div class="alert alert-danger py-2 small"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ pushError() }}</div>
+        }
+
+        @if (pushResult(); as p) {
+          <div class="alert alert-success py-2 small">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            {{ p.queuedRows }} row(s) queued with Ozonetel
+            @if (p.failedRows > 0) { · {{ p.failedRows }} failed }
+            @if (p.skippedNoPhone > 0) { · {{ p.skippedNoPhone }} skipped (no number in SIDH) }
+            @if (p.excludedPending > 0) { · {{ p.excludedPending }} held back (didn't respond earlier) }
+          </div>
+        }
+
+        @if (ozonetelPickerOpen()) {
+          <div class="border rounded p-2 bg-light-subtle mb-3">
+            <div class="small fw-semibold mb-2">
+              Narrow the selection
+              <span class="text-muted">
+                (optional — none selected = all candidates
+                @if (campaignStateNames().length > 0) { in {{ campaignStateNames().join(', ') }} }
+                @else { in the campaign's states })
+              </span>
+            </div>
+            <app-candidate-picker [pageSize]="6" [allowedStates]="campaignStateNames()"
+              [selected]="ozonetelSelectedRefs()"
+              (selectedChange)="ozonetelSelectedRefs.set($event); loadPreview()" />
+          </div>
+
+          <!-- Non-responder review -->
+          @if (previewLoading()) {
+            <div class="small text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Resolving candidates…</div>
+          } @else if (preview(); as pv) {
+            <div class="d-flex flex-wrap gap-3 small mb-2">
+              <span><i class="bi bi-people me-1"></i>{{ pv.totalInStates }} in target states</span>
+              <span class="text-success"><i class="bi bi-check2-circle me-1"></i>{{ pv.included.length }} included</span>
+              @if (pv.excludedPending.length > 0) {
+                <span class="text-warning-emphasis"><i class="bi bi-exclamation-circle me-1"></i>{{ pv.excludedPending.length }} held back</span>
+              }
+              <span class="fw-semibold ms-auto">Will push: {{ pushCount() }}</span>
+            </div>
+
+            @if (pv.excludedPending.length > 0) {
+              <div class="border rounded">
+                <div class="d-flex justify-content-between align-items-center px-2 py-2 bg-warning-subtle border-bottom">
+                  <span class="small">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    <strong>{{ pv.excludedPending.length }}</strong> candidate(s) never submitted an earlier campaign's form —
+                    excluded by default. Tick to include them in this campaign.
+                  </span>
+                  <div class="btn-group btn-group-sm ms-2 text-nowrap">
+                    <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(true)">All</button>
+                    <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(false)">None</button>
+                  </div>
+                </div>
+                <div class="table-responsive" style="max-height: 15rem; overflow-y: auto">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th style="width: 3rem"></th>
+                        <th>Candidate</th>
+                        <th>State</th>
+                        <th>Didn't respond to</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (c of pv.excludedPending; track c.referenceId) {
+                        <tr [class.table-success]="isPendingIncluded(c.referenceId)">
+                          <td>
+                            <input type="checkbox" class="form-check-input"
+                              [checked]="isPendingIncluded(c.referenceId)"
+                              (change)="togglePending(c.referenceId, $any($event.target).checked)" />
+                          </td>
+                          <td>
+                            <div class="fw-medium small">{{ c.name || c.referenceId }}</div>
+                            <div class="small text-muted">
+                              {{ c.referenceId }}
+                              @if (!c.hasPhone) { <span class="badge text-bg-danger ms-1">no number</span> }
+                            </div>
+                          </td>
+                          <td class="small">{{ c.state || '—' }}</td>
+                          <td class="small">
+                            {{ c.pendingCampaignName }}
+                            @if (c.pendingSentDate) {
+                              <div class="text-muted">{{ c.pendingSentDate | date: 'short' }}</div>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          }
+        }
+      </div>
+      <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+        <span class="small text-muted">
+          @if (ozonetelSelectedRefs().length > 0) {
+            <i class="bi bi-check2-square me-1"></i>{{ ozonetelSelectedRefs().length }} selected
+          } @else {
+            <i class="bi bi-broadcast me-1"></i>All candidates in target states
+          }
+          @if (includedPendingRefs().length > 0) {
+            · <span class="text-success">+{{ includedPendingRefs().length }} re-included</span>
+          }
+        </span>
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-secondary" [disabled]="pushing()" (click)="closeOzonetel()">Close</button>
+          <button class="btn btn-primary" [disabled]="pushing()" (click)="confirmPush()">
+            @if (pushing()) {
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Uploading…
+            } @else {
+              <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to Ozonetel
             }
           </button>
         </div>

@@ -106,3 +106,57 @@ export interface TopCampaign {
   totalMessages: number;
   deliveryRate: number;
 }
+
+/** A chart point that also carries the state's id, so a click can drive the filter. */
+export interface StateChartPoint {
+  stateId: number;
+  label: string;
+  value: number;
+}
+
+/** A chart point that also carries the campaign's id, so a click can navigate to it. */
+export interface CampaignChartPoint {
+  campaignId: number;
+  label: string;
+  value: number;
+}
+
+/** One campaign's reach → submission conversion. */
+export interface CampaignCompletionItem {
+  campaignId: number;
+  campaignName: string;
+  sent: number;
+  submitted: number;
+  /** submitted / sent as 0–100. */
+  rate: number;
+}
+
+/** One Ozonetel bulk push and how it fared. */
+export interface UploadHealthItem {
+  uploadId: number;
+  campaignName: string;
+  ozonetelCampaignName: string;
+  status: string;
+  totalRows: number;
+  numbersProcessed: number | null;
+  numbersNotProcessed: number | null;
+  createdDate: string;
+}
+
+/** GET /api/dashboard/form-insights — chart-ready, optionally scoped to one state. */
+export interface FormInsights {
+  stateId: number | null;
+  campaignId: number | null;
+  submissionsOverTime: ChartPoint[];
+  responsesByState: StateChartPoint[];
+  responsesByLanguage: ChartPoint[];
+  responsesBySource: ChartPoint[];
+  /** Forms filled per campaign — always across all campaigns (state-scoped only). */
+  responsesByCampaign: CampaignChartPoint[];
+  campaignsByStatus: ChartPoint[];
+  campaignCompletion: CampaignCompletionItem[];
+  totalSent: number;
+  totalSubmitted: number;
+  completionRate: number;
+  recentUploads: UploadHealthItem[];
+}

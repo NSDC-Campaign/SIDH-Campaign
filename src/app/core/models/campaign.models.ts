@@ -28,6 +28,8 @@ export interface CampaignDetail extends CampaignSummary {
   smsTemplateId: number | null;
   smsTemplateName: string | null;
   stateIds: number[];
+  /** Ozonetel-side outbound campaign that receives this campaign's bulk data. */
+  ozonetelCampaignName: string | null;
   smsCount: number;
   whatsAppCount: number;
   ivrsCount: number;
@@ -42,6 +44,8 @@ export interface CreateCampaignRequest {
   formId?: number | null;
   smsTemplateId?: number | null;
   stateIds?: number[] | null;
+  /** Name of the pre-created outbound campaign in the Ozonetel portal. */
+  ozonetelCampaignName?: string | null;
 }
 
 export interface ScheduleCampaignRequest {
@@ -143,4 +147,70 @@ export interface GeneratedFormLink {
 export interface GenerateFormLinksRequest {
   /** Selected SIDH reference ids; empty/null targets all candidates. */
   referenceIds?: string[] | null;
+}
+
+/** POST /api/campaigns/{id}/push-to-ozonetel */
+export interface OzonetelPushRequest {
+  /** Optional manual narrowing; empty = all candidates in the campaign's states. */
+  referenceIds?: string[] | null;
+  /**
+   * Non-responders from an earlier campaign are excluded by default — listing one
+   * here opts it back into this push.
+   */
+  includePendingReferenceIds?: string[] | null;
+}
+
+/** Outcome of a push to Ozonetel. */
+export interface OzonetelPushResult {
+  campaignId: number;
+  ozonetelCampaignName: string;
+  totalCandidates: number;
+  queuedRows: number;
+  failedRows: number;
+  /** Candidates skipped because SIDH held no reachable number. */
+  skippedNoPhone: number;
+  /** Non-responders from an earlier campaign that were held back. */
+  excludedPending: number;
+  uploads: OzonetelUpload[];
+}
+
+/** One recorded bulk push, as shown in a campaign's upload history. */
+export interface OzonetelUpload {
+  uploadId: number;
+  ozonetelCampaignName: string;
+  transactionId: string | null;
+  /** Queued (awaiting Ozonetel's callback), Completed, or Failed. */
+  status: string;
+  totalRows: number;
+  numbersProcessed: number | null;
+  numbersNotProcessed: number | null;
+  /** Ozonetel's failed-rows file (pre-signed, expires ~24h). */
+  failedFilePath: string | null;
+  errorMessage: string | null;
+  createdDate: string;
+  completedDate: string | null;
+}
+
+/** One candidate in a push preview (details come live from SIDH, not stored). */
+export interface PushCandidatePreview {
+  referenceId: string;
+  name: string | null;
+  state: string | null;
+  /** False when SIDH holds no reachable number — the row cannot be pushed. */
+  hasPhone: boolean;
+  /** Set when this candidate never submitted an earlier campaign's form. */
+  pendingCampaignId: number | null;
+  pendingCampaignName: string | null;
+  pendingSentDate: string | null;
+}
+
+/** POST /api/campaigns/{id}/push-preview — what a push would send, before sending. */
+export interface CampaignPushPreview {
+  campaignId: number;
+  ozonetelCampaignName: string | null;
+  totalInStates: number;
+  /** Pushed by default. */
+  included: PushCandidatePreview[];
+  /** Held back — non-responders from an earlier campaign; tick to include. */
+  excludedPending: PushCandidatePreview[];
 }

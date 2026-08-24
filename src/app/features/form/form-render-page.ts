@@ -178,6 +178,8 @@ export class FormRenderPage {
       source: this.source,
       agentId: this.agentId,
       callId: this.callId,
+      // Whatever the language switcher was left on at submit time.
+      language: this.currentLang(),
     }).subscribe({
       next: (res) => {
         this.submitting.set(false);

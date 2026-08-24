@@ -28,6 +28,8 @@ export interface FormResponseQueryRequest {
   search?: string | null;
   /** "Candidate" or "OzonetelAgent" to filter by submission source; omitted = all. */
   submittedBy?: string | null;
+  /** States.StateId (the unique state key) to filter by candidate state; omitted = all. */
+  stateId?: number | null;
   page: number;
   pageSize: number;
 }
@@ -42,6 +44,12 @@ export interface FormResponseRow {
   submittedBy: string;
   /** Agent identifier when the submission was agent-assisted. */
   agentId: string | null;
+  /** Language the form was filled in (e.g. "en", "hi"). */
+  language: string | null;
+  /** The candidate's state id (unique key) at submission time. */
+  stateId: number | null;
+  /** Display name for stateId — presentation only. */
+  stateName: string | null;
   values: Record<string, string | null>;
 }
 

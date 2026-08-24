@@ -25,4 +25,6 @@ export interface SubmitFormRequest {
   agentId?: string | null;
   /** Ozonetel call id (UCID), when the agent link carried one. */
   callId?: string | null;
+  /** Language the form was actually filled in — the switcher may change it mid-form. */
+  language?: string | null;
 }

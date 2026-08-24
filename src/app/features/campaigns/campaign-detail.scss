@@ -52,3 +52,9 @@
   max-height: 90vh;
   overflow-y: auto;
 }
+
+/* Polar-area chart cards need a bounded canvas height (maintainAspectRatio off). */
+.polar-body {
+  height: 240px;
+  position: relative;
+}

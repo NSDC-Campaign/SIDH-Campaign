@@ -1,23 +1,46 @@
 @if (hasData()) {
   <div class="line-wrap">
-    <svg viewBox="0 0 100 40" preserveAspectRatio="none" class="line-svg" role="img" aria-label="Trend chart">
-      <defs>
-        <linearGradient [attr.id]="gradientId" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" [attr.stop-color]="color()" stop-opacity="0.28" />
-          <stop offset="100%" [attr.stop-color]="color()" stop-opacity="0" />
-        </linearGradient>
-      </defs>
-      <path [attr.d]="areaPath()" [attr.fill]="'url(#' + gradientId + ')'" stroke="none" />
-      <path
-        [attr.d]="linePath()"
-        fill="none"
-        [attr.stroke]="color()"
-        stroke-width="1.5"
-        stroke-linejoin="round"
-        stroke-linecap="round"
-        vector-effect="non-scaling-stroke"
-      />
-    </svg>
+    <div class="line-box" (mousemove)="onMove($event)" (mouseleave)="onLeave()">
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" class="line-svg" role="img" aria-label="Trend chart">
+        <defs>
+          <linearGradient [attr.id]="gradientId" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" [attr.stop-color]="color()" stop-opacity="0.28" />
+            <stop offset="100%" [attr.stop-color]="color()" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path
+          class="line-area"
+          [class.is-revealed]="revealed()"
+          [attr.d]="areaPath()"
+          [attr.fill]="'url(#' + gradientId + ')'"
+          stroke="none"
+        />
+        <path
+          class="line-stroke"
+          [class.is-revealed]="revealed()"
+          [attr.d]="linePath()"
+          pathLength="1"
+          fill="none"
+          [attr.stroke]="color()"
+          stroke-width="1.5"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          vector-effect="non-scaling-stroke"
+        />
+        @if (hover(); as h) {
+          <line class="hover-rule" [attr.x1]="h.xPct" [attr.x2]="h.xPct" y1="0" y2="40" vector-effect="non-scaling-stroke" />
+        }
+      </svg>
+
+      @if (hover(); as h) {
+        <span class="hover-dot" [style.left.%]="h.xPct" [style.top.%]="h.yPct" [style.background]="color()"></span>
+        <div class="hover-tip" [style.left.%]="h.xPct" [class.tip-flip]="h.xPct > 70">
+          <span class="tip-label">{{ h.label }}</span>
+          <span class="tip-value" [style.color]="color()">{{ h.value | number }}</span>
+        </div>
+      }
+    </div>
+
     <div class="line-axis d-flex justify-content-between">
       <span>{{ firstLabel() }}</span>
       <span class="text-muted">peak {{ maxValue() | number }}</span>

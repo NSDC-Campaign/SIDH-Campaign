@@ -6,6 +6,7 @@ import { ApiResponse } from '../models/auth.models';
 import {
   CampaignStatistics,
   DashboardSummary,
+  FormInsights,
   FormStatistics,
   IvrsStatistics,
   RecentActivity,
@@ -41,6 +42,14 @@ export class DashboardService {
 
   getFormStatistics(): Observable<ApiResponse<FormStatistics>> {
     return this.http.get<ApiResponse<FormStatistics>>(`${this.baseUrl}/form-statistics`);
+  }
+
+  /** Chart-ready insights, optionally scoped to one state and/or one campaign. */
+  getFormInsights(stateId?: number | null, campaignId?: number | null): Observable<ApiResponse<FormInsights>> {
+    let params = new HttpParams();
+    if (stateId != null) params = params.set('stateId', stateId);
+    if (campaignId != null) params = params.set('campaignId', campaignId);
+    return this.http.get<ApiResponse<FormInsights>>(`${this.baseUrl}/form-insights`, { params });
   }
 
   getRecentActivities(count = 20): Observable<ApiResponse<RecentActivity[]>> {
