@@ -74,6 +74,26 @@ export class AuthService {
     this.currentUserSignal.set(null);
   }
 
+  /**
+   * Ends a session the server has already rejected: clears local state and sends
+   * the user to the login page. Unlike <see cref="logout"/> there is no API call —
+   * the token that would authorise it is the one that just expired.
+   *
+   * The current URL travels as returnUrl so signing back in resumes where they
+   * were, and `expired=1` lets the login page say why they are there rather than
+   * appearing to have lost a click.
+   */
+  forceLogout(): void {
+    const returnUrl = this.router.url;
+    this.clearSession();
+
+    // Already on (or heading to) the login page — nothing to announce, and
+    // re-navigating would overwrite a returnUrl captured from a real page.
+    if (returnUrl.startsWith('/login')) return;
+
+    this.router.navigate(['/login'], { queryParams: { returnUrl, expired: 1 } });
+  }
+
   private handleAuthResult(res: ApiResponse<AuthResult>): void {
     if (res.success && res.data) {
       this.storage.saveSession(res.data);

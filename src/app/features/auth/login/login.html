@@ -8,6 +8,13 @@
         <p class="text-muted small mb-0">Sign in to your SIDH account</p>
       </div>
 
+      @if (sessionExpired()) {
+        <div class="alert alert-warning d-flex align-items-center py-2" role="status">
+          <i class="bi bi-clock-history me-2"></i>
+          <span class="small">Your session expired. Please sign in again to continue where you left off.</span>
+        </div>
+      }
+
       @if (errorMessage()) {
         <div class="alert alert-danger d-flex align-items-center py-2" role="alert">
           <i class="bi bi-exclamation-triangle-fill me-2"></i>

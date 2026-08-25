@@ -19,6 +19,15 @@ export class Login {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly showPassword = signal(false);
 
+  /**
+   * True when the interceptor sent the user here because their session expired
+   * mid-task, rather than them navigating to sign in. Without saying so, being
+   * thrown out of a half-finished page reads as a bug.
+   */
+  protected readonly sessionExpired = signal(
+    this.route.snapshot.queryParamMap.get('expired') === '1',
+  );
+
   protected readonly form = this.fb.nonNullable.group({
     userName: ['', [Validators.required]],
     password: ['', [Validators.required]],
@@ -33,6 +42,10 @@ export class Login {
       this.form.markAllAsTouched();
       return;
     }
+
+    // Once they act, the expiry notice has served its purpose — leaving it up
+    // alongside a real sign-in error would be two competing explanations.
+    this.sessionExpired.set(false);
     this.submitting.set(true);
     this.errorMessage.set(null);
 

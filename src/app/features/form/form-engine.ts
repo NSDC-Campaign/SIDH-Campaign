@@ -50,6 +50,36 @@ export function applyLanguage(host: HTMLElement, lang: string | null): void {
   });
 }
 
+// --- Text tokens ({{CandidateName}}) -----------------------------------------
+// Some questions have to read the candidate's details back to them — "Am I
+// speaking with Kapil Sharma?" — where the value belongs in the sentence rather
+// than in a control. Authors write {{CandidateName}} in the text (and in each
+// data-i18n-<lang> translation of it); the same prefill values that populate
+// controls are substituted here.
+const TOKEN_PATTERN = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
+
+/**
+ * Replaces {{Token}} occurrences in visible text with prefill values. Unknown
+ * tokens collapse to nothing rather than exposing braces to the candidate — a
+ * missing name should read "Am I speaking with ?", not "{{CandidateName}}".
+ *
+ * Must run AFTER applyLanguage, which rewrites textContent from the authored
+ * source and would otherwise restore the raw tokens.
+ */
+export function applyTextTokens(host: HTMLElement, values: Record<string, string> | null | undefined): void {
+  host.querySelectorAll<HTMLElement>('[data-tokens]').forEach((el) => {
+    // Read the live text rather than caching it: applyLanguage has just restored
+    // this element to the authored (still tokenised) text for the chosen
+    // language, and that — not a copy taken in whatever language happened to
+    // load first — is what must be substituted. Re-running without a language
+    // change is harmless: the tokens are already gone, so nothing matches.
+    const source = el.textContent ?? '';
+    el.textContent = source.replace(TOKEN_PATTERN, (_match, token: string) =>
+      (values?.[token] ?? '').toString().trim(),
+    );
+  });
+}
+
 /**
  * Pre-fills form controls from known candidate values (keyed by the field `name`).
  * Only fills empty controls, matches select options / radios by value, and skips

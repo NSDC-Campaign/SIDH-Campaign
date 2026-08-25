@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { PublicFormService } from '../../core/services/public-form.service';
 import { FormTokenInfo } from '../../core/models/form.models';
-import { applyLanguage, applyStaticAttributes, availableLanguages, prefill, serialize, validate, wireVisibility } from './form-engine';
+import { applyLanguage, applyStaticAttributes, applyTextTokens, availableLanguages, prefill, serialize, validate, wireVisibility } from './form-engine';
 
 /**
  * Translations for the app chrome around the form (buttons, headings) — these
@@ -90,7 +90,10 @@ export class FormRenderPage {
   protected changeLanguage(lang: string): void {
     this.currentLang.set(lang);
     const host = this.formHost()?.nativeElement ?? null;
-    if (host) applyLanguage(host, lang);
+    if (!host) return;
+    applyLanguage(host, lang);
+    // applyLanguage restores the authored text, tokens and all — re-substitute.
+    applyTextTokens(host, this.info()?.prefill ?? null);
   }
 
   constructor() {
@@ -155,6 +158,9 @@ export class FormRenderPage {
     const initial = requested && langs.includes(requested) ? requested : 'en';
     this.currentLang.set(initial);
     applyLanguage(host, initial);
+    // Last: applyLanguage has captured each element's authored default by now, so
+    // substituting values into the text cannot be mistaken for the default.
+    applyTextTokens(host, this.info()?.prefill ?? null);
   }
 
   protected submit(): void {
