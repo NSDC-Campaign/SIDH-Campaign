@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { PublicFormService } from '../../core/services/public-form.service';
 import { FormTokenInfo } from '../../core/models/form.models';
-import { applyLanguage, applyStaticAttributes, applyTextTokens, availableLanguages, prefill, serialize, validate, wireVisibility } from './form-engine';
+import { StepsSnapshot, applyLanguage, applyStaticAttributes, applyTextTokens, availableLanguages, prefill, serialize, validate, wireSteps, wireVisibility } from './form-engine';
 
 /**
  * Translations for the app chrome around the form (buttons, headings) — these
@@ -11,10 +11,16 @@ import { applyLanguage, applyStaticAttributes, applyTextTokens, availableLanguag
  * doesn't reach them. Keyed by language, then by string id; falls back to English.
  */
 const UI_STRINGS: Record<string, Record<string, string>> = {
-  en: { submit: 'Submit', submitting: 'Submitting…' },
-  hi: { submit: 'जमा करें', submitting: 'सबमिट हो रहा है…' },
-  mr: { submit: 'सबमिट करा', submitting: 'सबमिट होत आहे…' },
-  pa: { submit: 'ਜਮ੍ਹਾਂ ਕਰੋ', submitting: 'ਜਮ੍ਹਾਂ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…' },
+  en: { submit: 'Submit', submitting: 'Submitting…', step: 'Step', of: 'of', ended: 'This will be recorded as' },
+  hi: { submit: 'जमा करें', submitting: 'सबमिट हो रहा है…', step: 'चरण', of: '/', ended: 'इसे इस रूप में दर्ज किया जाएगा:' },
+  mr: { submit: 'सबमिट करा', submitting: 'सबमिट होत आहे…', step: 'टप्पा', of: '/', ended: 'हे असे नोंदवले जाईल:' },
+  pa: { submit: 'ਜਮ੍ਹਾਂ ਕਰੋ', submitting: 'ਜਮ੍ਹਾਂ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…', step: 'ਪੜਾਅ', of: '/', ended: 'ਇਸਨੂੰ ਇਸ ਤਰ੍ਹਾਂ ਦਰਜ ਕੀਤਾ ਜਾਵੇਗਾ:' },
+};
+
+/** Human-readable labels for the disposition codes a form can end on. */
+const DISPOSITION_LABELS: Record<string, string> = {
+  WrongContact: 'Wrong Contact',
+  TrainingNotConfirmed: 'Training Not Confirmed',
 };
 
 /** Display names for the language selector; falls back to the raw code. */
@@ -65,6 +71,22 @@ export class FormRenderPage {
   protected readonly info = signal<FormTokenInfo | null>(null);
   protected readonly html = signal<SafeHtml | null>(null);
   protected readonly validationErrors = signal<string[]>([]);
+
+  /**
+   * Stepped-disclosure state for forms that declare data-step sections. Forms
+   * without them report a single always-submittable step, so the chrome below
+   * simply never appears for them.
+   */
+  protected readonly steps = signal<StepsSnapshot>({ current: 1, total: 1, disposition: null, canSubmit: true });
+
+  /** True only for a multi-step instrument — drives the "Step N of M" indicator. */
+  protected readonly stepped = computed(() => this.steps().total > 1);
+
+  /** Label for the outcome a data-end answer will record, or null. */
+  protected readonly dispositionLabel = computed(() => {
+    const code = this.steps().disposition;
+    return code ? DISPOSITION_LABELS[code] ?? code : null;
+  });
 
   // Localisation
   protected readonly languages = signal<string[]>([]);
@@ -150,6 +172,9 @@ export class FormRenderPage {
     // conditions evaluate against the pre-filled answers.
     prefill(host, this.info()?.prefill ?? null);
     wireVisibility(host);
+    // After wireVisibility, so a step's completeness is judged against the
+    // data-show reveals that are actually on screen.
+    wireSteps(host, (state) => this.steps.set(state));
 
     // Localise: discover the form's languages and open it in the message's language.
     const langs = availableLanguages(host);
@@ -186,6 +211,8 @@ export class FormRenderPage {
       callId: this.callId,
       // Whatever the language switcher was left on at submit time.
       language: this.currentLang(),
+      // Set when a data-end answer closed the interaction early (clause 7).
+      disposition: this.steps().disposition,
     }).subscribe({
       next: (res) => {
         this.submitting.set(false);

@@ -159,6 +159,155 @@ export function wireVisibility(host: HTMLElement): void {
   });
 }
 
+// --- Stepped disclosure (data-step / data-branch / data-end) ------------------
+// An instrument that branches — like the clause 7 post-training survey — is
+// authored as sections carrying data-step="N". Only step 1 shows at first;
+// answering a step reveals the next. Answered sections STAY visible, so an agent
+// on a call can look back and correct an earlier answer.
+//
+//   data-step="N"      section container; N is the reveal order
+//   data-branch="#id"  on an option — reveals that target when the option is
+//                      chosen and hides the targets its siblings name. Works
+//                      both for a whole step (Q4 picks one of Modules 4A-4E)
+//                      and for a block inside a step (Q3's job-role box).
+//   data-end="Code"    on an option — ends the interaction: nothing further is
+//                      revealed and Code is submitted as the disposition.
+//
+// Note this is deliberately NOT data-show: data-show reveals on a TRUTHY value,
+// and FALSY_VALUES contains 'no', so it can never reveal something on an answer
+// of "No". data-branch matches the specific option instead, which is what a
+// branching instrument needs.
+
+export interface StepsSnapshot {
+  /** 1-based position of the furthest revealed step. */
+  current: number;
+  /** How many steps the form declares. */
+  total: number;
+  /** Disposition code from a chosen data-end option, else null. */
+  disposition: string | null;
+  /** True once the survey is finished, or has been ended by a data-end answer. */
+  canSubmit: boolean;
+}
+
+/**
+ * Wires stepped disclosure and reports the state after every answer. Forms with
+ * no data-step sections are left exactly as they are and report a single
+ * always-submittable step, so existing templates are unaffected.
+ */
+export function wireSteps(host: HTMLElement, onUpdate: (state: StepsSnapshot) => void): void {
+  const sections = Array.from(host.querySelectorAll<HTMLElement>('[data-step]'));
+  if (sections.length === 0) {
+    onUpdate({ current: 1, total: 1, disposition: null, canSubmit: true });
+    return;
+  }
+
+  const stepOf = (el: HTMLElement): number => Number(el.getAttribute('data-step')) || 0;
+  const order = [...new Set(sections.map(stepOf))].sort((a, b) => a - b);
+
+  // Every element any option can reveal. Hidden unless its option is chosen.
+  const branchTargets = new Map<string, HTMLElement[]>();
+  host.querySelectorAll<HTMLElement>('[data-branch]').forEach((option) => {
+    const selector = option.getAttribute('data-branch');
+    if (!selector || branchTargets.has(selector)) return;
+    branchTargets.set(selector, Array.from(host.querySelectorAll<HTMLElement>(selector)));
+  });
+
+  const evaluate = (): void => {
+    const chosen = chosenOptions(host);
+
+    const chosenBranches = new Set(
+      chosen.map((o) => o.getAttribute('data-branch')).filter((s): s is string => !!s),
+    );
+
+    // The step an end-answer was given in — everything after it stays hidden.
+    let endedAt = Number.POSITIVE_INFINITY;
+    let disposition: string | null = null;
+    for (const option of chosen) {
+      const code = option.getAttribute('data-end');
+      if (!code) continue;
+      disposition = code;
+      endedAt = Math.min(endedAt, stepOf(option.closest<HTMLElement>('[data-step]') ?? host));
+    }
+
+    // A section is in play when it is not a branch target, or its option is chosen.
+    const inPlay = (el: HTMLElement): boolean =>
+      ![...branchTargets.keys()].some((sel) => el.matches(sel)) ||
+      [...chosenBranches].some((sel) => el.matches(sel));
+
+    let revealedThrough = order[0];
+    for (const step of order) {
+      if (step > endedAt) break;
+      const live = sections.filter((s) => stepOf(s) === step && inPlay(s));
+      revealedThrough = step;
+      if (live.length === 0 || !isAnswered(live, host)) break;
+    }
+
+    sections.forEach((section) => {
+      const step = stepOf(section);
+      const visible = step <= revealedThrough && step <= endedAt && inPlay(section);
+      section.classList.toggle('d-none', !visible);
+    });
+
+    // Branch targets that are not themselves steps (a reveal inside a step).
+    branchTargets.forEach((targets, selector) => {
+      targets
+        .filter((t) => !t.hasAttribute('data-step'))
+        .forEach((t) => t.classList.toggle('d-none', !chosenBranches.has(selector)));
+    });
+
+    const last = order[order.length - 1];
+    const finished = revealedThrough === last &&
+      isAnswered(sections.filter((s) => stepOf(s) === last && inPlay(s)), host);
+
+    onUpdate({
+      current: order.indexOf(revealedThrough) + 1,
+      total: order.length,
+      disposition,
+      canSubmit: disposition !== null || finished,
+    });
+  };
+
+  host.addEventListener('change', evaluate);
+  host.addEventListener('input', evaluate);
+  evaluate();
+}
+
+/** Every option the user has actually chosen: checked radios and picked select options. */
+function chosenOptions(host: HTMLElement): HTMLElement[] {
+  const chosen: HTMLElement[] = Array.from(
+    host.querySelectorAll<HTMLInputElement>('input[type="radio"]:checked, input[type="checkbox"]:checked'),
+  );
+  host.querySelectorAll<HTMLSelectElement>('select').forEach((select) => {
+    const option = select.selectedOptions?.[0];
+    if (option && option.value) chosen.push(option);
+  });
+  return chosen;
+}
+
+/** True when every required control inside these sections has a value. */
+function isAnswered(sections: HTMLElement[], host: HTMLElement): boolean {
+  if (sections.length === 0) return false;
+  return sections.every((section) =>
+    Array.from(section.querySelectorAll<HTMLElement>('[data-required="true"]'))
+      // A control hidden by data-show inside the step was never asked, so it
+      // cannot be what holds the step open. Tested by the class the engine
+      // itself toggles rather than by layout, so this is correct before the
+      // browser has laid anything out.
+      .filter((el) => !isCollapsed(el, section))
+      .every((el) => hasValue(el, host)),
+  );
+}
+
+/** True when the element, or an ancestor up to `stopAt`, is hidden with d-none. */
+function isCollapsed(el: HTMLElement, stopAt: HTMLElement): boolean {
+  let node: HTMLElement | null = el;
+  while (node && node !== stopAt) {
+    if (node.classList.contains('d-none')) return true;
+    node = node.parentElement;
+  }
+  return false;
+}
+
 /** Serializes every named control into a flat name → value map. */
 export function serialize(host: HTMLElement): Record<string, string> {
   const values: Record<string, string> = {};

@@ -27,4 +27,10 @@ export interface SubmitFormRequest {
   callId?: string | null;
   /** Language the form was actually filled in — the switcher may change it mid-form. */
   language?: string | null;
+  /**
+   * How the interaction ended, from the answered option's data-end marker
+   * ("WrongContact", "TrainingNotConfirmed"). Omitted when the survey was
+   * answered in full — the server then records it as "Completed".
+   */
+  disposition?: string | null;
 }

@@ -61,8 +61,22 @@
           <!-- Server-supplied, validated, BODY-only template injected here -->
           <div #formHost [innerHTML]="html()"></div>
         </div>
-        <div class="card-footer bg-white d-flex justify-content-end">
-          <button type="button" class="btn btn-primary px-4" (click)="submit()" [disabled]="submitting()">
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center gap-3">
+          <!-- Left: how far through a stepped instrument the person is, or the
+               outcome a data-end answer has just selected. Nothing is sent until
+               Submit is pressed, so changing that answer clears this again. -->
+          <div class="small">
+            @if (dispositionLabel(); as label) {
+              <span class="text-warning-emphasis">
+                <i class="bi bi-info-circle me-1"></i>{{ t('ended') }} <strong>{{ label }}</strong>
+              </span>
+            } @else if (stepped()) {
+              <span class="text-muted">{{ t('step') }} {{ steps().current }} {{ t('of') }} {{ steps().total }}</span>
+            }
+          </div>
+
+          <button type="button" class="btn btn-primary px-4" (click)="submit()"
+                  [disabled]="submitting() || !steps().canSubmit">
             @if (submitting()) {
               <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ t('submitting') }}
             } @else {
