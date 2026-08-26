@@ -113,6 +113,13 @@ export interface CampaignRecipient {
   referenceId: string;
   deliveryStatus: string | null;
   formSubmitted: boolean;
+  /**
+   * The candidate's personal form link, rebuilt from the code actually handed to
+   * Ozonetel. Null when none was recorded — recipients pushed before this was
+   * captured cannot have theirs recovered, because a new random nonce is drawn
+   * every time a link is minted.
+   */
+  formUrl: string | null;
 }
 
 export interface CampaignRecipientQuery {

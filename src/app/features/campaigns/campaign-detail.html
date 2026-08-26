@@ -175,11 +175,11 @@
           <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
               <thead class="table-light">
-                <tr><th>ID</th><th>Reference</th><th>Status</th><th>Form</th></tr>
+                <tr><th>ID</th><th>Reference</th><th>Status</th><th>Form</th><th>Form URL</th></tr>
               </thead>
               <tbody>
                 @if (recipientsLoading()) {
-                  <tr><td colspan="4" class="text-center py-3"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+                  <tr><td colspan="5" class="text-center py-3"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
                 } @else {
                   @for (r of recipients()?.items ?? []; track r.campaignRecipientId) {
                     <tr>
@@ -190,9 +190,30 @@
                         @if (r.formSubmitted) { <i class="bi bi-check-circle-fill text-success"></i> }
                         @else { <i class="bi bi-dash-circle text-muted"></i> }
                       </td>
+                      <!-- The link this candidate was actually given. Truncated with
+                           CSS rather than sliced, so the readable domain shows and the
+                           full value is still one click away. Blank for recipients
+                           pushed before the link was recorded — it cannot be recovered. -->
+                      <td class="small">
+                        @if (r.formUrl; as url) {
+                          <div class="d-flex align-items-center gap-1">
+                            <code class="text-truncate d-inline-block text-body-secondary"
+                                  style="max-width: 14rem" [title]="url">{{ url }}</code>
+                            <button type="button" class="btn btn-sm btn-link p-0 lh-1"
+                                    (click)="copyLink(url)"
+                                    [title]="copiedUrl() === url ? 'Copied!' : 'Copy link'">
+                              <i class="bi"
+                                 [class.bi-clipboard]="copiedUrl() !== url"
+                                 [class.bi-clipboard-check]="copiedUrl() === url"></i>
+                            </button>
+                          </div>
+                        } @else {
+                          <span class="text-muted">—</span>
+                        }
+                      </td>
                     </tr>
                   } @empty {
-                    <tr><td colspan="4" class="text-center text-muted py-3">No recipients</td></tr>
+                    <tr><td colspan="5" class="text-center text-muted py-3">No recipients</td></tr>
                   }
                 }
               </tbody>
