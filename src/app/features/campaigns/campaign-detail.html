@@ -364,32 +364,13 @@
             </div>
           }
         } @else if (dashboard()?.channel === 'WhatsApp') {
-          <div class="mb-2">
-            <label class="form-label" for="execTpl">Template</label>
-            @if (whatsAppTemplatesLoading()) {
-              <div class="small text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Loading templates…</div>
-            } @else if (whatsAppTemplates().length === 0) {
-              <div class="alert alert-warning py-2 mb-0 small">
-                <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                No approved WhatsApp templates found. Register one from the WhatsApp page first.
-              </div>
-            } @else {
-              <select id="execTpl" class="form-select" [(ngModel)]="execTemplate">
-                <option value="">Select a template…</option>
-                @for (t of whatsAppTemplates(); track t.name + t.languageCode) {
-                  <option [value]="t.name">{{ t.name }} ({{ t.languageCode }})</option>
-                }
-              </select>
-              @if (selectedWhatsAppTemplate(); as tpl) {
-                <div class="form-text">
-                  Language <strong>{{ tpl.languageCode }}</strong>
-                  @if (tpl.parameterCount > 0) { · {{ tpl.parameterCount }} parameter(s) expected }
-                </div>
-              }
-            }
+          <!-- The approved template and its language are configured on the server;
+               each candidate gets the template with their own form link in its button. -->
+          <div class="alert alert-info py-2 mb-0 small">
+            <i class="bi bi-whatsapp me-1"></i>
+            Each selected candidate receives the approved WhatsApp template with their unique form link.
+            Candidates outside the target states are skipped.
           </div>
-          <label class="form-label" for="execParams">Parameters <span class="text-muted">(comma-separated)</span></label>
-          <input id="execParams" type="text" class="form-control" [(ngModel)]="execParams" placeholder="value1, value2" />
         } @else if (dashboard()?.channel === 'AgentAssisted') {
           <div class="alert alert-warning py-2 mb-0 small">
             <i class="bi bi-exclamation-circle me-1"></i>
@@ -454,9 +435,7 @@
           <div class="d-flex gap-2">
             <button class="btn btn-outline-secondary" [disabled]="executing()" (click)="executeOpen.set(false)">Cancel</button>
             <button class="btn btn-primary"
-              [disabled]="executing()
-                || smsNeedsTemplate()
-                || (dashboard()?.channel === 'WhatsApp' && !execTemplate.trim())"
+              [disabled]="executing() || smsNeedsTemplate()"
               (click)="confirmExecute()">
               @if (executing()) {
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…

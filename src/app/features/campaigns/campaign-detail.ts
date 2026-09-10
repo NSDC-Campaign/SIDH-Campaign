@@ -478,31 +478,8 @@ export class CampaignDetailPage {
     this.selectedRefs.set([]);
     this.resetProgress();
     this.executeOpen.set(true);
-
-    if (this.dashboard()?.channel === 'WhatsApp' && this.whatsAppTemplates().length === 0) {
-      this.whatsAppTemplatesLoading.set(true);
-      this.whatsapp.getTemplates().subscribe({
-        next: (res) => {
-          const templates = res.data ?? [];
-          this.whatsAppTemplates.set(templates);
-          this.whatsAppTemplatesLoading.set(false);
-          this.preselectSingleTemplate(templates);
-        },
-        error: () => this.whatsAppTemplatesLoading.set(false),
-      });
-    } else if (this.dashboard()?.channel === 'WhatsApp') {
-      this.preselectSingleTemplate(this.whatsAppTemplates());
-    }
-  }
-
-  /**
-   * When the gateway offers exactly one template (Ozonetel reports only its
-   * configured default), select it so the operator can just press Send.
-   */
-  private preselectSingleTemplate(templates: WhatsAppTemplate[]): void {
-    if (templates.length === 1 && !this.execTemplate) {
-      this.execTemplate = templates[0].name;
-    }
+    // WhatsApp needs no template choice here: the server sends the gateway's
+    // configured template (Ozonetel offers exactly one) with each candidate's link.
   }
 
   protected closeExecute(): void {
@@ -533,10 +510,12 @@ export class CampaignDetailPage {
       return;
     }
 
-    const params = this.execParams.trim()
-      ? this.execParams.split(',').map((p) => p.trim()).filter(Boolean)
-      : null;
-    const languageCode = channel === 'WhatsApp' ? (this.selectedWhatsAppTemplate()?.languageCode ?? 'en') : null;
+    // WhatsApp: template, language and parameters are decided server-side from the
+    // gateway's configured default, so nothing is sent for them.
+    const params = channel === 'WhatsApp' || !this.execParams.trim()
+      ? null
+      : this.execParams.split(',').map((p) => p.trim()).filter(Boolean);
+    const languageCode: string | null = null;
 
     this.execError.set(null);
     this.execResult.set(null);
@@ -552,9 +531,9 @@ export class CampaignDetailPage {
           this.api.execute(this.campaignId, {
             referenceIds: slice,
             message: channel === 'SMS' ? this.execMessage : null,
-            templateName: channel === 'WhatsApp' ? this.execTemplate : null,
+            templateName: null,
             languageCode,
-            parameters: channel === 'WhatsApp' ? params : null,
+            parameters: params,
           }),
         );
 
