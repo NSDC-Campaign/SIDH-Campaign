@@ -1,6 +1,6 @@
 // Contracts mirroring the SIDH_Api campaign endpoints (api/campaigns/*).
 
-export const CAMPAIGN_CHANNELS = ['SMS', 'WhatsApp', 'IVRS', 'Form'] as const;
+export const CAMPAIGN_CHANNELS = ['SMS', 'WhatsApp', 'AgentAssisted', 'IVRS', 'Form'] as const;
 
 /** Who a follow-up campaign targets within its series. */
 export const CAMPAIGN_AUDIENCE_MODES = ['All', 'NonResponders', 'Responders'] as const;

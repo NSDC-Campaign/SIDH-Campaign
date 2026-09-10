@@ -379,6 +379,11 @@
           </div>
           <label class="form-label" for="execParams">Parameters <span class="text-muted">(comma-separated)</span></label>
           <input id="execParams" type="text" class="form-control" [(ngModel)]="execParams" placeholder="value1, value2" />
+        } @else if (dashboard()?.channel === 'AgentAssisted') {
+          <div class="alert alert-warning py-2 mb-0 small">
+            <i class="bi bi-exclamation-circle me-1"></i>
+            AgentAssisted campaigns are not executed here. Push to Ozonetel via the <strong>Push to Ozonetel</strong> button instead.
+          </div>
         } @else {
           <div class="alert alert-info py-2 mb-0 small"><i class="bi bi-telephone me-1"></i>An IVRS call will be placed to every candidate.</div>
         }

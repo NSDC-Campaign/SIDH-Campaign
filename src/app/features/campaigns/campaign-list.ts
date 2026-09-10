@@ -33,13 +33,17 @@ export class CampaignList {
 
   /**
    * A new campaign is created on the channel Ozonetel will deliver its form link
-   * over — SMS or WhatsApp. IVRS and the older link-only Form campaigns can no
-   * longer be chosen, but stay filterable so existing ones remain reachable.
+   * over — SMS, WhatsApp, or AgentAssisted. IVRS and the older link-only Form campaigns
+   * can no longer be chosen, but stay filterable so existing ones remain reachable.
    */
-  protected readonly channels = CAMPAIGN_CHANNELS.filter((c) => c === 'SMS' || c === 'WhatsApp');
+  protected readonly channels = CAMPAIGN_CHANNELS.filter((c) => c === 'SMS' || c === 'WhatsApp' || c === 'AgentAssisted');
 
-  /** Every channel ever used, for the list filter — legacy campaigns included. */
-  protected readonly filterChannels = CAMPAIGN_CHANNELS;
+  /**
+   * Channels offered in the list filter: the same three a campaign can be created
+   * on. Legacy IVRS / Form campaigns still appear under "All" — they just aren't
+   * a filter choice any more.
+   */
+  protected readonly filterChannels = this.channels;
 
   /** Channel of the campaign being edited, when it is one no longer selectable. */
   private readonly legacyChannel = signal<string | null>(null);
