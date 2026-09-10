@@ -24,11 +24,20 @@
         </div>
       </div>
       <div class="d-flex flex-wrap gap-2">
-        <button class="btn btn-primary btn-sm" (click)="openOzonetel()" [disabled]="needsOzonetelName()"
-          [title]="needsOzonetelName() ? 'Set this campaign\'s Ozonetel campaign name first (Edit campaign)' : 'Upload candidates to Ozonetel'">
-          <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to Ozonetel
-          @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1">{{ candidateCount() }}</span> }
-        </button>
+        @if (isWhatsApp()) {
+          <!-- WhatsApp is sent by this app through Ozonetel's WhatsApp API, one
+               message per candidate — nothing is uploaded to an Ozonetel campaign. -->
+          <button class="btn btn-primary btn-sm" (click)="openExecute()" title="Send the WhatsApp template with each candidate's form link">
+            <i class="bi bi-whatsapp me-1"></i>Send WhatsApp
+            @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1">{{ candidateCount() }}</span> }
+          </button>
+        } @else {
+          <button class="btn btn-primary btn-sm" (click)="openOzonetel()" [disabled]="needsOzonetelName()"
+            [title]="needsOzonetelName() ? 'Set this campaign\'s Ozonetel campaign name first (Edit campaign)' : 'Upload candidates to Ozonetel'">
+            <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to Ozonetel
+            @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1">{{ candidateCount() }}</span> }
+          </button>
+        }
         <button class="btn btn-outline-primary btn-sm" (click)="openGenerateLinks()" title="Generate per-candidate form links (no message is sent)">
           <i class="bi bi-link-45deg me-1"></i>Form Links
         </button>
@@ -252,7 +261,8 @@
       </div>
     </div>
 
-    <!-- Ozonetel upload history -->
+    <!-- Ozonetel upload history (not applicable to WhatsApp: nothing is uploaded) -->
+    @if (!isWhatsApp()) {
     <div class="card shadow-sm mt-4">
       <div class="card-header bg-white d-flex justify-content-between align-items-center">
         <span class="fw-semibold"><i class="bi bi-cloud-arrow-up me-1"></i>Ozonetel uploads</span>
@@ -306,6 +316,7 @@
         </div>
       }
     </div>
+    }
   }
 </div>
 

@@ -85,10 +85,17 @@ export class CampaignDetailPage {
   protected readonly uploads = signal<OzonetelUpload[]>([]);
   protected readonly uploadsLoading = signal(false);
 
+  /**
+   * WhatsApp campaigns are sent by this app through Ozonetel's WhatsApp API, one
+   * message per candidate. They are never uploaded to an Ozonetel campaign, so
+   * the push button, its warning and the upload history do not apply.
+   */
+  protected readonly isWhatsApp = computed<boolean>(() => this.dashboard()?.channel === 'WhatsApp');
+
   /** True when the campaign has no Ozonetel campaign name — a push would be rejected. */
   protected readonly needsOzonetelName = computed<boolean>(() => {
     const detail = this.detail();
-    return detail != null && !detail.ozonetelCampaignName;
+    return detail != null && !detail.ozonetelCampaignName && !this.isWhatsApp();
   });
 
   // Target states, resolved from the campaign's stored state ids. The candidate
@@ -313,6 +320,11 @@ export class CampaignDetailPage {
   }
 
   protected loadUploads(): void {
+    if (this.isWhatsApp()) {
+      // Nothing is ever uploaded for a WhatsApp campaign; skip the request.
+      this.uploads.set([]);
+      return;
+    }
     this.uploadsLoading.set(true);
     this.api.getOzonetelUploads(this.campaignId).subscribe({
       next: (res) => {
@@ -471,11 +483,25 @@ export class CampaignDetailPage {
       this.whatsAppTemplatesLoading.set(true);
       this.whatsapp.getTemplates().subscribe({
         next: (res) => {
-          this.whatsAppTemplates.set(res.data ?? []);
+          const templates = res.data ?? [];
+          this.whatsAppTemplates.set(templates);
           this.whatsAppTemplatesLoading.set(false);
+          this.preselectSingleTemplate(templates);
         },
         error: () => this.whatsAppTemplatesLoading.set(false),
       });
+    } else if (this.dashboard()?.channel === 'WhatsApp') {
+      this.preselectSingleTemplate(this.whatsAppTemplates());
+    }
+  }
+
+  /**
+   * When the gateway offers exactly one template (Ozonetel reports only its
+   * configured default), select it so the operator can just press Send.
+   */
+  private preselectSingleTemplate(templates: WhatsAppTemplate[]): void {
+    if (templates.length === 1 && !this.execTemplate) {
+      this.execTemplate = templates[0].name;
     }
   }
 

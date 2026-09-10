@@ -32,7 +32,13 @@
               <select id="cchannel" class="form-select" formControlName="channel">
                 @for (ch of channelOptions(); track ch) { <option [value]="ch">{{ ch }}</option> }
               </select>
-              <div class="form-text">The channel Ozonetel delivers this campaign's form link over.</div>
+              <div class="form-text">
+                @if (channel() === 'WhatsApp') {
+                  Sent by this app through Ozonetel's WhatsApp API — one template message per candidate.
+                } @else {
+                  The channel Ozonetel delivers this campaign's form link over.
+                }
+              </div>
             </div>
             <div class="col-md-3">
               <label class="form-label" for="cform">Form <span class="text-danger">*</span></label>
@@ -46,15 +52,17 @@
               <div class="invalid-feedback">A form is required — the campaign exists to deliver its link.</div>
             </div>
 
+            @if (channel() !== 'WhatsApp') {
             <div class="col-md-6">
               <label class="form-label" for="cozonetel">Ozonetel campaign name</label>
               <input id="cozonetel" type="text" class="form-control" formControlName="ozonetelCampaignName"
                 placeholder="e.g. SIDH_Feedback_Aug" />
               <div class="form-text">
                 The outbound campaign already created in the Ozonetel portal. Candidates are uploaded into it
-                — Ozonetel then runs the SMS / WhatsApp / IVRS / calling.
+                — Ozonetel then runs the SMS / agent calling. Not used for WhatsApp.
               </div>
             </div>
+            }
             <!-- Follow-up: reach the people an earlier campaign didn't hear back from -->
             <div class="col-12">
               <div class="border rounded p-3 bg-light-subtle">
