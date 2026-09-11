@@ -30,6 +30,11 @@ export interface FormResponseQueryRequest {
   submittedBy?: string | null;
   /** States.StateId (the unique state key) to filter by candidate state; omitted = all. */
   stateId?: number | null;
+  /**
+   * How the interaction ended: "Completed", a closing code such as
+   * "TrainingNotConfirmed", or "All". Omitted = Completed only (the server default).
+   */
+  disposition?: string | null;
   page: number;
   pageSize: number;
 }
@@ -42,6 +47,8 @@ export interface FormResponseRow {
   submittedDate: string;
   /** "Candidate" or "OzonetelAgent". */
   submittedBy: string;
+  /** "Completed", or the closing code the form ended on (e.g. "TrainingNotConfirmed"). */
+  disposition: string;
   /** Agent identifier when the submission was agent-assisted. */
   agentId: string | null;
   /** Language the form was filled in (e.g. "en", "hi"). */

@@ -55,6 +55,18 @@ export class FormResponsesPanel {
   protected submittedBy = '';
   /** '' = all states; otherwise a States.StateId as string (from the select). */
   protected stateId = '';
+  /**
+   * How the interaction ended: 'All', 'Completed', or a closing code such as
+   * 'TrainingNotConfirmed'. Defaults to All so a form that ended early is never
+   * silently missing from the list — the Outcome column says what happened.
+   */
+  protected disposition = 'All';
+  protected readonly dispositionOptions = [
+    { value: 'All', label: 'Any outcome' },
+    { value: 'Completed', label: 'Completed' },
+    { value: 'WrongContact', label: 'Wrong contact' },
+    { value: 'TrainingNotConfirmed', label: 'Training not confirmed' },
+  ];
 
   // Paging.
   protected readonly page = signal(1);
@@ -69,7 +81,12 @@ export class FormResponsesPanel {
   /** Whether any per-field filter or search is currently active (method, since `search` isn't a signal). */
   protected filtersActive(): boolean {
     const anyField = Object.values(this.filterValues()).some((v) => v !== '' && v != null);
-    return anyField || this.search.trim().length > 0 || this.submittedBy !== '' || this.stateId !== '';
+    return anyField || this.search.trim().length > 0 || this.submittedBy !== '' || this.stateId !== '' || this.disposition !== 'All';
+  }
+
+  /** Short label for a row's outcome badge. */
+  protected dispositionLabel(code: string | null | undefined): string {
+    return this.dispositionOptions.find((o) => o.value === (code || 'Completed'))?.label ?? (code ?? 'Completed');
   }
 
   constructor() {
@@ -103,6 +120,7 @@ export class FormResponsesPanel {
     this.search = '';
     this.submittedBy = '';
     this.stateId = '';
+    this.disposition = 'All';
     this.page.set(1);
     this.totalCount.set(0);
     if (formId == null) return;
@@ -133,6 +151,7 @@ export class FormResponsesPanel {
     this.search = '';
     this.submittedBy = '';
     this.stateId = '';
+    this.disposition = 'All';
     this.page.set(1);
     this.runQuery();
   }
@@ -157,6 +176,9 @@ export class FormResponsesPanel {
       search: this.search.trim() || null,
       submittedBy: this.submittedBy || null,
       stateId: this.stateId ? Number(this.stateId) : null,
+      // The server lists Completed only unless told otherwise; 'All' opts in to
+      // early-ended interactions too.
+      disposition: this.disposition,
       page: this.page(),
       pageSize: this.pageSize,
     };

@@ -71,6 +71,14 @@
               </select>
             </div>
             <div class="col-sm-6 col-lg-4 col-xl-3">
+              <label class="form-label" for="dispositionFilter">Outcome</label>
+              <select id="dispositionFilter" class="form-select form-select-sm" [(ngModel)]="disposition">
+                @for (o of dispositionOptions; track o.value) {
+                  <option [value]="o.value">{{ o.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-sm-6 col-lg-4 col-xl-3">
               <label class="form-label" for="stateFilter">State</label>
               <select id="stateFilter" class="form-select form-select-sm" [(ngModel)]="stateId">
                 <option value="">Any</option>
@@ -190,6 +198,7 @@
               <th class="text-nowrap">Reference</th>
               <th class="text-nowrap">Submitted</th>
               <th class="text-nowrap">Submitted by</th>
+              <th class="text-nowrap">Outcome</th>
               <th class="text-nowrap">State</th>
               <th class="text-nowrap">Language</th>
               @for (col of columns(); track col) {
@@ -200,13 +209,13 @@
           <tbody>
             @if (loading()) {
               <tr>
-                <td [attr.colspan]="columns().length + 5" class="text-center text-muted py-4">
+                <td [attr.colspan]="columns().length + 6" class="text-center text-muted py-4">
                   <span class="spinner-border spinner-border-sm me-2"></span>Loading…
                 </td>
               </tr>
             } @else if (rows().length === 0) {
               <tr>
-                <td [attr.colspan]="columns().length + 5" class="text-center text-muted py-4">
+                <td [attr.colspan]="columns().length + 6" class="text-center text-muted py-4">
                   No responses match the current filters.
                 </td>
               </tr>
@@ -220,6 +229,15 @@
                       {{ row.submittedBy === 'OzonetelAgent' ? 'Agent' : 'Candidate' }}
                     </span>
                     @if (row.agentId) { <span class="small text-muted ms-1">{{ row.agentId }}</span> }
+                  </td>
+                  <td class="text-nowrap">
+                    <!-- A form that ended on a closing code still holds the candidate's
+                         answers; the badge says how the interaction ended. -->
+                    <span class="badge"
+                      [class.text-bg-success]="!row.disposition || row.disposition === 'Completed'"
+                      [class.text-bg-warning]="row.disposition && row.disposition !== 'Completed'">
+                      {{ dispositionLabel(row.disposition) }}
+                    </span>
                   </td>
                   <td class="text-nowrap">{{ row.stateName || '—' }}</td>
                   <td class="text-nowrap">
