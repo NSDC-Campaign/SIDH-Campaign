@@ -76,9 +76,27 @@ export interface ScheduleCampaignRequest {
   scheduledDate: string;
 }
 
-export interface ExecuteCampaignRequest {
-  /** SIDH reference ids selected by the operator; empty/null targets all candidates. */
+/**
+ * The audience controls shared by every way of contacting a campaign's
+ * candidates (Ozonetel push, WhatsApp send, later SMS). The server resolves one
+ * audience from one set of rules whichever channel carries the message.
+ */
+export interface CampaignAudienceRequest {
+  /** Optional manual narrowing; empty = all candidates the campaign targets. */
   referenceIds?: string[] | null;
+  /**
+   * Non-responders from an earlier campaign are excluded by default — listing one
+   * here opts it back in.
+   */
+  includePendingReferenceIds?: string[] | null;
+  /**
+   * Candidates this campaign has already contacted are excluded by default —
+   * listing one here sends it again deliberately.
+   */
+  includeAlreadyPushedReferenceIds?: string[] | null;
+}
+
+export interface ExecuteCampaignRequest extends CampaignAudienceRequest {
   message?: string | null;
   templateName?: string | null;
   languageCode?: string | null;
@@ -92,6 +110,12 @@ export interface CampaignExecutionResult {
   totalCandidates: number;
   sent: number;
   failed: number;
+  /** Non-responders from an earlier campaign that were held back. */
+  excludedPending?: number;
+  /** Candidates this campaign had already contacted and were not sent again. */
+  excludedAlreadySent?: number;
+  /** Candidates dropped because they already submitted this campaign's form. */
+  excludedResponded?: number;
 }
 
 export interface CampaignQuery {
@@ -181,20 +205,8 @@ export interface GenerateFormLinksRequest {
 }
 
 /** POST /api/campaigns/{id}/push-to-ozonetel */
-export interface OzonetelPushRequest {
-  /** Optional manual narrowing; empty = all candidates in the campaign's states. */
-  referenceIds?: string[] | null;
-  /**
-   * Non-responders from an earlier campaign are excluded by default — listing one
-   * here opts it back into this push.
-   */
-  includePendingReferenceIds?: string[] | null;
-  /**
-   * Candidates this campaign has already pushed are excluded by default — listing
-   * one here sends it again deliberately.
-   */
-  includeAlreadyPushedReferenceIds?: string[] | null;
-}
+/** A push carries exactly the shared audience controls. */
+export type OzonetelPushRequest = CampaignAudienceRequest;
 
 /** Outcome of a push to Ozonetel. */
 export interface OzonetelPushResult {

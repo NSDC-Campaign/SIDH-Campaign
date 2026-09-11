@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/auth.models';
 import { PagedResult } from '../models/paged-result';
 import {
+  CampaignAudienceRequest,
   CampaignDashboard,
   CampaignDetail,
   CampaignExecutionResult,
@@ -69,6 +70,14 @@ export class CampaignService {
   /** What a push would send, including earlier-campaign non-responders held back for review. */
   getPushPreview(id: number, request: OzonetelPushRequest): Observable<ApiResponse<CampaignPushPreview>> {
     return this.http.post<ApiResponse<CampaignPushPreview>>(`${this.baseUrl}/${id}/push-preview`, request);
+  }
+
+  /**
+   * Who a send on any channel would reach — included by default, already contacted
+   * by this campaign, or non-responders from an earlier one. Same rules as the send.
+   */
+  getAudiencePreview(id: number, request: CampaignAudienceRequest): Observable<ApiResponse<CampaignPushPreview>> {
+    return this.http.post<ApiResponse<CampaignPushPreview>>(`${this.baseUrl}/${id}/audience-preview`, request);
   }
 
   /** Pushes the campaign's candidates (phone + form URLs) to its Ozonetel outbound campaign. */

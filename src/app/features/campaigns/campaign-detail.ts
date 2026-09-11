@@ -31,10 +31,11 @@ import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { BarChart } from '../../shared/charts/bar-chart/bar-chart';
 import { LineChart } from '../../shared/charts/line-chart/line-chart';
 import { CandidatePicker } from '../../shared/candidate-picker/candidate-picker';
+import { AudienceReview } from './audience-review/audience-review';
 
 @Component({
   selector: 'app-campaign-detail',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, BaseChartDirective],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, BaseChartDirective],
   templateUrl: './campaign-detail.html',
   styleUrl: './campaign-detail.scss',
 })
@@ -220,17 +221,31 @@ export class CampaignDetailPage {
     this.ozonetelOpen.set(false);
   }
 
+  /**
+   * Whether the execute dialog runs through the shared audience review (follow-up
+   * rule, already-sent hold-back, earlier non-responders) like the Ozonetel push
+   * does. WhatsApp today; SMS joins once its send path moves onto the audience
+   * service — this is the one switch to flip on the client.
+   */
+  protected readonly usesAudience = computed<boolean>(() => this.dashboard()?.channel === 'WhatsApp');
+
+  /** The manual narrowing of whichever dialog is open — push or send. */
+  private currentSelection(): string[] {
+    return this.executeOpen() ? this.selectedRefs() : this.ozonetelSelectedRefs();
+  }
+
   /** Re-resolves the preview whenever the manual selection changes. */
   protected loadPreview(): void {
+    const selected = this.currentSelection();
     this.previewLoading.set(true);
-    this.api.getPushPreview(this.campaignId, { referenceIds: this.ozonetelSelectedRefs() }).subscribe({
+    this.api.getAudiencePreview(this.campaignId, { referenceIds: selected }).subscribe({
       next: (res) => {
         this.preview.set(res.data ?? null);
 
-        // The unnarrowed preview defines what this campaign may push at all: the
-        // three buckets together are the audience, held-back candidates included —
-        // they are eligible, they just need their own tick to actually send.
-        if (res.data && this.ozonetelSelectedRefs().length === 0) {
+        // The unnarrowed preview defines what this campaign may contact at all:
+        // the three buckets together are the audience, held-back candidates
+        // included — they are eligible, they just need their own tick to send.
+        if (res.data && selected.length === 0) {
           this.audienceRefs.set([
             ...res.data.included.map((c) => c.referenceId),
             ...res.data.excludedPending.map((c) => c.referenceId),
@@ -252,41 +267,10 @@ export class CampaignDetailPage {
     });
   }
 
-  protected isPendingIncluded(referenceId: string): boolean {
-    return this.includedPendingRefs().includes(referenceId);
-  }
-
-  protected togglePending(referenceId: string, include: boolean): void {
-    this.includedPendingRefs.update((refs) =>
-      include ? [...new Set([...refs, referenceId])] : refs.filter((r) => r !== referenceId),
-    );
-  }
-
-  protected toggleAllPending(include: boolean): void {
-    this.includedPendingRefs.set(
-      include ? (this.preview()?.excludedPending ?? []).map((c) => c.referenceId) : [],
-    );
-  }
-
-  protected isRepushIncluded(referenceId: string): boolean {
-    return this.repushRefs().includes(referenceId);
-  }
-
-  protected toggleRepush(referenceId: string, include: boolean): void {
-    this.repushRefs.update((refs) =>
-      include ? [...new Set([...refs, referenceId])] : refs.filter((r) => r !== referenceId),
-    );
-  }
-
-  protected toggleAllRepush(include: boolean): void {
-    this.repushRefs.set(
-      include ? (this.preview()?.excludedAlreadyPushed ?? []).map((c) => c.referenceId) : [],
-    );
-  }
-
   /**
-   * Candidates that will actually be pushed: the default set, plus any re-included
-   * non-responders, plus any already-pushed candidates ticked to send again.
+   * Candidates that will actually be contacted: the default set, plus any
+   * re-included non-responders, plus any already-contacted candidates ticked to
+   * send again. The tick lists themselves are edited inside the review component.
    */
   protected readonly pushCount = computed(() => {
     const p = this.preview();
@@ -480,6 +464,17 @@ export class CampaignDetailPage {
     this.executeOpen.set(true);
     // WhatsApp needs no template choice here: the server sends the gateway's
     // configured template (Ozonetel offers exactly one) with each candidate's link.
+
+    if (this.usesAudience()) {
+      // Same review step as the Ozonetel push: resolve the audience up front so
+      // the operator sees who is included, who is held back, and can tick.
+      this.preview.set(null);
+      this.includedPendingRefs.set([]);
+      this.repushRefs.set([]);
+      this.audienceRefs.set(null);
+      this.pickerOpen.set(true);
+      this.loadPreview();
+    }
   }
 
   protected closeExecute(): void {
@@ -503,10 +498,21 @@ export class CampaignDetailPage {
    */
   protected async confirmExecute(): Promise<void> {
     const channel = this.dashboard()?.channel ?? '';
-    const targets = this.selectedRefs().length > 0 ? [...this.selectedRefs()] : [...this.allRefs()];
+
+    // Audience-reviewed channels send exactly what the review showed: the default
+    // set plus every ticked hold-back. The ticks travel with each batch so the
+    // server, which re-applies the same rules, lets them through.
+    const audience = this.usesAudience();
+    const includePending = audience ? [...this.includedPendingRefs()] : null;
+    const includeResend = audience ? [...this.repushRefs()] : null;
+    const targets = audience
+      ? [...(this.preview()?.included ?? []).map((c) => c.referenceId), ...(includePending ?? []), ...(includeResend ?? [])]
+      : this.selectedRefs().length > 0 ? [...this.selectedRefs()] : [...this.allRefs()];
 
     if (targets.length === 0) {
-      this.execError.set('No candidates available to send to.');
+      this.execError.set(audience
+        ? 'Nobody to send to — every matching candidate is held back. Tick the ones to include, or widen the selection.'
+        : 'No candidates available to send to.');
       return;
     }
 
@@ -530,6 +536,8 @@ export class CampaignDetailPage {
         const res = await firstValueFrom(
           this.api.execute(this.campaignId, {
             referenceIds: slice,
+            includePendingReferenceIds: includePending,
+            includeAlreadyPushedReferenceIds: includeResend,
             message: channel === 'SMS' ? this.execMessage : null,
             templateName: null,
             languageCode,

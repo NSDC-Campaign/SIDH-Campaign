@@ -1,0 +1,179 @@
+@if (loading()) {
+  <div class="small text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Resolving candidates…</div>
+} @else if (preview(); as pv) {
+  <!-- Follow-up series: show the funnel that produced this audience -->
+  @if (pv.series; as s) {
+    <div class="border rounded mb-2">
+      <div class="px-2 py-2 bg-body-secondary border-bottom small">
+        <i class="bi bi-diagram-3 me-1"></i>Follow-up of
+        <strong>{{ s.sourceCampaignName || ('#' + s.sourceCampaignId) }}</strong> —
+        targeting
+        {{ s.audienceMode === 'Responders' ? 'candidates who submitted the form'
+           : s.audienceMode === 'NonResponders' ? 'candidates who have not submitted the form'
+           : 'everyone in the series' }}.
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Campaign</th>
+              <th>Channel</th>
+              <th class="text-end">Contacted</th>
+              <th class="text-end">Responded</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (step of s.steps; track step.campaignId) {
+              <tr [class.table-primary]="step.isCurrent">
+                <td>
+                  {{ step.campaignName }}
+                  @if (step.isCurrent) { <span class="badge text-bg-primary ms-1">this campaign</span> }
+                </td>
+                <td>{{ step.channel }}</td>
+                <td class="text-end">{{ step.contacted | number }}</td>
+                <td class="text-end">{{ step.responded | number }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot class="border-top">
+            <tr class="fw-semibold">
+              <td colspan="2">Across the series</td>
+              <td class="text-end">{{ s.contacted | number }}</td>
+              <td class="text-end">{{ s.responded | number }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="px-2 py-2 border-top small d-flex flex-wrap gap-3">
+        <span><strong>{{ s.stillOpen | number }}</strong> still open</span>
+        <span [class.text-muted]="!s.includeNewCandidates">
+          <strong>{{ s.newSinceSeriesStarted | number }}</strong> new since the series began
+          ({{ s.includeNewCandidates ? 'included' : 'excluded' }})
+        </span>
+        @if (s.noLongerInSidh > 0) {
+          <span class="text-warning-emphasis">
+            <i class="bi bi-exclamation-circle me-1"></i>{{ s.noLongerInSidh | number }} no longer in SIDH
+          </span>
+        }
+      </div>
+    </div>
+  }
+
+  <div class="d-flex flex-wrap gap-3 small mb-2">
+    <span><i class="bi bi-people me-1"></i>{{ pv.totalInStates }} in target states</span>
+    @if (pv.totalInAudience !== pv.totalInStates) {
+      <span><i class="bi bi-funnel me-1"></i>{{ pv.totalInAudience }} targeted by this campaign</span>
+    }
+    <span class="text-success"><i class="bi bi-check2-circle me-1"></i>{{ pv.included.length }} included</span>
+    @if (pv.excludedPending.length > 0) {
+      <span class="text-warning-emphasis"><i class="bi bi-exclamation-circle me-1"></i>{{ pv.excludedPending.length }} held back</span>
+    }
+    @if (pv.excludedAlreadyPushed.length > 0) {
+      <span class="text-warning-emphasis"><i class="bi bi-send-check me-1"></i>{{ pv.excludedAlreadyPushed.length }} already {{ pastVerb() }}</span>
+    }
+    @if (pv.excludedResponded > 0) {
+      <span class="text-success"><i class="bi bi-check2-all me-1"></i>{{ pv.excludedResponded }} already responded</span>
+    }
+    <span class="fw-semibold ms-auto">Will {{ verb() }}: {{ willContact() }}</span>
+  </div>
+
+  <!-- Already contacted by this campaign: held back, tick to send again -->
+  @if (pv.excludedAlreadyPushed.length > 0) {
+    <div class="border rounded mb-2">
+      <div class="d-flex justify-content-between align-items-center px-2 py-2 bg-warning-subtle border-bottom">
+        <span class="small">
+          <i class="bi bi-send-check me-1"></i>
+          <strong>{{ pv.excludedAlreadyPushed.length }}</strong> candidate(s) were already {{ pastVerb() }}
+          by this campaign and have not responded yet — excluded so they are not contacted twice.
+          Tick to send again.
+        </span>
+        <div class="btn-group btn-group-sm ms-2 text-nowrap">
+          <button type="button" class="btn btn-outline-secondary" (click)="toggleAllResend(true)">All</button>
+          <button type="button" class="btn btn-outline-secondary" (click)="toggleAllResend(false)">None</button>
+        </div>
+      </div>
+      <div class="table-responsive" style="max-height: 15rem; overflow-y: auto">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 3rem"></th>
+              <th>Reference</th>
+              <th>Name</th>
+              <th>State</th>
+              <th>{{ verbTitle() }} date</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of pv.excludedAlreadyPushed; track c.referenceId) {
+              <tr [class.table-success]="isResendIncluded(c.referenceId)">
+                <td>
+                  <input type="checkbox" class="form-check-input"
+                    [checked]="isResendIncluded(c.referenceId)"
+                    (change)="toggleResend(c.referenceId, $any($event.target).checked)" />
+                </td>
+                <td class="small">{{ c.referenceId }}</td>
+                <td class="small">{{ c.name || '—' }}</td>
+                <td class="small">{{ c.state || '—' }}</td>
+                <td class="small">{{ c.pushedDate ? (c.pushedDate | date: 'short') : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- Non-responders from an earlier campaign: held back, tick to include -->
+  @if (pv.excludedPending.length > 0) {
+    <div class="border rounded">
+      <div class="d-flex justify-content-between align-items-center px-2 py-2 bg-warning-subtle border-bottom">
+        <span class="small">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>
+          <strong>{{ pv.excludedPending.length }}</strong> candidate(s) never submitted an earlier campaign's form —
+          excluded by default. Tick to include them in this campaign.
+        </span>
+        <div class="btn-group btn-group-sm ms-2 text-nowrap">
+          <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(true)">All</button>
+          <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(false)">None</button>
+        </div>
+      </div>
+      <div class="table-responsive" style="max-height: 15rem; overflow-y: auto">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 3rem"></th>
+              <th>Candidate</th>
+              <th>State</th>
+              <th>Didn't respond to</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of pv.excludedPending; track c.referenceId) {
+              <tr [class.table-success]="isPendingIncluded(c.referenceId)">
+                <td>
+                  <input type="checkbox" class="form-check-input"
+                    [checked]="isPendingIncluded(c.referenceId)"
+                    (change)="togglePending(c.referenceId, $any($event.target).checked)" />
+                </td>
+                <td>
+                  <div class="fw-medium small">{{ c.name || c.referenceId }}</div>
+                  <div class="small text-muted">
+                    {{ c.referenceId }}
+                    @if (!c.hasPhone) { <span class="badge text-bg-danger ms-1">no number</span> }
+                  </div>
+                </td>
+                <td class="small">{{ c.state || '—' }}</td>
+                <td class="small">
+                  {{ c.pendingCampaignName }}
+                  @if (c.pendingSentDate) {
+                    <div class="text-muted">{{ c.pendingSentDate | date: 'short' }}</div>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+}
