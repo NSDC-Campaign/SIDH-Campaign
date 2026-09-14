@@ -76,9 +76,9 @@
                   <div class="col-sm-6">
                     <label class="form-label" for="referenceId">Candidate reference (SIDH)</label>
                     <input id="referenceId" type="text" class="form-control" formControlName="referenceId"
-                      placeholder="e.g. SIDH candidate id"
+                      placeholder="e.g. Wisethink candidate id"
                       [class.is-invalid]="sendForm.controls.referenceId.invalid && sendForm.controls.referenceId.touched" />
-                    <div class="form-text">The number is resolved from SIDH — no phone number is entered or stored.</div>
+                    <div class="form-text">The number is resolved from Wisethink — no phone number is entered or stored.</div>
                   </div>
                   <div class="col-12">
                     <label class="form-label d-flex justify-content-between" for="message">
@@ -138,7 +138,7 @@
                     <span class="text-muted small">{{ bulkRefs().length > 0 ? bulkRefs().length + ' selected' : 'all candidates' }}</span>
                   </label>
                   <app-candidate-picker [selected]="bulkRefs()" (selectedChange)="bulkRefs.set($event)" [pageSize]="8" />
-                  <div class="form-text">Pick candidates, or leave all unselected to send to every SIDH candidate.</div>
+                  <div class="form-text">Pick candidates, or leave all unselected to send to every Wisethink candidate.</div>
                 </div>
 
                 <div class="mt-4">

@@ -62,7 +62,7 @@
           Pushed to Ozonetel campaign <strong>{{ p.ozonetelCampaignName }}</strong> —
           <strong>{{ p.queuedRows }}</strong> queued
           @if (p.failedRows > 0) { , <strong>{{ p.failedRows }}</strong> failed }
-          @if (p.skippedNoPhone > 0) { , {{ p.skippedNoPhone }} skipped (no number in SIDH) }
+          @if (p.skippedNoPhone > 0) { , {{ p.skippedNoPhone }} skipped (no number in Wisethink) }
           of {{ p.totalCandidates }} candidate(s).
         </span>
       </div>
@@ -331,7 +331,7 @@
         @if (!executing() && !execDone()) {
         <p class="text-muted small">
           Choose recipients and send via <strong>{{ dashboard()?.channel }}</strong>.
-          If no candidate is selected, all SIDH candidates are targeted. No phone numbers are stored.
+          If no candidate is selected, all Wisethink candidates are targeted. No phone numbers are stored.
         </p>
 
         <!-- Candidate selection -->
@@ -363,7 +363,7 @@
           </div>
         } @else if (!pickerOpen()) {
           <button class="btn btn-outline-primary btn-sm mb-3" (click)="pickerOpen.set(true)">
-            <i class="bi bi-people me-1"></i>Fetch Candidates from SIDH
+            <i class="bi bi-people me-1"></i>Fetch Candidates from portal
           </button>
         } @else {
           <div class="border rounded p-2 mb-3 bg-light-subtle">
@@ -602,7 +602,7 @@
             <i class="bi bi-check-circle-fill me-2"></i>
             {{ p.queuedRows }} row(s) queued with Ozonetel
             @if (p.failedRows > 0) { · {{ p.failedRows }} failed }
-            @if (p.skippedNoPhone > 0) { · {{ p.skippedNoPhone }} skipped (no number in SIDH) }
+            @if (p.skippedNoPhone > 0) { · {{ p.skippedNoPhone }} skipped (no number in Wisethink) }
             @if (p.excludedPending > 0) { · {{ p.excludedPending }} held back (didn't respond earlier) }
             @if (p.excludedAlreadyPushed > 0) { · {{ p.excludedAlreadyPushed }} skipped (already pushed) }
             @if (p.excludedResponded > 0) { · {{ p.excludedResponded }} skipped (already responded) }
