@@ -21,18 +21,14 @@
               [checked]="allFilteredSelected()" (change)="toggleAll()" />
           </th>
           <th>Reference ID</th>
-          <th>Name</th>
           <th>Phone</th>
-          <th>Gender</th>
-          <th>State</th>
-          <th>State ID</th>
         </tr>
       </thead>
       <tbody>
         @if (loading()) {
-          <tr><td colspan="7" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+          <tr><td colspan="3" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
         } @else if (error()) {
-          <tr><td colspan="7" class="text-center text-danger py-4">{{ error() }}</td></tr>
+          <tr><td colspan="3" class="text-center text-danger py-4">{{ error() }}</td></tr>
         } @else {
           @for (c of paged(); track c.referenceId) {
             <tr role="button" [class.table-active]="isSelected(c.referenceId)" (click)="toggle(c.referenceId)">
@@ -42,14 +38,10 @@
                   (click)="$event.stopPropagation()" (change)="toggle(c.referenceId)" />
               </td>
               <td class="font-monospace small">{{ c.referenceId }}</td>
-              <td>{{ c.name || '—' }}</td>
               <td>{{ c.phone | maskPhone }}</td>
-              <td>{{ c.gender || '—' }}</td>
-              <td>{{ c.state || '—' }}</td>
-              <td class="font-monospace small">{{ c.stateId ?? '—' }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="7" class="text-center text-muted py-4">No candidates found</td></tr>
+            <tr><td colspan="3" class="text-center text-muted py-4">No candidates found</td></tr>
           }
         }
       </tbody>
