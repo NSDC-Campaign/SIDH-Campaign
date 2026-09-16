@@ -32,10 +32,13 @@
       </div>
     } @else if (info(); as i) {
       <div class="card shadow-sm form-card mx-auto">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
-          <h1 class="h5 mb-0">{{ i.formName }}</h1>
+        <!-- flex-wrap + min-width:0: a long single-word form name (e.g.
+             "PostTrainingOutcomeSurvey") must not push the language picker off
+             the right edge on a phone — the picker drops to its own line instead. -->
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h1 class="h5 mb-0 flex-grow-1 text-break" style="min-width: 0">{{ i.formName }}</h1>
           @if (languages().length > 0) {
-            <div class="d-flex align-items-center gap-1">
+            <div class="d-flex align-items-center gap-1 ms-auto flex-shrink-0">
               <i class="bi bi-translate text-muted"></i>
               <select class="form-select form-select-sm w-auto" [value]="currentLang()"
                 (change)="changeLanguage($any($event.target).value)" aria-label="Form language">
