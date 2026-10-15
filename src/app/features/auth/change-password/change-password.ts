@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { passwordMatchValidator } from '../../../core/validators/password-match.validator';
+import { passwordStrengthValidator } from '../../../core/validators/password-strength.validator';
 
 @Component({
   selector: 'app-change-password',
@@ -21,7 +22,7 @@ export class ChangePassword {
   protected readonly form = this.fb.nonNullable.group(
     {
       currentPassword: ['', [Validators.required]],
-      newPassword: ['', [Validators.required, Validators.minLength(6)]],
+      newPassword: ['', [Validators.required, Validators.minLength(8), passwordStrengthValidator()]],
       confirmPassword: ['', [Validators.required]],
     },
     { validators: passwordMatchValidator('newPassword', 'confirmPassword') },

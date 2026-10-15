@@ -33,8 +33,57 @@ export class Login {
     password: ['', [Validators.required]],
   });
 
+  /** 'password' first; 'code' once the password was right and a one-time code is needed. */
+  protected readonly step = signal<'password' | 'code'>('password');
+
+  protected readonly codeForm = this.fb.nonNullable.group({
+    code: ['', [Validators.required, Validators.minLength(6)]],
+  });
+
   protected togglePassword(): void {
     this.showPassword.update((v) => !v);
+  }
+
+  /** Back to the password step, discarding the pending challenge. */
+  protected backToPassword(): void {
+    this.auth.clearPendingMfa();
+    this.codeForm.reset();
+    this.errorMessage.set(null);
+    this.step.set('password');
+  }
+
+  protected submitCode(): void {
+    const pending = this.auth.pendingMfa();
+    if (!pending) {
+      this.backToPassword();
+      return;
+    }
+    if (this.codeForm.invalid) {
+      this.codeForm.markAllAsTouched();
+      return;
+    }
+
+    this.submitting.set(true);
+    this.errorMessage.set(null);
+
+    this.auth.verifyMfa(pending.token, this.codeForm.getRawValue().code.trim()).subscribe({
+      next: (res) => {
+        this.submitting.set(false);
+        if (res.success && res.data?.accessToken) {
+          this.router.navigateByUrl(this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard');
+        } else {
+          this.errorMessage.set(res.message || 'Invalid verification code.');
+        }
+      },
+      error: (err) => {
+        this.submitting.set(false);
+        // The challenge lasts only a few minutes. A 401 on an otherwise well-formed code
+        // may mean it ran out, in which case the user has to start again; the message
+        // from the server says which.
+        this.errorMessage.set(err?.error?.message || 'Unable to verify the code. Please try again.');
+        this.codeForm.reset();
+      },
+    });
   }
 
   protected submit(): void {
@@ -52,9 +101,15 @@ export class Login {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: (res) => {
         this.submitting.set(false);
-        if (res.success) {
-          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard';
-          this.router.navigateByUrl(returnUrl);
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+        if (res.success && res.data?.mfaRequired) {
+          // Password accepted, no session yet: ask for the one-time code.
+          this.step.set('code');
+        } else if (res.success && res.data?.mfaSetupRequired) {
+          // The role requires two-step verification and none is set up: enrol first.
+          this.router.navigate(['/mfa-setup'], returnUrl ? { queryParams: { returnUrl } } : {});
+        } else if (res.success) {
+          this.router.navigateByUrl(returnUrl ?? '/dashboard');
         } else {
           this.errorMessage.set(res.message || 'Invalid username or password.');
         }

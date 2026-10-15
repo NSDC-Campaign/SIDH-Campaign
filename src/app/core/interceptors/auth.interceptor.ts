@@ -5,7 +5,15 @@ import { AuthService } from '../services/auth.service';
 import { TokenStorageService } from '../services/token-storage.service';
 
 // Endpoints that must never carry an Authorization header or trigger a refresh.
-const ANONYMOUS_PATHS = ['/auth/login', '/auth/refresh-token', '/auth/forgot-password', '/auth/reset-password'];
+const ANONYMOUS_PATHS = [
+  '/auth/login',
+  '/auth/refresh-token',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  // The steps between the password and the session: authorised by a challenge token in
+  // the body, so they must not carry (or be bounced by) a stale session header.
+  '/auth/mfa/challenge',
+];
 
 /**
  * Outcome of the in-flight refresh, shared so a burst of 401s triggers only one

@@ -49,6 +49,43 @@ export interface AuthResult {
   fullName: string | null;
   email: string | null;
   roles: string[];
+  /**
+   * Two-step verification. When `mfaRequired` or `mfaSetupRequired` is true the password
+   * was right but NO session was issued (the token fields are empty); `mfaToken` is a
+   * short-lived token that authorises only the next step.
+   */
+  mfaRequired?: boolean;
+  mfaSetupRequired?: boolean;
+  mfaToken?: string | null;
+}
+
+/** Held in memory between the password step and the code / enrolment step. Never persisted. */
+export interface PendingMfa {
+  token: string;
+  userName: string;
+  mode: 'verify' | 'setup';
+}
+
+/** POST /api/auth/mfa/setup/start and /api/auth/mfa/challenge/setup/start */
+export interface MfaSetupStart {
+  secret: string;
+  otpAuthUri: string;
+  issuer: string;
+}
+
+/** POST /api/auth/mfa/setup/confirm and /api/auth/mfa/challenge/setup/confirm */
+export interface MfaSetupConfirm {
+  /** Shown once; the server keeps only hashes. */
+  recoveryCodes: string[];
+  /** Present when enrolment happened during sign-in: the session the user was waiting for. */
+  login: AuthResult | null;
+}
+
+/** GET /api/auth/mfa/status */
+export interface MfaStatus {
+  enabled: boolean;
+  required: boolean;
+  recoveryCodesRemaining: number;
 }
 
 /** The subset of AuthResult we surface to the app as "the current user". */

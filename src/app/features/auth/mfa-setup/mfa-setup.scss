@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+.secret-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.08em;
+  word-break: break-all;
+}
+
+.recovery-codes {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  columns: 2;
+  column-gap: 1.5rem;
+  padding-left: 0;
+  list-style: none;
+  margin-bottom: 0;
+
+  li {
+    padding: 0.15rem 0;
+  }
+}
+
+.qr {
+  width: 200px;
+  height: 200px;
+  image-rendering: pixelated;
+}

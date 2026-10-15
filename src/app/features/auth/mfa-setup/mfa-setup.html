@@ -1,0 +1,187 @@
+<div class="auth-page">
+  <div class="card auth-card shadow-sm">
+    <div class="card-body p-4 p-sm-5">
+      <div class="text-center mb-4">
+        <div class="auth-badge mb-3">
+          <i class="bi bi-shield-check"></i>
+        </div>
+        <h1 class="h4 fw-semibold mb-1">Two-step verification</h1>
+        @if (duringSignIn) {
+          <p class="text-muted small mb-0">
+            Your role requires a second step at sign-in. Set it up now to continue.
+          </p>
+        } @else {
+          <p class="text-muted small mb-0">Protect your account with a code from an authenticator app.</p>
+        }
+      </div>
+
+      @if (errorMessage()) {
+        <div class="alert alert-danger d-flex align-items-center py-2" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>
+          <span class="small">{{ errorMessage() }}</span>
+        </div>
+      }
+
+      @switch (stage()) {
+        @case ('loading') {
+          <div class="text-center text-muted py-3">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            Loading…
+          </div>
+        }
+
+        @case ('start') {
+          <p class="small text-muted">
+            You will need an authenticator app such as Google Authenticator, Microsoft Authenticator or Authy
+            on your phone.
+          </p>
+          <button type="button" class="btn btn-primary w-100 mb-2" (click)="begin()" [disabled]="submitting()">
+            @if (submitting()) {
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            }
+            Set up two-step verification
+          </button>
+          <button type="button" class="btn btn-link w-100 small" (click)="cancel()">
+            {{ duringSignIn ? 'Back to sign in' : 'Not now' }}
+          </button>
+        }
+
+        @case ('confirm') {
+          <ol class="small ps-3 mb-3">
+            <li class="mb-1">Open your authenticator app and add a new account.</li>
+            <li class="mb-1">Scan this QR code, or choose “enter a setup key” and type the key below.</li>
+            <li>Enter the 6-digit code the app shows to finish.</li>
+          </ol>
+
+          @if (qrDataUrl()) {
+            <div class="text-center mb-3">
+              <img class="qr border rounded p-1 bg-white" [src]="qrDataUrl()" alt="QR code for your authenticator app" />
+            </div>
+          }
+
+          <div class="mb-3">
+            <div class="form-label small mb-1">Setup key</div>
+            <div class="secret-key border rounded px-2 py-2 small bg-light">{{ secret() }}</div>
+          </div>
+
+          <form [formGroup]="confirmForm" (ngSubmit)="confirm()" novalidate>
+            <div class="mb-3">
+              <label for="confirmCode" class="form-label">6-digit code</label>
+              <input
+                id="confirmCode"
+                type="text"
+                inputmode="numeric"
+                class="form-control"
+                formControlName="code"
+                autocomplete="one-time-code"
+                [class.is-invalid]="confirmForm.controls.code.invalid && confirmForm.controls.code.touched"
+                placeholder="123456"
+              />
+              @if (confirmForm.controls.code.invalid && confirmForm.controls.code.touched) {
+                <div class="text-danger small mt-1">Enter the 6 digits shown in your app.</div>
+              }
+            </div>
+            <button type="submit" class="btn btn-primary w-100 mb-2" [disabled]="submitting()">
+              @if (submitting()) {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              }
+              Confirm and turn on
+            </button>
+            <button type="button" class="btn btn-link w-100 small" (click)="cancel()">Cancel</button>
+          </form>
+        }
+
+        @case ('codes') {
+          <div class="alert alert-success py-2 small" role="status">
+            <i class="bi bi-check-circle-fill me-1"></i> Two-step verification is on.
+          </div>
+          <p class="small">
+            <strong>Save your recovery codes now.</strong> If you lose your phone, each code lets you sign in
+            once. They are shown only this one time and cannot be shown again.
+          </p>
+          <div class="border rounded bg-light p-3 mb-3">
+            <ul class="recovery-codes small">
+              @for (code of recoveryCodes(); track code) {
+                <li>{{ code }}</li>
+              }
+            </ul>
+          </div>
+          <div class="d-flex gap-2 mb-3">
+            <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" (click)="copyCodes()">
+              <i class="bi bi-clipboard me-1"></i>{{ copied() ? 'Copied' : 'Copy' }}
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" (click)="downloadCodes()">
+              <i class="bi bi-download me-1"></i>Download
+            </button>
+          </div>
+          <div class="form-check mb-3">
+            <input
+              id="savedCodes"
+              type="checkbox"
+              class="form-check-input"
+              [checked]="savedCodes()"
+              (change)="savedCodes.set($any($event.target).checked)"
+            />
+            <label for="savedCodes" class="form-check-label small">I have saved my recovery codes somewhere safe.</label>
+          </div>
+          <button type="button" class="btn btn-primary w-100" [disabled]="!savedCodes()" (click)="done()">
+            {{ duringSignIn ? 'Continue' : 'Done' }}
+          </button>
+        }
+
+        @case ('enrolled') {
+          <div class="alert alert-success py-2 small" role="status">
+            <i class="bi bi-check-circle-fill me-1"></i> Two-step verification is on for your account.
+            @if (status(); as s) {
+              <span class="d-block mt-1">Recovery codes remaining: {{ s.recoveryCodesRemaining }}</span>
+            }
+          </div>
+
+          @if (status()?.required) {
+            <p class="small text-muted">
+              Your role requires two-step verification, so it cannot be turned off.
+            </p>
+            <a routerLink="/dashboard" class="btn btn-outline-secondary w-100">Back to dashboard</a>
+          } @else {
+            <p class="small text-muted mb-2">
+              To turn it off, confirm your password and enter a current code from your app (or a recovery
+              code). You will be signed out everywhere.
+            </p>
+            <form [formGroup]="disableForm" (ngSubmit)="disable()" novalidate>
+              <div class="mb-3">
+                <label for="disablePassword" class="form-label">Password</label>
+                <input
+                  id="disablePassword"
+                  type="password"
+                  class="form-control"
+                  formControlName="password"
+                  autocomplete="current-password"
+                  [class.is-invalid]="disableForm.controls.password.invalid && disableForm.controls.password.touched"
+                />
+              </div>
+              <div class="mb-3">
+                <label for="disableCode" class="form-label">Verification code</label>
+                <input
+                  id="disableCode"
+                  type="text"
+                  inputmode="numeric"
+                  class="form-control"
+                  formControlName="code"
+                  autocomplete="one-time-code"
+                  [class.is-invalid]="disableForm.controls.code.invalid && disableForm.controls.code.touched"
+                />
+              </div>
+              <button type="submit" class="btn btn-outline-danger w-100 mb-2" [disabled]="submitting()">
+                @if (submitting()) {
+                  <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                }
+                Turn off two-step verification
+              </button>
+              <a routerLink="/dashboard" class="btn btn-link w-100 small">Cancel</a>
+            </form>
+          }
+        }
+      }
+    </div>
+  </div>
+</div>

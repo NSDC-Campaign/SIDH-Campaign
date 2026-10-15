@@ -36,6 +36,9 @@
       <span class="text-muted small d-none d-md-inline">
         <i class="bi bi-person-circle me-1"></i>{{ user()?.fullName || user()?.userName }}
       </span>
+      <a routerLink="/mfa-setup" class="btn btn-outline-secondary btn-sm" title="Two-step verification">
+        <i class="bi bi-shield-check"></i>
+      </a>
       <a routerLink="/change-password" class="btn btn-outline-secondary btn-sm" title="Change password">
         <i class="bi bi-shield-lock"></i>
       </a>

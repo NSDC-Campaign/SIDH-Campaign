@@ -4,6 +4,7 @@ import { Login } from './login/login';
 import { ForgotPassword } from './forgot-password/forgot-password';
 import { ResetPassword } from './reset-password/reset-password';
 import { ChangePassword } from './change-password/change-password';
+import { MfaSetup } from './mfa-setup/mfa-setup';
 
 /**
  * Auth/account feature. These components are statically imported so the whole
@@ -34,6 +35,14 @@ export const AUTH_ROUTES: Routes = [
     component: ChangePassword,
     canActivate: [authGuard],
     title: 'Change password · SIDH',
+  },
+  {
+    // No guard: it serves both a signed-in user managing their second factor and a user who
+    // has passed the password step but must enrol before a session exists. The component
+    // decides which applies, and sends anyone who is neither to /login.
+    path: 'mfa-setup',
+    component: MfaSetup,
+    title: 'Two-step verification · SIDH',
   },
   { path: '**', redirectTo: 'login' },
 ];

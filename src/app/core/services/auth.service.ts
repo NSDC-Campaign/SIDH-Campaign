@@ -11,6 +11,10 @@ import {
   CurrentUser,
   ForgotPasswordRequest,
   LoginRequest,
+  MfaSetupConfirm,
+  MfaSetupStart,
+  MfaStatus,
+  PendingMfa,
   ResetPasswordRequest,
 } from '../models/auth.models';
 
@@ -27,10 +31,69 @@ export class AuthService {
   readonly currentUser = this.currentUserSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.currentUserSignal() !== null);
 
+  /**
+   * The sign-in that is waiting on a second step, if any. Held in memory only: it holds
+   * a token that is useful for a few minutes and must never reach storage or the URL.
+   */
+  private readonly pendingMfaSignal = signal<PendingMfa | null>(null);
+  readonly pendingMfa = this.pendingMfaSignal.asReadonly();
+
   login(request: LoginRequest): Observable<ApiResponse<AuthResult>> {
+    return this.http.post<ApiResponse<AuthResult>>(`${this.baseUrl}/login`, request).pipe(
+      tap((res) => {
+        this.handleAuthResult(res);
+        this.trackPendingMfa(res);
+      }),
+    );
+  }
+
+  // ---------------------------------------------------- Two-step verification
+
+  /** Second sign-in step: the challenge token from the password step plus a code. */
+  verifyMfa(mfaToken: string, code: string): Observable<ApiResponse<AuthResult>> {
     return this.http
-      .post<ApiResponse<AuthResult>>(`${this.baseUrl}/login`, request)
+      .post<ApiResponse<AuthResult>>(`${this.baseUrl}/mfa/challenge/verify`, { mfaToken, code })
       .pipe(tap((res) => this.handleAuthResult(res)));
+  }
+
+  /** Enrolment that is part of signing in (the role requires it). */
+  mfaChallengeSetupStart(mfaToken: string): Observable<ApiResponse<MfaSetupStart>> {
+    return this.http.post<ApiResponse<MfaSetupStart>>(`${this.baseUrl}/mfa/challenge/setup/start`, { mfaToken });
+  }
+
+  mfaChallengeSetupConfirm(mfaToken: string, code: string): Observable<ApiResponse<MfaSetupConfirm>> {
+    return this.http
+      .post<ApiResponse<MfaSetupConfirm>>(`${this.baseUrl}/mfa/challenge/setup/confirm`, { mfaToken, code })
+      .pipe(
+        tap((res) => {
+          // Enrolling was the last step before a session: the response carries it.
+          if (res.success && res.data?.login) {
+            this.handleAuthResult({ success: true, message: res.message, data: res.data.login });
+          }
+        }),
+      );
+  }
+
+  // For a signed-in user managing their own second factor.
+  mfaStatus(): Observable<ApiResponse<MfaStatus>> {
+    return this.http.get<ApiResponse<MfaStatus>>(`${this.baseUrl}/mfa/status`);
+  }
+
+  mfaSetupStart(): Observable<ApiResponse<MfaSetupStart>> {
+    return this.http.post<ApiResponse<MfaSetupStart>>(`${this.baseUrl}/mfa/setup/start`, {});
+  }
+
+  mfaSetupConfirm(code: string): Observable<ApiResponse<MfaSetupConfirm>> {
+    return this.http.post<ApiResponse<MfaSetupConfirm>>(`${this.baseUrl}/mfa/setup/confirm`, { code });
+  }
+
+  mfaDisable(password: string, code: string): Observable<ApiResponse<string>> {
+    return this.http.post<ApiResponse<string>>(`${this.baseUrl}/mfa/disable`, { password, code });
+  }
+
+  /** Abandons a half-finished sign-in (user went back, or the challenge expired). */
+  clearPendingMfa(): void {
+    this.pendingMfaSignal.set(null);
   }
 
   /** Called by the auth interceptor to obtain a fresh access token. */
@@ -95,9 +158,24 @@ export class AuthService {
   }
 
   private handleAuthResult(res: ApiResponse<AuthResult>): void {
-    if (res.success && res.data) {
+    // A session exists only when tokens were issued. A two-step challenge also arrives as
+    // success with data, but with empty tokens; saving that would "sign in" a user the
+    // server has not finished authenticating.
+    if (res.success && res.data?.accessToken) {
       this.storage.saveSession(res.data);
       this.currentUserSignal.set(this.storage.getUser());
+      this.pendingMfaSignal.set(null);
+    }
+  }
+
+  private trackPendingMfa(res: ApiResponse<AuthResult>): void {
+    const data = res.data;
+    if (res.success && data?.mfaToken && (data.mfaRequired || data.mfaSetupRequired)) {
+      this.pendingMfaSignal.set({
+        token: data.mfaToken,
+        userName: data.userName,
+        mode: data.mfaRequired ? 'verify' : 'setup',
+      });
     }
   }
 }
