@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { requireAccess } from './core/guards/access.guard';
 
 /**
  * Root routes. Each feature is a separate lazily-loaded chunk via loadChildren:
@@ -13,10 +14,12 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
     path: 'dashboard',
+    canActivate: [authGuard, requireAccess('Reporting')],
     loadChildren: () => import('./features/dashboard/dashboard.routes').then((m) => m.DASHBOARD_ROUTES),
   },
   {
     path: 'campaigns',
+    canActivate: [authGuard, requireAccess('Reporting')],
     loadChildren: () => import('./features/campaigns/campaigns.routes').then((m) => m.CAMPAIGNS_ROUTES),
   },
   {
@@ -35,9 +38,16 @@ export const routes: Routes = [
   },
   {
     path: 'candidates',
-    canActivate: [authGuard],
+    canActivate: [authGuard, requireAccess('CandidateDirectory')],
     loadComponent: () => import('./features/candidates/candidates-page').then((m) => m.CandidatesPage),
     title: 'SIDH Candidates · SIDH',
+  },
+  {
+    // Where a signed-in user lands when the role they hold may not use the section they opened.
+    path: 'no-access',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/no-access/no-access-page').then((m) => m.NoAccessPage),
+    title: 'No access · SIDH',
   },
   // SMS and WhatsApp campaigns now run on the Ozonetel portal, so these feature
   // routes are disabled here. The features are intentionally kept in the codebase

@@ -96,3 +96,16 @@ export interface CurrentUser {
   email: string | null;
   roles: string[];
 }
+
+/** The access policies the API enforces (see SIDH_Api Helpers/RoleAccess.cs). */
+export type AccessPolicy =
+  | 'CandidateDirectory'
+  | 'CampaignOperations'
+  | 'Messaging'
+  | 'ContentManagement'
+  | 'Reporting';
+
+/** GET /api/auth/access: which policies the signed-in user passes. */
+export interface AccessInfo {
+  policies: Record<string, boolean>;
+}

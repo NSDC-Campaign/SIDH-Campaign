@@ -4,6 +4,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CampaignService } from '../../core/services/campaign.service';
+import { AccessService } from '../../core/services/access.service';
 import { FormsAdminService } from '../../core/services/forms-admin.service';
 import { StatesService } from '../../core/services/states.service';
 import { SmsTemplateService } from '../../core/services/sms-template.service';
@@ -26,6 +27,7 @@ import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 })
 export class CampaignList {
   private readonly fb = inject(FormBuilder);
+  protected readonly access = inject(AccessService);
   private readonly api = inject(CampaignService);
   private readonly formsApi = inject(FormsAdminService);
   private readonly statesApi = inject(StatesService);

@@ -5,16 +5,19 @@
     </a>
 
     <ul class="navbar-nav flex-row gap-1 me-auto ms-3">
-      <li class="nav-item">
-        <a class="nav-link px-2 px-sm-3" routerLink="/dashboard" routerLinkActive="active">
-          <i class="bi bi-speedometer2 me-1"></i><span class="d-none d-sm-inline">Dashboard</span>
-        </a>
-      </li>
-      <li class="nav-item">
-        <a class="nav-link px-2 px-sm-3" routerLink="/campaigns" routerLinkActive="active">
-          <i class="bi bi-megaphone me-1"></i><span class="d-none d-sm-inline">Campaigns</span>
-        </a>
-      </li>
+      <!-- Items a role may not use are hidden. The API refuses them regardless (see AccessService). -->
+      @if (access.can('Reporting')) {
+        <li class="nav-item">
+          <a class="nav-link px-2 px-sm-3" routerLink="/dashboard" routerLinkActive="active">
+            <i class="bi bi-speedometer2 me-1"></i><span class="d-none d-sm-inline">Dashboard</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link px-2 px-sm-3" routerLink="/campaigns" routerLinkActive="active">
+            <i class="bi bi-megaphone me-1"></i><span class="d-none d-sm-inline">Campaigns</span>
+          </a>
+        </li>
+      }
       <!--
         SMS and WhatsApp are now run by Ozonetel from their own portal, so those
         screens are hidden from the menu. The backend modules and their routes are
@@ -25,11 +28,13 @@
           <i class="bi bi-file-earmark-code me-1"></i><span class="d-none d-sm-inline">Forms</span>
         </a>
       </li>
-      <li class="nav-item">
-        <a class="nav-link px-2 px-sm-3" routerLink="/candidates" routerLinkActive="active">
-          <i class="bi bi-people me-1"></i><span class="d-none d-sm-inline">Candidates</span>
-        </a>
-      </li>
+      @if (access.can('CandidateDirectory')) {
+        <li class="nav-item">
+          <a class="nav-link px-2 px-sm-3" routerLink="/candidates" routerLinkActive="active">
+            <i class="bi bi-people me-1"></i><span class="d-none d-sm-inline">Candidates</span>
+          </a>
+        </li>
+      }
     </ul>
 
     <div class="d-flex align-items-center gap-2 gap-sm-3">

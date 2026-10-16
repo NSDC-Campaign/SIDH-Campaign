@@ -12,11 +12,13 @@
         <i class="bi bi-file-earmark-code me-1"></i>Definitions
       </button>
     </li>
-    <li class="nav-item">
-      <button class="nav-link" [class.active]="tab() === 'responses'" (click)="tab.set('responses')">
-        <i class="bi bi-clipboard-data me-1"></i>Responses
-      </button>
-    </li>
+    @if (access.can('Reporting')) {
+      <li class="nav-item">
+        <button class="nav-link" [class.active]="tab() === 'responses'" (click)="tab.set('responses')">
+          <i class="bi bi-clipboard-data me-1"></i>Responses
+        </button>
+      </li>
+    }
   </ul>
 
   @if (tab() === 'definitions') {
@@ -25,6 +27,7 @@
     }
 
     <!-- Upload -->
+  @if (access.can('ContentManagement')) {
   <div class="card shadow-sm mb-4">
     <div class="card-header bg-white fw-semibold">Upload a template</div>
     <div class="card-body">
@@ -56,6 +59,7 @@
       </div>
     </div>
   </div>
+  }
 
   <!-- List -->
   <div class="card shadow-sm">
@@ -91,13 +95,15 @@
                       <i class="bi bi-eye"></i>
                     </a>
                   }
-                  <button class="btn btn-outline-secondary btn-sm ms-1" [disabled]="busy() === f.formId" (click)="toggleActive(f)"
-                    [title]="f.isActive ? 'Deactivate' : 'Activate'">
-                    <i class="bi" [class.bi-toggle-on]="f.isActive" [class.bi-toggle-off]="!f.isActive"></i>
-                  </button>
-                  <button class="btn btn-outline-danger btn-sm ms-1" [disabled]="busy() === f.formId" (click)="remove(f)" title="Delete">
-                    <i class="bi bi-trash"></i>
-                  </button>
+                  @if (access.can('ContentManagement')) {
+                    <button class="btn btn-outline-secondary btn-sm ms-1" [disabled]="busy() === f.formId" (click)="toggleActive(f)"
+                      [title]="f.isActive ? 'Deactivate' : 'Activate'">
+                      <i class="bi" [class.bi-toggle-on]="f.isActive" [class.bi-toggle-off]="!f.isActive"></i>
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm ms-1" [disabled]="busy() === f.formId" (click)="remove(f)" title="Delete">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  }
                 </td>
               </tr>
             } @empty {

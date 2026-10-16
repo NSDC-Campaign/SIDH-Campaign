@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { FormsAdminService } from '../../core/services/forms-admin.service';
+import { AccessService } from '../../core/services/access.service';
 import { FormMetadata } from '../../core/models/admin-form.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 import { FormResponsesPanel } from '../form-responses/form-responses-panel';
@@ -17,6 +18,7 @@ type Tab = 'definitions' | 'responses';
 })
 export class FormsAdminPage {
   private readonly api = inject(FormsAdminService);
+  protected readonly access = inject(AccessService);
 
   protected readonly tab = signal<Tab>('definitions');
 

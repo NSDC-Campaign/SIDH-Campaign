@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration } from 'chart.js';
 import { CampaignService } from '../../core/services/campaign.service';
+import { AccessService } from '../../core/services/access.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { SidhService } from '../../core/services/sidh.service';
 import { StatesService } from '../../core/services/states.service';
@@ -41,6 +42,7 @@ import { AudienceReview } from './audience-review/audience-review';
 })
 export class CampaignDetailPage {
   private readonly route = inject(ActivatedRoute);
+  protected readonly access = inject(AccessService);
   private readonly api = inject(CampaignService);
   private readonly sidh = inject(SidhService);
   private readonly states = inject(StatesService);
