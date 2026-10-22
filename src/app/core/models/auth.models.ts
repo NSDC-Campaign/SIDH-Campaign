@@ -103,7 +103,8 @@ export type AccessPolicy =
   | 'CampaignOperations'
   | 'Messaging'
   | 'ContentManagement'
-  | 'Reporting';
+  | 'Reporting'
+  | 'DataProtection';
 
 /** GET /api/auth/access: which policies the signed-in user passes. */
 export interface AccessInfo {

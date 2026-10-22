@@ -608,6 +608,7 @@
             @if (p.excludedPending > 0) { · {{ p.excludedPending }} held back (didn't respond earlier) }
             @if (p.excludedAlreadyPushed > 0) { · {{ p.excludedAlreadyPushed }} skipped (already pushed) }
             @if (p.excludedResponded > 0) { · {{ p.excludedResponded }} skipped (already responded) }
+            @if ((p.excludedOptedOut ?? 0) > 0) { · {{ p.excludedOptedOut }} skipped (asked not to be contacted) }
           </div>
         }
 

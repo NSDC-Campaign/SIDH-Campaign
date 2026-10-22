@@ -2,6 +2,7 @@ import { Component, ElementRef, afterNextRender, computed, inject, signal, viewC
 import { ActivatedRoute } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { PublicFormService } from '../../core/services/public-form.service';
+import { PrivacyNoticeService, RenderedNotice } from '../../core/services/privacy-notice.service';
 import { applyLanguage, applyStaticAttributes, availableLanguages, wireVisibility } from './form-engine';
 
 /** Display names for the language selector; falls back to the raw code. */
@@ -34,6 +35,7 @@ const LANGUAGE_NAMES: Record<string, string> = {
 export class FormPreviewPage {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(PublicFormService);
+  private readonly noticeService = inject(PrivacyNoticeService);
   private readonly sanitizer = inject(DomSanitizer);
 
   private readonly file = this.route.snapshot.paramMap.get('file') ?? '';
@@ -43,6 +45,25 @@ export class FormPreviewPage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly html = signal<SafeHtml | null>(null);
+
+  /**
+   * The short privacy notice, exactly as a candidate will see it above the questions. The preview exists so the
+   * form can be approved as candidates see it, so it shows the notice too. The key is the form name; when the
+   * admin list did not pass one, the template file name without ".html" (they match for the forms in use).
+   */
+  protected readonly notice = signal<RenderedNotice | null>(null);
+
+  protected noticeLink(): string {
+    return '/privacy?lang=' + encodeURIComponent(this.currentLang()) + '&form=' + encodeURIComponent(this.noticeKey());
+  }
+
+  private noticeKey(): string {
+    return (this.formName || '').replace(/\.html$/i, '');
+  }
+
+  private loadNotice(): void {
+    this.noticeService.render(this.currentLang(), this.noticeKey()).subscribe((n) => this.notice.set(n));
+  }
 
   // Localisation
   protected readonly languages = signal<string[]>([]);
@@ -60,6 +81,7 @@ export class FormPreviewPage {
 
   protected changeLanguage(lang: string): void {
     this.currentLang.set(lang);
+    this.loadNotice();
     const host = this.formHost()?.nativeElement ?? null;
     if (host) applyLanguage(host, lang);
   }
@@ -99,6 +121,7 @@ export class FormPreviewPage {
 
     const langs = availableLanguages(host);
     this.languages.set(langs);
+    this.loadNotice();
     applyLanguage(host, 'en');
   }
 }

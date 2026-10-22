@@ -24,6 +24,11 @@ export class PublicFormService {
     return this.http.get(`${this.origin}/forms/${encodeURIComponent(htmlFile)}`, { responseType: 'text' });
   }
 
+  /** "Do not contact me": the person withdraws from their own link. Works even if the link has expired. */
+  optOut(token: string): Observable<ApiResponse<string>> {
+    return this.http.post<ApiResponse<string>>(`${this.apiBase}/forms/token/${encodeURIComponent(token)}/opt-out`, {});
+  }
+
   submit(request: SubmitFormRequest): Observable<ApiResponse<number>> {
     return this.http.post<ApiResponse<number>>(`${this.apiBase}/forms/submit`, request);
   }

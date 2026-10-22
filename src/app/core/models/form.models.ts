@@ -11,6 +11,8 @@ export interface FormTokenInfo {
   language: string | null;
   /** True when this token's form was already submitted — show the thank-you view, not the form. */
   alreadySubmitted: boolean;
+  /** True for the agent variant of the link (an agent fills the form during a call): the consent line is worded for the agent. */
+  isAgentLink?: boolean;
   /** Known candidate values (from SIDH, phone excluded), keyed by form field name — used to pre-fill inputs. */
   prefill: Record<string, string> | null;
 }
@@ -18,6 +20,10 @@ export interface FormTokenInfo {
 /** POST /api/forms/submit */
 export interface SubmitFormRequest {
   token: string;
+  /** The person agreed (their own checkbox, or on a call the agent confirming the candidate was told and agrees). */
+  consentGiven?: boolean;
+  /** The version of the privacy notice that was shown. */
+  noticeVersion?: string | null;
   values: Record<string, string>;
   /** "agent" when the agent link variant (?src=agent) was used; omitted for candidates. */
   source?: string | null;

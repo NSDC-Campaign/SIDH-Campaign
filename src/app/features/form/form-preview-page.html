@@ -38,6 +38,17 @@
           }
         </div>
         <div class="card-body">
+          <!-- The short privacy notice, as candidates see it above the questions. -->
+          @if (notice(); as n) {
+            <div class="border rounded bg-light-subtle p-2 px-3 mb-3 small">
+              @if (n.isDraft) {
+                <span class="badge text-bg-warning me-1">DRAFT</span>
+              }
+              <strong>{{ n.ui.summaryHeading }}.</strong>
+              {{ n.form?.summary ?? n.common.summary }}
+              <a [href]="noticeLink()" target="_blank" rel="noopener" class="ms-1">{{ n.ui.readFull }}</a>
+            </div>
+          }
           <!-- Server-supplied, validated, BODY-only template injected here -->
           <div #formHost [innerHTML]="html()"></div>
         </div>
@@ -52,5 +63,8 @@
 
   <footer class="form-footer text-center text-muted small py-3">
     Preview mode · This is how the form appears to candidates.
+    @if (notice(); as n) {
+      · <a [href]="noticeLink()" target="_blank" rel="noopener">{{ n.ui.title }}</a>
+    }
   </footer>
 </div>

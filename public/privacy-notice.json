@@ -1,0 +1,208 @@
+{
+  "version": "0.1-draft",
+  "status": "DRAFT",
+  "effectiveDate": "[date, set when approved]",
+  "organisation": {
+    "fiduciary": "[Client legal name]",
+    "processor": "[Processor legal name]"
+  },
+  "contact": {
+    "officer": "[Name and designation of the grievance / data protection contact]",
+    "email": "[e-mail address]",
+    "phone": "[phone number]",
+    "address": "[postal address]"
+  },
+  "languages": ["en", "hi"],
+  "languageNames": { "en": "English", "hi": "हिन्दी" },
+  "ui": {
+    "en": {
+      "title": "Privacy notice",
+      "draftBanner": "DRAFT – this notice has not yet been approved. The wording and the details in [square brackets] will change.",
+      "summaryHeading": "How we use your information",
+      "readFull": "Read the full privacy notice",
+      "formHeading": "What this form collects, and why",
+      "itemColumn": "What we ask",
+      "whyColumn": "Why we need it",
+      "contactHeading": "Contact",
+      "print": "Print this notice",
+      "version": "Version",
+      "effective": "In effect from",
+      "back": "Back to the form",
+      "unknownForm": "This notice describes the information collected on the form you were sent."
+    },
+    "hi": {
+      "title": "गोपनीयता सूचना",
+      "draftBanner": "मसौदा – यह सूचना अभी स्वीकृत नहीं है। शब्दावली और [वर्ग कोष्ठक] में दिए विवरण बदलेंगे।",
+      "summaryHeading": "हम आपकी जानकारी का उपयोग कैसे करते हैं",
+      "readFull": "पूरी गोपनीयता सूचना पढ़ें",
+      "formHeading": "यह फ़ॉर्म क्या जानकारी लेता है, और क्यों",
+      "itemColumn": "हम क्या पूछते हैं",
+      "whyColumn": "हमें इसकी ज़रूरत क्यों है",
+      "contactHeading": "संपर्क",
+      "print": "यह सूचना प्रिंट करें",
+      "version": "संस्करण",
+      "effective": "लागू होने की तिथि",
+      "back": "फ़ॉर्म पर वापस जाएँ",
+      "unknownForm": "यह सूचना उस फ़ॉर्म पर ली गई जानकारी का वर्णन करती है जो आपको भेजा गया था।"
+    }
+  },
+  "common": {
+    "en": {
+      "summary": "This programme asks you a few questions and uses your answers only for the purpose shown below. You can ask us to stop contacting you at any time, using the link at the bottom of the form.",
+      "intro": "This notice explains what personal data this form collects, why, how long it is kept, who can see it, and what rights you have under the Digital Personal Data Protection Act, 2023.",
+      "whoWeAre": "{fiduciary} (\"we\") decides why and how your information is used. {processor} runs the SIDH Communication Platform for us and handles your information only on our instructions.",
+      "whoSees": "Your answers are seen by the staff of {fiduciary} and {processor} who run this programme. If you are contacted by a call or a WhatsApp message, the calling and messaging service provider ({provider}) also handles your phone number for that purpose. We do not sell your information.",
+      "whereStored": "Your answers are stored on secure cloud servers. [Location of the servers: to be confirmed by {fiduciary}.]",
+      "howLong": "We keep your answers for [24 months] and the records of messages and calls for [12 months], and then delete them. If the law requires us to keep something longer, we will keep it only for as long as the law requires.",
+      "rightsHeading": "Your rights",
+      "rights": [
+        "To ask for a summary of the personal data we hold about you and how it is used.",
+        "To ask us to correct or complete information that is wrong or missing, or to erase it when it is no longer needed.",
+        "To have a complaint about how your information is handled looked into (grievance redressal).",
+        "To name another person who can exercise these rights for you if you cannot."
+      ],
+      "howToExerciseHeading": "How to use your rights",
+      "howToExercise": "Write or call: {officer}, {email}, {phone}, {address}. Please give your name and the SIDH reference ID shown on the message you received. We will reply within [the time allowed by law].",
+      "withdrawHeading": "Stopping contact (withdrawing your consent)",
+      "withdraw": "You can ask us to stop contacting you at any time. Use the \"Do not contact me again\" link at the bottom of the form. It is as easy as agreeing was. Withdrawing does not affect anything done before you asked.",
+      "complaintHeading": "If you are not satisfied",
+      "complaint": "If you are not satisfied with our reply, you may complain to the Data Protection Board of India.",
+      "consentHeading": "Your agreement",
+      "consent": "By ticking the agreement box and submitting the form, you agree that we may use your answers for the purpose shown above. You do not have to answer, and you can still ask us to stop contacting you.",
+      "children": "[The Client to state any age rule for this programme. Where a person is under 18, the law requires a parent or lawful guardian’s consent.]"
+    },
+    "hi": {
+      "summary": "यह कार्यक्रम आपसे कुछ प्रश्न पूछता है और आपके उत्तरों का उपयोग केवल नीचे बताए गए उद्देश्य के लिए करता है। आप फ़ॉर्म के नीचे दिए लिंक से किसी भी समय हमसे संपर्क बंद करने के लिए कह सकते हैं।",
+      "intro": "यह सूचना बताती है कि यह फ़ॉर्म कौन-सा व्यक्तिगत डेटा लेता है, क्यों, कितने समय तक रखा जाता है, उसे कौन देख सकता है, और डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 के अंतर्गत आपके क्या अधिकार हैं।",
+      "whoWeAre": "{fiduciary} (\"हम\") तय करता है कि आपकी जानकारी का उपयोग क्यों और कैसे होगा। {processor} हमारे लिए SIDH कम्युनिकेशन प्लेटफ़ॉर्म चलाता है और आपकी जानकारी केवल हमारे निर्देशों पर संभालता है।",
+      "whoSees": "आपके उत्तर इस कार्यक्रम को चलाने वाले {fiduciary} और {processor} के कर्मचारी देखते हैं। यदि आपसे कॉल या व्हाट्सऐप संदेश के माध्यम से संपर्क किया जाता है, तो कॉल और संदेश सेवा प्रदाता ({provider}) भी उसी उद्देश्य से आपका फ़ोन नंबर संभालता है। हम आपकी जानकारी बेचते नहीं हैं।",
+      "whereStored": "आपके उत्तर सुरक्षित क्लाउड सर्वर पर रखे जाते हैं। [सर्वर का स्थान: {fiduciary} द्वारा पुष्टि किया जाना है।]",
+      "howLong": "हम आपके उत्तर [24 माह] तक और संदेशों व कॉल के रिकॉर्ड [12 माह] तक रखते हैं, फिर उन्हें हटा देते हैं। यदि कानून के अनुसार कुछ अधिक समय तक रखना आवश्यक हो, तो हम उसे केवल उतने समय तक रखेंगे जितना कानून कहता है।",
+      "rightsHeading": "आपके अधिकार",
+      "rights": [
+        "हमारे पास आपका जो व्यक्तिगत डेटा है और उसका उपयोग कैसे होता है, उसका सारांश माँगना।",
+        "गलत या अधूरी जानकारी को सही या पूरा करवाना, या जब उसकी ज़रूरत न रहे तो उसे हटवाना।",
+        "आपकी जानकारी के संचालन के बारे में शिकायत की जाँच करवाना (शिकायत निवारण)।",
+        "यदि आप स्वयं न कर सकें तो अपने अधिकार प्रयोग करने के लिए किसी अन्य व्यक्ति को नामित करना।"
+      ],
+      "howToExerciseHeading": "अपने अधिकारों का उपयोग कैसे करें",
+      "howToExercise": "लिखें या कॉल करें: {officer}, {email}, {phone}, {address}। कृपया अपना नाम और प्राप्त संदेश में दिया SIDH संदर्भ आईडी बताएँ। हम [कानून द्वारा अनुमत समय] में उत्तर देंगे।",
+      "withdrawHeading": "संपर्क बंद करना (सहमति वापस लेना)",
+      "withdraw": "आप किसी भी समय हमसे संपर्क बंद करने के लिए कह सकते हैं। फ़ॉर्म के नीचे \"मुझसे दोबारा संपर्क न करें\" लिंक का उपयोग करें। यह उतना ही आसान है जितना सहमति देना था। सहमति वापस लेने से, आपके कहने से पहले किया गया कोई काम प्रभावित नहीं होता।",
+      "complaintHeading": "यदि आप संतुष्ट नहीं हैं",
+      "complaint": "यदि आप हमारे उत्तर से संतुष्ट नहीं हैं, तो आप भारतीय डेटा संरक्षण बोर्ड से शिकायत कर सकते हैं।",
+      "consentHeading": "आपकी सहमति",
+      "consent": "सहमति का बॉक्स चुनकर और फ़ॉर्म जमा करके, आप सहमत होते हैं कि हम आपके उत्तरों का उपयोग ऊपर बताए गए उद्देश्य के लिए कर सकते हैं। उत्तर देना अनिवार्य नहीं है, और आप फिर भी हमसे संपर्क बंद करने के लिए कह सकते हैं।",
+      "children": "[ग्राहक इस कार्यक्रम के लिए आयु-नियम बताएँ। 18 वर्ष से कम आयु के व्यक्ति के लिए कानून के अनुसार माता-पिता या वैध अभिभावक की सहमति आवश्यक है।]"
+    }
+  },
+  "providerName": "Ozonetel",
+  "forms": {
+    "IdentityVerification": {
+      "en": {
+        "summary": "We ask one question to confirm that we are speaking to the right person.",
+        "purpose": "To confirm that the person answering is the candidate this message was meant for.",
+        "items": [
+          { "item": "Whether you are the person this message was meant for", "why": "To make sure we reach the intended candidate.", "fields": ["IsCandidate"] }
+        ]
+      },
+      "hi": {
+        "summary": "हम यह पुष्टि करने के लिए एक प्रश्न पूछते हैं कि हम सही व्यक्ति से बात कर रहे हैं।",
+        "purpose": "यह पुष्टि करने के लिए कि उत्तर देने वाला वही उम्मीदवार है जिसके लिए यह संदेश था।",
+        "items": [
+          { "item": "क्या आप वही व्यक्ति हैं जिसके लिए यह संदेश था", "why": "यह सुनिश्चित करने के लिए कि हम सही उम्मीदवार तक पहुँचें।", "fields": ["IsCandidate"] }
+        ]
+      }
+    },
+    "skill-training-registration": {
+      "en": {
+        "summary": "Your answers are used to match you with suitable skill training and to plan batches and centres.",
+        "purpose": "To register your interest in skill training and to match you with suitable training.",
+        "items": [
+          { "item": "Your name", "why": "To address you and confirm who is registering.", "fields": ["CandidateName"] },
+          { "item": "Your agreement (consent)", "why": "To record that you agreed to us using your answers for this registration.", "fields": ["Consent"] },
+          { "item": "Your qualification", "why": "To match you with suitable training.", "fields": ["Qualification"] },
+          { "item": "The trade you prefer", "why": "To match you with training in the trade you want.", "fields": ["PreferredTrade"] },
+          { "item": "Classroom or online training", "why": "To plan how training will be delivered.", "fields": ["TrainingMode"] },
+          { "item": "Your state", "why": "To find training in or near your state.", "fields": ["State"] },
+          { "item": "Your preferred city", "why": "To choose a training centre near you.", "fields": ["PreferredCity"] },
+          { "item": "Whether you can move to another place for training", "why": "To know whether training elsewhere is possible for you.", "fields": ["WillingToRelocate"] },
+          { "item": "The earliest date you can start", "why": "To plan batches.", "fields": ["EarliestStartDate"] },
+          { "item": "What you expect from the training (your own words)", "why": "To understand your goals. Please do not write personal details such as phone numbers.", "fields": ["Expectations"] }
+        ]
+      },
+      "hi": {
+        "summary": "आपके उत्तरों का उपयोग आपको उपयुक्त कौशल प्रशिक्षण से जोड़ने और बैच व केंद्र की योजना बनाने के लिए किया जाता है।",
+        "purpose": "कौशल प्रशिक्षण में आपकी रुचि दर्ज करने और आपको उपयुक्त प्रशिक्षण से जोड़ने के लिए।",
+        "items": [
+          { "item": "आपका नाम", "why": "आपको संबोधित करने और यह पुष्टि करने के लिए कि कौन पंजीकरण कर रहा है।", "fields": ["CandidateName"] },
+          { "item": "आपकी सहमति", "why": "यह दर्ज करने के लिए कि आपने इस पंजीकरण के लिए आपके उत्तरों के उपयोग पर सहमति दी।", "fields": ["Consent"] },
+          { "item": "आपकी योग्यता", "why": "आपको उपयुक्त प्रशिक्षण से जोड़ने के लिए।", "fields": ["Qualification"] },
+          { "item": "आपका पसंदीदा ट्रेड", "why": "आपकी पसंद के ट्रेड के प्रशिक्षण से जोड़ने के लिए।", "fields": ["PreferredTrade"] },
+          { "item": "कक्षा में या ऑनलाइन प्रशिक्षण", "why": "प्रशिक्षण कैसे दिया जाएगा, इसकी योजना के लिए।", "fields": ["TrainingMode"] },
+          { "item": "आपका राज्य", "why": "आपके राज्य में या उसके पास प्रशिक्षण खोजने के लिए।", "fields": ["State"] },
+          { "item": "आपका पसंदीदा शहर", "why": "आपके पास का प्रशिक्षण केंद्र चुनने के लिए।", "fields": ["PreferredCity"] },
+          { "item": "क्या आप प्रशिक्षण के लिए किसी अन्य स्थान पर जा सकते हैं", "why": "यह जानने के लिए कि आपके लिए कहीं और प्रशिक्षण संभव है या नहीं।", "fields": ["WillingToRelocate"] },
+          { "item": "वह सबसे पहली तिथि जब आप शुरू कर सकते हैं", "why": "बैच की योजना के लिए।", "fields": ["EarliestStartDate"] },
+          { "item": "प्रशिक्षण से आपकी अपेक्षाएँ (अपने शब्दों में)", "why": "आपके लक्ष्य समझने के लिए। कृपया फ़ोन नंबर जैसी निजी जानकारी न लिखें।", "fields": ["Expectations"] }
+        ]
+      }
+    },
+    "student-feedback": {
+      "en": {
+        "summary": "Your feedback helps improve the training. Your answers are used for that purpose only.",
+        "purpose": "To collect your feedback on the training you attended and your interest in further programmes.",
+        "items": [
+          { "item": "Your name", "why": "To address you.", "fields": ["CandidateName"] },
+          { "item": "Your e-mail address", "why": "To follow up with you, if you wish us to.", "fields": ["Email"] },
+          { "item": "Your gender", "why": "To look at feedback by group. You do not have to answer.", "fields": ["Gender"] },
+          { "item": "Your rating of the training", "why": "To measure how good the training was.", "fields": ["Rating"] },
+          { "item": "Whether you are interested in further programmes", "why": "To tell you about suitable programmes.", "fields": ["Interested"] },
+          { "item": "Your comments (your own words)", "why": "To understand what worked and what did not. Please do not write personal details.", "fields": ["Remarks"] },
+          { "item": "Your agreement (consent)", "why": "To record that you agreed to us using your answers.", "fields": ["Consent"] }
+        ]
+      },
+      "hi": {
+        "summary": "आपकी प्रतिक्रिया प्रशिक्षण को बेहतर बनाने में मदद करती है। आपके उत्तर केवल इसी उद्देश्य के लिए उपयोग होते हैं।",
+        "purpose": "आपने जो प्रशिक्षण लिया उस पर आपकी प्रतिक्रिया और आगे के कार्यक्रमों में आपकी रुचि जानने के लिए।",
+        "items": [
+          { "item": "आपका नाम", "why": "आपको संबोधित करने के लिए।", "fields": ["CandidateName"] },
+          { "item": "आपका ई-मेल पता", "why": "यदि आप चाहें तो आपसे संपर्क करने के लिए।", "fields": ["Email"] },
+          { "item": "आपका लिंग", "why": "समूह के अनुसार प्रतिक्रिया देखने के लिए। उत्तर देना अनिवार्य नहीं है।", "fields": ["Gender"] },
+          { "item": "प्रशिक्षण के लिए आपकी रेटिंग", "why": "प्रशिक्षण कितना अच्छा था, यह मापने के लिए।", "fields": ["Rating"] },
+          { "item": "क्या आप आगे के कार्यक्रमों में रुचि रखते हैं", "why": "आपको उपयुक्त कार्यक्रमों के बारे में बताने के लिए।", "fields": ["Interested"] },
+          { "item": "आपकी टिप्पणियाँ (अपने शब्दों में)", "why": "क्या अच्छा रहा और क्या नहीं, यह समझने के लिए। कृपया निजी जानकारी न लिखें।", "fields": ["Remarks"] },
+          { "item": "आपकी सहमति", "why": "यह दर्ज करने के लिए कि आपने आपके उत्तरों के उपयोग पर सहमति दी।", "fields": ["Consent"] }
+        ]
+      }
+    },
+    "PostTrainingOutcomeSurvey": {
+      "en": {
+        "summary": "This survey measures whether the training helped people find or improve work. You choose income ranges, never exact amounts.",
+        "purpose": "To measure the results of the training: whether people found work, whether their income changed, and whether placement help worked.",
+        "items": [
+          { "item": "Whether you are the person this message was meant for", "why": "To make sure we reach the intended candidate.", "fields": ["IsCandidate"] },
+          { "item": "Your training: whether you completed it, whether it related to your trade or job role, your satisfaction, and whether you would recommend it", "why": "To measure how good and relevant the training was.", "fields": ["TrainingCompleted", "CourseRelatedToTrade", "TrainedInJobRole", "TrainingSatisfaction", "WouldRecommend"] },
+          { "item": "Your work status now, and whether you were employed or self-employed before the training", "why": "To measure whether the training led to work.", "fields": ["CurrentStatus", "EmployedBeforeTraining", "SelfEmployedBeforeTraining"] },
+          { "item": "Your job title and the job role you stated (your own words)", "why": "To understand the kind of work people find.", "fields": ["CurrentJobTitle", "StatedJobRole"] },
+          { "item": "Your income range from wages or self-employment, whether it increased, and whether the training helped", "why": "To measure the effect of the training on income. This is financial information: you choose a range, never an exact amount, and you may leave it blank.", "fields": ["WageIncomeBand", "SelfIncomeBand", "WageIncomeIncreased", "SelfIncomeIncreased", "WageTrainingHelped", "SelfTrainingHelped"] },
+          { "item": "Your job search and the placement help you received: whether you are looking for work, plan to, were helped to find a job or start a business, did an internship in the same sector, or moved for a job", "why": "To check whether placement support worked.", "fields": ["ActivelySeekingEmployment", "PlanToSeekEmployment", "PlacementAssistance", "InstitutionAssistedJobSearch", "InstitutionAssistedEnterprise", "InternshipSameSector", "RelocatedForJob"] },
+          { "item": "Any support you need (your own words)", "why": "To see what further help would be useful. Please do not write personal details.", "fields": ["SupportNeeded"] }
+        ]
+      },
+      "hi": {
+        "summary": "यह सर्वेक्षण मापता है कि क्या प्रशिक्षण से लोगों को काम पाने या बेहतर करने में मदद मिली। आप आय की श्रेणी चुनते हैं, कभी सटीक राशि नहीं।",
+        "purpose": "प्रशिक्षण के परिणाम मापने के लिए: क्या लोगों को काम मिला, क्या उनकी आय बदली, और क्या नौकरी दिलाने में सहायता काम आई।",
+        "items": [
+          { "item": "क्या आप वही व्यक्ति हैं जिसके लिए यह संदेश था", "why": "यह सुनिश्चित करने के लिए कि हम सही उम्मीदवार तक पहुँचें।", "fields": ["IsCandidate"] },
+          { "item": "आपका प्रशिक्षण: क्या आपने उसे पूरा किया, क्या वह आपके ट्रेड या कार्य-भूमिका से जुड़ा था, आपकी संतुष्टि, और क्या आप उसकी सिफ़ारिश करेंगे", "why": "प्रशिक्षण कितना अच्छा और उपयोगी था, यह मापने के लिए।", "fields": ["TrainingCompleted", "CourseRelatedToTrade", "TrainedInJobRole", "TrainingSatisfaction", "WouldRecommend"] },
+          { "item": "आपकी वर्तमान कार्य-स्थिति, और क्या आप प्रशिक्षण से पहले नौकरी में या स्वरोज़गार में थे", "why": "यह मापने के लिए कि क्या प्रशिक्षण से काम मिला।", "fields": ["CurrentStatus", "EmployedBeforeTraining", "SelfEmployedBeforeTraining"] },
+          { "item": "आपका पदनाम और आपकी बताई कार्य-भूमिका (अपने शब्दों में)", "why": "लोगों को किस तरह का काम मिलता है, यह समझने के लिए।", "fields": ["CurrentJobTitle", "StatedJobRole"] },
+          { "item": "वेतन या स्वरोज़गार से आपकी आय की श्रेणी, क्या वह बढ़ी, और क्या प्रशिक्षण से मदद मिली", "why": "आय पर प्रशिक्षण का प्रभाव मापने के लिए। यह वित्तीय जानकारी है: आप श्रेणी चुनते हैं, सटीक राशि कभी नहीं, और आप इसे खाली छोड़ सकते हैं।", "fields": ["WageIncomeBand", "SelfIncomeBand", "WageIncomeIncreased", "SelfIncomeIncreased", "WageTrainingHelped", "SelfTrainingHelped"] },
+          { "item": "आपकी नौकरी की खोज और मिली सहायता: क्या आप काम खोज रहे हैं, खोजने की योजना है, नौकरी या व्यवसाय शुरू करने में मदद मिली, उसी क्षेत्र में इंटर्नशिप की, या नौकरी के लिए स्थान बदला", "why": "यह जाँचने के लिए कि नौकरी दिलाने में सहायता काम आई या नहीं।", "fields": ["ActivelySeekingEmployment", "PlanToSeekEmployment", "PlacementAssistance", "InstitutionAssistedJobSearch", "InstitutionAssistedEnterprise", "InternshipSameSector", "RelocatedForJob"] },
+          { "item": "आपको किस सहायता की ज़रूरत है (अपने शब्दों में)", "why": "यह देखने के लिए कि आगे कौन-सी मदद उपयोगी होगी। कृपया निजी जानकारी न लिखें।", "fields": ["SupportNeeded"] }
+        ]
+      }
+    }
+  }
+}

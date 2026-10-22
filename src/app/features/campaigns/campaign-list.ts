@@ -1,5 +1,6 @@
 import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -16,6 +17,8 @@ import {
   CAMPAIGN_STATUSES,
   CampaignQuery,
   CampaignSummary,
+  LAWFUL_BASES,
+  MESSAGE_CLASSES,
 } from '../../core/models/campaign.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 
@@ -98,7 +101,31 @@ export class CampaignList {
     sourceCampaignId: [null as number | null],
     audienceMode: ['NonResponders'],
     includeNewCandidates: [true],
+    // Why this campaign may contact people, and what kind of message it is (INV-04, PUR-06).
+    lawfulBasis: ['NotStated'],
+    messageClass: ['Service'],
+    purpose: ['', [Validators.maxLength(300)]],
   });
+
+  protected readonly lawfulBases = LAWFUL_BASES;
+  protected readonly messageClasses = MESSAGE_CLASSES;
+
+  /** The one rule: marketing needs consent. The API enforces it; this tells the person before they press Save. */
+  protected readonly basisProblem = toSignal(
+    this.form.valueChanges.pipe(map(() => this.basisProblemNow())),
+    { initialValue: null as string | null },
+  );
+
+  private basisProblemNow(): string | null {
+    const v = this.form.getRawValue();
+    return v.messageClass === 'Marketing' && v.lawfulBasis !== 'Consent'
+      ? 'A marketing campaign needs consent as its lawful basis. Choose "Consent of the person", or set the message class to Service.'
+      : null;
+  }
+
+  protected basisLabel(value: string | undefined): string {
+    return LAWFUL_BASES.find((b) => b.value === (value ?? 'NotStated'))?.label ?? (value ?? '');
+  }
 
   /** The chosen channel, tracked reactively so the form shows channel-specific fields. */
   protected readonly channel = toSignal(this.form.controls.channel.valueChanges, {
@@ -251,6 +278,9 @@ export class CampaignList {
       sourceCampaignId: null,
       audienceMode: 'NonResponders',
       includeNewCandidates: true,
+      lawfulBasis: 'NotStated',
+      messageClass: 'Service',
+      purpose: '',
     });
     this.form.controls.sourceCampaignId.enable();
     this.form.controls.audienceMode.enable();
@@ -273,6 +303,9 @@ export class CampaignList {
       sourceCampaignId: c.sourceCampaignId ?? null,
       audienceMode: c.audienceMode ?? 'NonResponders',
       includeNewCandidates: true,
+      lawfulBasis: c.lawfulBasis ?? 'NotStated',
+      messageClass: c.messageClass ?? 'Service',
+      purpose: c.purpose ?? '',
     });
     this.formOpen.set(true);
     // Load full detail for the template, targeted states, Ozonetel campaign name
@@ -287,6 +320,9 @@ export class CampaignList {
           sourceCampaignId: res.data.sourceCampaignId ?? null,
           audienceMode: res.data.audienceMode ?? 'NonResponders',
           includeNewCandidates: res.data.includeNewCandidates,
+          lawfulBasis: res.data.lawfulBasis ?? 'NotStated',
+          messageClass: res.data.messageClass ?? 'Service',
+          purpose: res.data.purpose ?? '',
         });
 
         // Once the campaign has pushed, its recipient list was built from this
@@ -310,6 +346,10 @@ export class CampaignList {
   protected save(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      return;
+    }
+    if (this.basisProblemNow()) {
+      this.flash(this.basisProblemNow()!, true);
       return;
     }
     this.saving.set(true);

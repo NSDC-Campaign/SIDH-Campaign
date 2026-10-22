@@ -1,0 +1,92 @@
+<div class="privacy-page">
+  <header class="border-bottom bg-white">
+    <div class="container d-flex align-items-center gap-2 py-2">
+      <img src="images/skill-india-big-logo.svg" alt="SIDH Logo" height="40" />
+    </div>
+  </header>
+
+  <main class="container py-4" style="max-width: 860px">
+    @if (notice() === undefined) {
+      <div class="text-center text-muted py-5"><span class="spinner-border spinner-border-sm me-2"></span></div>
+    } @else if (notice(); as n) {
+      @if (n.isDraft) {
+        <div class="alert alert-warning" role="alert">{{ n.ui.draftBanner }}</div>
+      }
+
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <h1 class="h3 fw-semibold mb-0">{{ n.ui.title }}</h1>
+        <div class="d-flex align-items-center gap-2">
+          @if (n.languages.length > 1) {
+            <select class="form-select form-select-sm w-auto" (change)="setLanguage($any($event.target).value)" aria-label="Language">
+              @for (l of n.languages; track l.code) {
+                <option [value]="l.code" [selected]="l.code === n.language">{{ l.name }}</option>
+              }
+            </select>
+          }
+          <button type="button" class="btn btn-outline-secondary btn-sm d-print-none" (click)="print()">
+            <i class="bi bi-printer me-1"></i>{{ n.ui.print }}
+          </button>
+        </div>
+      </div>
+
+      <p class="text-muted small">{{ n.ui.version }} {{ n.version }} · {{ n.ui.effective }}: {{ n.effectiveDate }}</p>
+
+      <p>{{ n.common.intro }}</p>
+      <p>{{ n.common.whoWeAre }}</p>
+
+      <!-- What this form collects, itemised (NOT-05): every question, and why it is asked. -->
+      @if (n.form; as f) {
+        <h2 class="h5 mt-4">{{ n.ui.formHeading }}</h2>
+        <p>{{ f.purpose }}</p>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead class="table-light">
+              <tr><th>{{ n.ui.itemColumn }}</th><th>{{ n.ui.whyColumn }}</th></tr>
+            </thead>
+            <tbody>
+              @for (i of f.items; track i.item) {
+                <tr><td>{{ i.item }}</td><td>{{ i.why }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (formName()) {
+        <p class="text-muted">{{ n.ui.unknownForm }}</p>
+      }
+
+      <h2 class="h5 mt-4">{{ n.ui.summaryHeading }}</h2>
+      <p>{{ n.common.whoSees }}</p>
+      <p>{{ n.common.whereStored }}</p>
+      <p>{{ n.common.howLong }}</p>
+
+      <h2 class="h5 mt-4">{{ n.common.rightsHeading }}</h2>
+      <ul>
+        @for (r of n.common.rights; track r) {
+          <li>{{ r }}</li>
+        }
+      </ul>
+
+      <h2 class="h5 mt-4">{{ n.common.howToExerciseHeading }}</h2>
+      <p>{{ n.common.howToExercise }}</p>
+
+      <h2 class="h5 mt-4">{{ n.common.withdrawHeading }}</h2>
+      <p>{{ n.common.withdraw }}</p>
+
+      <h2 class="h5 mt-4">{{ n.common.consentHeading }}</h2>
+      <p>{{ n.common.consent }}</p>
+      <p class="text-muted">{{ n.common.children }}</p>
+
+      <h2 class="h5 mt-4">{{ n.common.complaintHeading }}</h2>
+      <p>{{ n.common.complaint }}</p>
+
+      <h2 class="h5 mt-4">{{ n.ui.contactHeading }}</h2>
+      <address class="mb-0">
+        {{ n.contact.officer }}<br />
+        {{ n.contact.email }} · {{ n.contact.phone }}<br />
+        {{ n.contact.address }}
+      </address>
+    } @else {
+      <div class="alert alert-secondary" role="alert">The privacy notice could not be loaded. Please try again later.</div>
+    }
+  </main>
+</div>

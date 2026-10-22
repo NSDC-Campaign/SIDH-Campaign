@@ -28,9 +28,28 @@ export interface CampaignSummary {
   sourceCampaignName: string | null;
   /** All, NonResponders or Responders. */
   audienceMode: string | null;
+  /** Why this campaign may contact people: Consent, LegitimateUse, LegalObligation or NotStated. */
+  lawfulBasis?: string;
+  /** Service (the programme's own messages) or Marketing (promotion; needs Consent). */
+  messageClass?: string;
+  /** One plain sentence on what the campaign is for. */
+  purpose?: string | null;
   createdDate: string;
   recipientCount: number;
 }
+
+/** The choices for a campaign's lawful basis and message class (the API refuses anything else). */
+export const LAWFUL_BASES: { value: string; label: string }[] = [
+  { value: 'NotStated', label: 'Not stated yet' },
+  { value: 'Consent', label: 'Consent of the person' },
+  { value: 'LegitimateUse', label: 'Legitimate use (for example their own programme)' },
+  { value: 'LegalObligation', label: 'Legal obligation' },
+];
+
+export const MESSAGE_CLASSES: { value: string; label: string }[] = [
+  { value: 'Service', label: "Service — the programme's own messages" },
+  { value: 'Marketing', label: 'Marketing — promotion (needs consent)' },
+];
 
 export interface CampaignDetail extends CampaignSummary {
   formName: string | null;
@@ -66,6 +85,12 @@ export interface CreateCampaignRequest {
    * the audience is resolved across the whole series.
    */
   sourceCampaignId?: number | null;
+  /** Why this campaign may contact people. Omitted = unchanged (Not stated for a new campaign). */
+  lawfulBasis?: string | null;
+  /** Service (default) or Marketing. Marketing needs lawfulBasis = Consent. */
+  messageClass?: string | null;
+  /** One plain sentence on what the campaign is for. */
+  purpose?: string | null;
   /** All, NonResponders or Responders. Defaults to NonResponders once a source is set. */
   audienceMode?: string | null;
   /** Sweep in candidates that joined SIDH after the series began. */
@@ -116,6 +141,8 @@ export interface CampaignExecutionResult {
   excludedAlreadySent?: number;
   /** Candidates dropped because they already submitted this campaign's form. */
   excludedResponded?: number;
+  /** Candidates left out because they asked not to be contacted on this channel. */
+  excludedOptedOut?: number;
 }
 
 export interface CampaignQuery {
@@ -223,6 +250,8 @@ export interface OzonetelPushResult {
   excludedAlreadyPushed: number;
   /** Candidates dropped because they already submitted this campaign's form. */
   excludedResponded: number;
+  /** Left out because the person asked not to be contacted on this channel. */
+  excludedOptedOut?: number;
   uploads: OzonetelUpload[];
 }
 
@@ -276,6 +305,8 @@ export interface CampaignPushPreview {
   excludedAlreadyPushed: PushCandidatePreview[];
   /** Dropped outright: already submitted this campaign's own form. Not re-includable. */
   excludedResponded: number;
+  /** Dropped outright: the person asked not to be contacted on this channel. Not re-includable. */
+  excludedOptedOut?: number;
 }
 
 /** One campaign's contribution to a follow-up series funnel. */

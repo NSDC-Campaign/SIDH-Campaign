@@ -74,6 +74,9 @@
     @if (pv.excludedResponded > 0) {
       <span class="text-success"><i class="bi bi-check2-all me-1"></i>{{ pv.excludedResponded }} already responded</span>
     }
+    @if ((pv.excludedOptedOut ?? 0) > 0) {
+      <span class="text-danger" title="These people asked not to be contacted on this channel. They cannot be added back here."><i class="bi bi-slash-circle me-1"></i>{{ pv.excludedOptedOut }} asked not to be contacted</span>
+    }
     <span class="fw-semibold ms-auto">Will {{ verb() }}: {{ willContact() }}</span>
   </div>
 

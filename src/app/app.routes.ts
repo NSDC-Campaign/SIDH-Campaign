@@ -43,6 +43,19 @@ export const routes: Routes = [
     title: 'SIDH Candidates · SIDH',
   },
   {
+    // The full privacy notice. Public on purpose: candidates read it from the link on their form.
+    path: 'privacy',
+    loadComponent: () => import('./features/privacy/privacy-notice-page').then((m) => m.PrivacyNoticePage),
+    title: 'Privacy notice · SIDH',
+  },
+  {
+    // The do-not-contact list: seeing it needs reporting access; changing it needs campaign access (enforced by the API, hidden in the page).
+    path: 'do-not-contact',
+    canActivate: [authGuard, requireAccess('Reporting')],
+    loadComponent: () => import('./features/suppressions/suppressions-page').then((m) => m.SuppressionsPage),
+    title: 'Do-not-contact list · SIDH',
+  },
+  {
     // Where a signed-in user lands when the role they hold may not use the section they opened.
     path: 'no-access',
     canActivate: [authGuard],

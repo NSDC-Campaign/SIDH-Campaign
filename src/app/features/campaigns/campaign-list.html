@@ -54,6 +54,28 @@
               <div class="invalid-feedback">A form is required — the campaign exists to deliver its link.</div>
             </div>
 
+            <!-- Why this campaign may contact people, and what kind of message it is. -->
+            <div class="col-md-4">
+              <label class="form-label" for="cbasis">Lawful basis</label>
+              <select id="cbasis" class="form-select" formControlName="lawfulBasis">
+                @for (b of lawfulBases; track b.value) { <option [value]="b.value">{{ b.label }}</option> }
+              </select>
+              <div class="form-text">Why this campaign may contact people. The Client confirms this for each campaign.</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="cclass">Message class</label>
+              <select id="cclass" class="form-select" formControlName="messageClass">
+                @for (m of messageClasses; track m.value) { <option [value]="m.value">{{ m.label }}</option> }
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="cpurpose">Purpose (one sentence)</label>
+              <input id="cpurpose" type="text" class="form-control" maxlength="300" formControlName="purpose" />
+            </div>
+            @if (basisProblem(); as problem) {
+              <div class="col-12"><div class="alert alert-warning py-2 mb-0" role="alert">{{ problem }}</div></div>
+            }
+
             @if (channel() !== 'WhatsApp') {
             <div class="col-md-6">
               <label class="form-label" for="cozonetel">Ozonetel campaign name</label>
@@ -219,6 +241,14 @@
                 <td>{{ c.campaignId }}</td>
                 <td>
                   <a [routerLink]="['/campaigns', c.campaignId]" class="fw-medium text-decoration-none">{{ c.campaignName }}</a>
+                  @if (c.messageClass === 'Marketing') {
+                    <span class="badge text-bg-danger ms-1" title="Promotion: only allowed with consent as the basis">Marketing</span>
+                  }
+                  @if ((c.lawfulBasis ?? 'NotStated') === 'NotStated') {
+                    <span class="badge text-bg-secondary ms-1" title="The lawful basis for contacting people has not been stated yet">Basis not stated</span>
+                  } @else {
+                    <span class="badge text-bg-light border ms-1" [title]="c.purpose || 'Lawful basis'">{{ basisLabel(c.lawfulBasis) }}</span>
+                  }
                   @if (c.sourceCampaignId) {
                     <span class="badge text-bg-light border ms-1" [title]="'Follows up ' + (c.sourceCampaignName || ('#' + c.sourceCampaignId))">
                       <i class="bi bi-diagram-3 me-1"></i>{{ c.audienceMode === 'Responders' ? 'follow-up: responded' : 'follow-up' }}

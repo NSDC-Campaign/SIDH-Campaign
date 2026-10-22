@@ -1,0 +1,125 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4">
+  <div class="mb-3">
+    <h1 class="h3 fw-semibold mb-1"><i class="bi bi-slash-circle text-primary me-2"></i>Do-not-contact list</h1>
+    <p class="text-muted mb-0">
+      People on this list are skipped by every campaign, send, retry and push on the channel shown. Candidates can add
+      themselves from the link in their form. Only reference IDs are kept here — never names or phone numbers.
+    </p>
+  </div>
+
+  @if (message(); as m) {
+    <div class="alert py-2" [class.alert-success]="!m.error" [class.alert-danger]="m.error" role="alert">{{ m.text }}</div>
+  }
+
+  @if (canChange()) {
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Record a request</div>
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label" for="ref">Candidate reference ID</label>
+            <input id="ref" type="text" class="form-control" maxlength="100" [(ngModel)]="newReference" (keyup.enter)="add()" />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label" for="chan">Do not contact on</label>
+            <select id="chan" class="form-select" [(ngModel)]="newChannel">
+              @for (c of channels; track c.value) {
+                <option [value]="c.value">{{ c.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="note">Note (a ticket number, for example — no names or numbers)</label>
+            <input id="note" type="text" class="form-control" maxlength="200" [(ngModel)]="newNote" />
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-primary w-100" (click)="add()" [disabled]="busy() || !newReference.trim()">
+              <i class="bi bi-plus-lg me-1"></i>Add
+            </button>
+          </div>
+        </div>
+        <div class="form-text mt-2">
+          Use this to record a request received by phone or e-mail. "All channels" is the safe choice unless the person
+          limited their request.
+        </div>
+      </div>
+    </div>
+  }
+
+  <div class="card shadow-sm">
+    <div class="card-body border-bottom">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label small mb-1" for="s">Search by reference ID</label>
+          <input id="s" type="text" class="form-control form-control-sm" [(ngModel)]="search" (keyup.enter)="applyFilters()" />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1" for="cf">Channel</label>
+          <select id="cf" class="form-select form-select-sm" [(ngModel)]="channelFilter" (change)="applyFilters()">
+            <option value="">Any</option>
+            @for (c of channels; track c.value) {
+              <option [value]="c.value">{{ c.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-3">
+          <div class="form-check">
+            <input id="rm" type="checkbox" class="form-check-input" [(ngModel)]="includeRemoved" (change)="applyFilters()" />
+            <label class="form-check-label small" for="rm">Show removed entries</label>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <button class="btn btn-outline-primary btn-sm w-100" (click)="applyFilters()"><i class="bi bi-funnel me-1"></i>Filter</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr><th>Reference ID</th><th>Channel</th><th>Recorded</th><th>When</th><th>Note</th><th class="text-end">Status</th></tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="6" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+          } @else {
+            @for (r of rows()?.items ?? []; track r.suppressionId) {
+              <tr [class.text-muted]="r.removedDate">
+                <td class="font-monospace small">{{ r.referenceId }}</td>
+                <td>{{ channelLabel(r.channel) }}</td>
+                <td class="small">{{ reasonLabel(r.reason) }}</td>
+                <td class="small">{{ r.createdDate | date: 'medium' }}</td>
+                <td class="small">{{ r.note || '—' }}</td>
+                <td class="text-end text-nowrap">
+                  @if (r.removedDate) {
+                    <span class="badge text-bg-secondary">Removed {{ r.removedDate | date: 'mediumDate' }}</span>
+                  } @else if (canChange()) {
+                    <button class="btn btn-outline-danger btn-sm" [disabled]="busy()" (click)="remove(r)" title="Remove from the list">
+                      <i class="bi bi-x-lg"></i>
+                    </button>
+                  } @else {
+                    <span class="badge text-bg-warning">Do not contact</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="text-center text-muted py-4">Nobody is on the list yet.</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (rows(); as p) {
+      <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+        <span class="small text-muted">{{ p.totalCount }} entr{{ p.totalCount === 1 ? 'y' : 'ies' }}</span>
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary" [disabled]="!p.hasPrevious" (click)="goToPage(p.page - 1)"><i class="bi bi-chevron-left"></i> Prev</button>
+          <button class="btn btn-outline-secondary" [disabled]="!p.hasNext" (click)="goToPage(p.page + 1)">Next <i class="bi bi-chevron-right"></i></button>
+        </div>
+      </div>
+    }
+  </div>
+</div>
