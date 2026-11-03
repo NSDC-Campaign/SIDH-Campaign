@@ -1,72 +1,75 @@
-<div class="auth-page">
-  <div class="card auth-card shadow-sm">
-    <div class="card-body p-4 p-sm-5">
-      <div class="text-center mb-4">
-        <div class="mb-3">
-          <img src="images/skill-india-big-logo.svg" alt="SIDH Logo" class="auth-logo" />
-        </div>
-        <p class="text-muted small mb-0">Sign in to your Campaign account</p>
+<div class="signin-page">
+  <div class="signin-column">
+    <div class="text-center mb-4">
+      <img src="images/skill-india-big-logo.svg" alt="WiseThink" class="auth-logo signin-logo" />
+    </div>
+
+    <div class="text-center mb-5">
+      <h1 class="signin-title">{{ step() === 'code' ? 'Two-step verification' : 'Sign In' }}</h1>
+      <p class="signin-sub mb-0">
+        {{ step() === 'code' ? 'Enter the code from your authenticator app' : 'Get access to your Campaign account' }}
+      </p>
+    </div>
+
+    @if (sessionExpired()) {
+      <div class="alert alert-warning d-flex align-items-center py-2" role="status">
+        <i class="bi bi-clock-history me-2"></i>
+        <span class="small">Your session expired. Please sign in again to continue where you left off.</span>
       </div>
+    }
 
-      @if (sessionExpired()) {
-        <div class="alert alert-warning d-flex align-items-center py-2" role="status">
-          <i class="bi bi-clock-history me-2"></i>
-          <span class="small">Your session expired. Please sign in again to continue where you left off.</span>
-        </div>
-      }
+    @if (errorMessage()) {
+      <div class="alert alert-danger d-flex align-items-center py-2" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span class="small">{{ errorMessage() }}</span>
+      </div>
+    }
 
-      @if (errorMessage()) {
-        <div class="alert alert-danger d-flex align-items-center py-2" role="alert">
-          <i class="bi bi-exclamation-triangle-fill me-2"></i>
-          <span class="small">{{ errorMessage() }}</span>
-        </div>
-      }
-
-      @if (step() === 'code') {
-        <form [formGroup]="codeForm" (ngSubmit)="submitCode()" novalidate>
-          <p class="small text-muted mb-3">
-            Enter the 6-digit code from your authenticator app. Lost your device? Enter one of your
-            recovery codes instead.
-          </p>
-          <div class="mb-3">
-            <label for="code" class="form-label">Verification code</label>
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-shield-check"></i></span>
-              <input
-                id="code"
-                type="text"
-                inputmode="numeric"
-                class="form-control"
-                formControlName="code"
-                autocomplete="one-time-code"
-                autofocus
-                [class.is-invalid]="codeForm.controls.code.invalid && codeForm.controls.code.touched"
-                placeholder="123456"
-              />
-            </div>
-            @if (codeForm.controls.code.invalid && codeForm.controls.code.touched) {
-              <div class="text-danger small mt-1">Enter your verification code.</div>
-            }
+    @if (step() === 'code') {
+      <form [formGroup]="codeForm" (ngSubmit)="submitCode()" novalidate>
+        <p class="small text-muted mb-3">
+          Lost your device? Enter one of your recovery codes instead.
+        </p>
+        <div class="mb-5">
+          <label for="code" class="signin-label">Verification code</label>
+          <div class="icon-field">
+            <input
+              id="code"
+              type="text"
+              inputmode="numeric"
+              class="form-control"
+              formControlName="code"
+              autocomplete="one-time-code"
+              autofocus
+              [class.is-invalid]="codeForm.controls.code.invalid && codeForm.controls.code.touched"
+              placeholder="123456"
+            />
+            <i class="bi bi-shield-check field-icon" aria-hidden="true"></i>
           </div>
+          @if (codeForm.controls.code.invalid && codeForm.controls.code.touched) {
+            <div class="text-danger small mt-1">Enter your verification code.</div>
+          }
+        </div>
 
-          <button type="submit" class="btn btn-primary w-100 mb-2" [disabled]="submitting()">
-            @if (submitting()) {
-              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-              Verifying…
-            } @else {
-              Verify
-            }
-          </button>
-          <button type="button" class="btn btn-link w-100 small" (click)="backToPassword()">
+        <button type="submit" class="btn btn-primary w-100 mb-3" [disabled]="submitting()">
+          @if (submitting()) {
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            Verifying…
+          } @else {
+            Verify
+          }
+        </button>
+        <div class="text-center">
+          <button type="button" class="btn btn-link btn-sm fw-bold text-decoration-none" (click)="backToPassword()">
             Back to sign in
           </button>
-        </form>
-      } @else {
+        </div>
+      </form>
+    } @else {
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <div class="mb-3">
-          <label for="userName" class="form-label">Username</label>
-          <div class="input-group">
-            <span class="input-group-text"><i class="bi bi-person"></i></span>
+          <label for="userName" class="signin-label">Username</label>
+          <div class="icon-field">
             <input
               id="userName"
               type="text"
@@ -76,16 +79,16 @@
               [class.is-invalid]="form.controls.userName.invalid && form.controls.userName.touched"
               placeholder="Enter your username"
             />
+            <i class="bi bi-person-fill field-icon" aria-hidden="true"></i>
           </div>
           @if (form.controls.userName.invalid && form.controls.userName.touched) {
             <div class="text-danger small mt-1">Username is required.</div>
           }
         </div>
 
-        <div class="mb-2">
-          <label for="password" class="form-label">Password</label>
-          <div class="input-group">
-            <span class="input-group-text"><i class="bi bi-lock"></i></span>
+        <div class="mb-3">
+          <label for="password" class="signin-label">Password</label>
+          <div class="icon-field has-toggle">
             <input
               id="password"
               [type]="showPassword() ? 'text' : 'password'"
@@ -93,11 +96,12 @@
               formControlName="password"
               autocomplete="current-password"
               [class.is-invalid]="form.controls.password.invalid && form.controls.password.touched"
-              placeholder="Enter your password"
+              placeholder="Password"
             />
+            <i class="bi bi-key-fill field-icon" aria-hidden="true"></i>
             <button
               type="button"
-              class="btn btn-outline-secondary"
+              class="field-toggle"
               (click)="togglePassword()"
               [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
             >
@@ -109,8 +113,8 @@
           }
         </div>
 
-        <div class="d-flex justify-content-end mb-3">
-          <a routerLink="/forgot-password" class="small text-decoration-none">Forgot password?</a>
+        <div class="d-flex justify-content-end mb-5">
+          <a routerLink="/forgot-password" class="signin-link">Forgot Password?</a>
         </div>
 
         <button type="submit" class="btn btn-primary w-100" [disabled]="submitting()">
@@ -118,11 +122,10 @@
             <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
             Signing in…
           } @else {
-            Sign in
+            Sign In
           }
         </button>
       </form>
-      }
-    </div>
+    }
   </div>
 </div>

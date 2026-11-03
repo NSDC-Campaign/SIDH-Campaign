@@ -1,3 +1,103 @@
 :host {
   display: block;
 }
+
+/* Phoenix "simple" sign-in: no card, one centred column on the plain page background. */
+.signin-page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1rem;
+  background: var(--phx-body-bg);
+}
+
+.signin-column {
+  width: 100%;
+  max-width: 29rem;
+}
+
+.signin-logo {
+  width: auto;
+  height: 46px;
+}
+
+.signin-title {
+  margin-bottom: 0.35rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--phx-heading);
+}
+
+.signin-sub {
+  color: var(--phx-muted);
+}
+
+/* Small uppercase labels, indented to line up with the text inside the fields. */
+.signin-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  padding-left: 1rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--phx-text);
+}
+
+/* An input with its icon inside on the left, and optionally the show-password eye inside on the right. */
+.icon-field {
+  position: relative;
+
+  .form-control {
+    padding: 0.6rem 1rem 0.6rem 2.5rem;
+  }
+
+  .field-icon {
+    position: absolute;
+    top: 50%;
+    left: 1rem;
+    transform: translateY(-50%);
+    font-size: 0.8rem;
+    color: var(--phx-text);
+    pointer-events: none;
+  }
+
+  // Bootstrap's error icon would sit under the eye button; the red border and the message below say enough.
+  .form-control.is-invalid {
+    padding-right: 1rem;
+    background-image: none;
+  }
+
+  &.has-toggle .form-control,
+  &.has-toggle .form-control.is-invalid {
+    padding-right: 3rem;
+  }
+
+  .field-toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    padding: 0 1rem;
+    border: 0;
+    background: none;
+    color: var(--phx-quiet);
+    font-size: 1rem;
+  }
+
+  .field-toggle:hover,
+  .field-toggle:focus-visible {
+    color: var(--phx-heading);
+  }
+}
+
+.signin-link {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.btn-primary {
+  padding-block: 0.6rem;
+}
