@@ -1,0 +1,452 @@
+<app-portal-nav />
+
+<div class="analytics-bg">
+  <div class="container-fluid px-3 px-lg-4 py-4 page-wrap">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+      <div>
+        <h1 class="page-title mb-1">Campaign analytics</h1>
+        <p class="mb-0">
+          @if (data(); as d) {
+            @if (d.from && d.to) {
+              Campaigns created {{ d.from | date: 'd MMM y' }} – {{ d.to | date: 'd MMM y' }}
+              @if (d.previousFrom) {
+                <span class="scope-compare">· compared with {{ d.previousFrom | date: 'd MMM' }} – {{ d.previousTo | date: 'd MMM y' }}</span>
+              }
+            } @else {
+              All campaigns, all time
+            }
+          } @else {
+            Reach, delivery and responses across states and channels
+          }
+        </p>
+      </div>
+      <button type="button" class="btn btn-outline-secondary" (click)="load()" [disabled]="loading()">
+        <i class="bi bi-arrow-clockwise me-1" [class.spin]="loading()"></i>Refresh
+      </button>
+    </div>
+
+    <!-- ==================== Global filters ==================== -->
+    <section class="glass filter-bar mb-3" aria-label="Filters">
+      <div class="presets mb-3" role="group" aria-label="Date range">
+        @for (p of presets; track p.key) {
+          <button type="button" class="preset" [class.active]="preset() === p.key" (click)="choosePreset(p.key)">{{ p.label }}</button>
+        }
+      </div>
+
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-3 col-xl-2">
+          <label class="form-label" for="aFrom">From</label>
+          <input id="aFrom" type="date" class="form-control" [ngModel]="from()" (ngModelChange)="onDateChange('from', $event)"
+            [disabled]="preset() === 'all'" [max]="to()" />
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+          <label class="form-label" for="aTo">To</label>
+          <input id="aTo" type="date" class="form-control" [ngModel]="to()" (ngModelChange)="onDateChange('to', $event)"
+            [disabled]="preset() === 'all'" [min]="from()" />
+        </div>
+
+        <!-- State: multi-select with search -->
+        <div class="col-12 col-md-6 col-xl-3">
+          <label class="form-label" id="aStateLabel">State</label>
+          <div class="picker" #stateMenu>
+            <button type="button" class="form-select text-start picker-toggle" (click)="stateMenuOpen.set(!stateMenuOpen())"
+              aria-labelledby="aStateLabel" [attr.aria-expanded]="stateMenuOpen()">
+              {{ stateSummary() }}
+            </button>
+            @if (stateMenuOpen()) {
+              <div class="picker-panel">
+                <input type="search" class="form-control form-control-sm mb-2" placeholder="Search states and UTs"
+                  [ngModel]="stateSearch()" (ngModelChange)="stateSearch.set($event)" aria-label="Search states" />
+                <label class="picker-option all">
+                  <input type="checkbox" class="form-check-input" [checked]="allStatesSelected()" (change)="stateIds.set([])" />
+                  <span>All states and UTs</span>
+                </label>
+                <div class="picker-list">
+                  @for (s of filteredStates(); track s.id) {
+                    <label class="picker-option">
+                      <input type="checkbox" class="form-check-input" [checked]="stateIds().includes(s.id)" (change)="toggleState(s.id)" />
+                      <span>{{ s.name }}</span>
+                    </label>
+                  } @empty {
+                    <div class="text-muted small px-2 py-1">No match</div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6 col-xl-2">
+          <label class="form-label" for="aCampaign">Campaign</label>
+          <select id="aCampaign" class="form-select" [ngModel]="campaignId()" (ngModelChange)="campaignId.set($event)">
+            <option [ngValue]="null">All campaigns</option>
+            @for (c of campaignOptions(); track c.id) {
+              <option [ngValue]="c.id">{{ c.name }} · {{ c.channel }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 col-xl-3 d-flex gap-2 justify-content-xl-end">
+          <button type="button" class="btn btn-primary flex-grow-1 flex-xl-grow-0" (click)="apply()" [disabled]="loading()">
+            <i class="bi bi-funnel me-1"></i>Apply filters
+            @if (dirty()) { <span class="pending-dot" aria-label="Changes not applied yet"></span> }
+          </button>
+          <button type="button" class="btn btn-outline-secondary" (click)="reset()" [disabled]="loading()">Reset</button>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-3" role="group" aria-label="Channels">
+        <span class="form-label mb-0 me-1">Channels</span>
+        @for (c of channelChoices; track c.key) {
+          <button type="button" class="chip-toggle" [class.on]="channelOn(c.key)" (click)="toggleChannel(c.key)"
+            [attr.aria-pressed]="channelOn(c.key)">
+            <span class="swatch" [style.background]="channelColours[c.key]"></span>{{ c.label }}
+          </button>
+        }
+        @if (channels().length > 0) {
+          <button type="button" class="btn btn-link btn-sm p-0 ms-1" (click)="channels.set([])">All channels</button>
+        }
+      </div>
+    </section>
+
+    <!-- Drill-down from chart clicks -->
+    @if (hasDrill()) {
+      <div class="drill-bar mb-3" role="status">
+        <i class="bi bi-cursor-fill"></i>
+        <span class="fw-bold">Showing only:</span>
+        @if (drill().state; as s) {
+          <span class="drill-chip">State: {{ s.name }}<button type="button" (click)="clearDrill('state')" aria-label="Remove state">×</button></span>
+        }
+        @if (drill().channel; as c) {
+          <span class="drill-chip">Channel: {{ c.label }}<button type="button" (click)="clearDrill('channel')" aria-label="Remove channel">×</button></span>
+        }
+        @if (drill().campaign; as c) {
+          <span class="drill-chip">Campaign: {{ c.name }}
+            <a [routerLink]="['/campaigns', c.id]" class="ms-1" title="Open the campaign page"><i class="bi bi-box-arrow-up-right"></i></a>
+            <button type="button" (click)="clearDrill('campaign')" aria-label="Remove campaign">×</button>
+          </span>
+        }
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" (click)="clearDrill()">Back to all filters</button>
+      </div>
+    }
+
+    @if (error()) {
+      <div class="alert alert-danger d-flex align-items-center" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i><span>{{ error() }}</span>
+      </div>
+    }
+
+    @if (!data() && loading()) {
+      <div class="text-center text-muted py-5">
+        <div class="spinner-border text-primary mb-3" role="status"><span class="visually-hidden">Loading…</span></div>
+        <p class="mb-0">Loading analytics…</p>
+      </div>
+    }
+
+    @if (data(); as d) {
+      <div class="results" [class.busy]="loading()">
+        @if (loading()) { <div class="busy-bar" role="progressbar" aria-label="Updating"></div> }
+
+        <!-- ==================== KPIs ==================== -->
+        <div class="row g-3 mb-4">
+          @for (card of kpiCards; track card.key) {
+            <div class="col-6 col-xl-3">
+              <div class="glass kpi" [attr.data-tone]="card.tone">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                  <div class="min-w-0">
+                    <div class="kpi-label">{{ card.label }}</div>
+                    <div class="kpi-value" [title]="kpiTitle(card)">{{ kpiValue(card) }}</div>
+                  </div>
+                  <span class="kpi-icon"><i class="bi" [class]="card.icon"></i></span>
+                </div>
+                <div class="kpi-foot">
+                  @if (kpiChange(card); as ch) {
+                    <span class="change" [class.good]="ch.good" [class.bad]="!ch.good">
+                      <i class="bi" [class.bi-arrow-up-right]="ch.up" [class.bi-arrow-down-right]="!ch.up"></i>{{ ch.text }}
+                    </span>
+                    <span class="text-muted">vs previous</span>
+                  } @else {
+                    <span class="text-muted">{{ card.hint }}</span>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (tabs().length === 0) {
+          <div class="glass text-center text-muted py-5">
+            <i class="bi bi-bar-chart fs-2 d-block mb-2"></i>
+            No activity for these filters. Try a wider date range or fewer filters.
+          </div>
+        } @else {
+          <!-- ==================== Sections ==================== -->
+          <nav class="tabs mb-3" role="tablist" aria-label="Analytics sections">
+            @for (t of tabs(); track t.key) {
+              <button type="button" role="tab" class="tab" [class.active]="tab() === t.key" [attr.aria-selected]="tab() === t.key"
+                (click)="tab.set(t.key)">
+                <i class="bi" [class]="t.icon"></i>{{ t.label }}
+              </button>
+            }
+          </nav>
+
+          @if (show(); as s) {
+            @switch (tab()) {
+              @case ('overview') {
+                <div class="row g-3">
+                  @if (s.performance) {
+                    <div class="col-12" [class.col-xl-8]="s.funnel">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head">
+                          <div>
+                            <h2 class="chart-title">Campaign performance over time</h2>
+                            <p class="chart-sub">Targeted, contacted, delivered and responded</p>
+                          </div>
+                          <div class="seg" role="group" aria-label="Group by">
+                            <button type="button" [class.active]="grain() === 'day'" (click)="grain.set('day')">Day</button>
+                            <button type="button" [class.active]="grain() === 'week'" (click)="grain.set('week')">Week</button>
+                            <button type="button" [class.active]="grain() === 'month'" (click)="grain.set('month')">Month</button>
+                          </div>
+                        </div>
+                        <app-echart [options]="performanceOpt()" height="340px" label="Campaign performance over time" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.funnel) {
+                    <div class="col-12 col-md-6" [class.col-xl-4]="s.performance">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Conversion funnel</h2>
+                          <p class="chart-sub">Unique candidates at each step</p>
+                        </div></div>
+                        <app-echart [options]="funnelOpt()" height="340px" label="Conversion funnel" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.statuses) {
+                    <div class="col-12 col-md-6 col-xl-4">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Campaign status</h2>
+                          <p class="chart-sub">Campaigns in view by status</p>
+                        </div></div>
+                        <app-echart [options]="statusOpt()" height="300px" label="Campaign status" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.topCampaigns) {
+                    <div class="col-12 col-xl-8">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Top performing campaigns</h2>
+                          <p class="chart-sub">By response rate · click a bar to focus on that campaign</p>
+                        </div></div>
+                        <app-echart [options]="topCampaignsOpt()" [height]="barHeight(d.topCampaigns.length, 300)"
+                          label="Top performing campaigns" (chartClick)="drillCampaign($event)" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.responseTrend) {
+                    <div class="col-12 col-lg-6">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Daily responses</h2>
+                          <p class="chart-sub">Unique candidates completing a form each day</p>
+                        </div></div>
+                        <app-echart [options]="responseTrendOpt()" height="280px" label="Daily responses" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.heatmap) {
+                    <div class="col-12 col-lg-6">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Activity by hour</h2>
+                          <p class="chart-sub">Messages and calls by weekday and hour (IST)</p>
+                        </div></div>
+                        <app-echart [options]="heatmapOpt()" height="280px" label="Activity by weekday and hour" />
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+
+              @case ('states') {
+                <div class="row g-3">
+                  @if (s.campaignsByState) {
+                    <div class="col-12 col-lg-6">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Campaigns by state</h2>
+                          <p class="chart-sub">A campaign aimed at several states counts in each · click to focus</p>
+                        </div></div>
+                        <app-echart [options]="campaignsByStateOpt()" [height]="barHeight(campaignsByStateRows().length)"
+                          label="Campaigns by state" (chartClick)="drillState($event)" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.targetedByState) {
+                    <div class="col-12 col-lg-6">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Candidates targeted by state</h2>
+                          <p class="chart-sub">Unique people · click to focus</p>
+                        </div></div>
+                        <app-echart [options]="targetedByStateOpt()" [height]="barHeight(targetedByStateRows().length)"
+                          label="Candidates targeted by state" (chartClick)="drillState($event)" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.responseByState) {
+                    <div class="col-12 col-lg-6">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Response vs non-response</h2>
+                          <p class="chart-sub">Unique people per state · click to focus</p>
+                        </div></div>
+                        <app-echart [options]="responseByStateOpt()" [height]="barHeight(targetedByStateRows().length)"
+                          label="Responded and not responded by state" (chartClick)="drillState($event)" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.rateByState) {
+                    <div class="col-12 col-lg-6">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head">
+                          <div>
+                            <h2 class="chart-title">{{ allStates() ? 'Response rate by state' : 'Top 10 states by response rate' }}</h2>
+                            <p class="chart-sub">Responded ÷ targeted · click to focus</p>
+                          </div>
+                          @if (stateCount() > 10) {
+                            <div class="seg" role="group" aria-label="How many states">
+                              <button type="button" [class.active]="!allStates()" (click)="allStates.set(false)">Top 10</button>
+                              <button type="button" [class.active]="allStates()" (click)="allStates.set(true)">All</button>
+                            </div>
+                          }
+                        </div>
+                        <app-echart [options]="rateByStateOpt()" [height]="barHeight(rateByStateRows().length)"
+                          label="Response rate by state" (chartClick)="drillState($event)" />
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+
+              @case ('channels') {
+                <div class="row g-3">
+                  @if (s.channelShare) {
+                    <div class="col-12 col-md-6 col-xl-4">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Communication by channel</h2>
+                          <p class="chart-sub">Messages and calls · click to focus</p>
+                        </div></div>
+                        <app-echart [options]="channelShareOpt()" height="300px" label="Communication by channel"
+                          (chartClick)="drillChannel($event)" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.channelDelivery) {
+                    <div class="col-12 col-md-6 col-xl-4">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Delivery success vs failure</h2>
+                          <p class="chart-sub">Messages and calls by outcome</p>
+                        </div></div>
+                        <app-echart [options]="channelDeliveryOpt()" height="300px" label="Delivery success and failure by channel"
+                          (chartClick)="drillChannel($event)" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.channelRate) {
+                    <div class="col-12 col-md-6 col-xl-4">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Response rate by channel</h2>
+                          <p class="chart-sub">Unique responders ÷ unique targeted</p>
+                        </div></div>
+                        <app-echart [options]="channelRateOpt()" height="300px" label="Response rate by channel"
+                          (chartClick)="drillChannel($event)" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.channelEngagement) {
+                    <div class="col-12 col-md-6">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Candidate engagement by channel</h2>
+                          <p class="chart-sub">Unique people who responded and who did not</p>
+                        </div></div>
+                        <app-echart [options]="channelEngagementOpt()" height="300px" label="Engagement by channel"
+                          (chartClick)="drillChannel($event)" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.deliveryFunnel) {
+                    <div class="col-12 col-md-6">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head">
+                          <div>
+                            <h2 class="chart-title">Delivery funnel</h2>
+                            <p class="chart-sub">Only the steps each channel has · responded is unique people</p>
+                          </div>
+                          <div class="seg" role="group" aria-label="Channel">
+                            @for (f of d.deliveryFunnels; track f.channel) {
+                              <button type="button" [class.active]="funnelChannel() === f.channel" (click)="funnelChannel.set(f.channel)">
+                                {{ f.label }}
+                              </button>
+                            }
+                          </div>
+                        </div>
+                        <app-echart [options]="deliveryFunnelOpt()" height="300px" label="Delivery funnel" />
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+
+              @case ('calls') {
+                <div class="row g-3">
+                  @if (s.callOutcomes) {
+                    <div class="col-12 col-md-6 col-xl-4">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Call outcomes</h2>
+                          <p class="chart-sub">IVR and agent calls placed</p>
+                        </div></div>
+                        <app-echart [options]="callOutcomesOpt()" height="300px" label="Call outcomes" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.agentCalling) {
+                    <div class="col-12 col-md-6 col-xl-8">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Agent calling performance</h2>
+                          <p class="chart-sub">Calls placed and answered; completed and awaiting are unique candidates</p>
+                        </div></div>
+                        <app-echart [options]="agentCallingOpt()" height="300px" label="Agent calling performance" />
+                      </div>
+                    </div>
+                  }
+                  @if (s.agents) {
+                    <div class="col-12">
+                      <div class="glass chart-card">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Agent-wise performance</h2>
+                          <p class="chart-sub">Interactions each agent recorded, and surveys completed</p>
+                        </div></div>
+                        <app-echart [options]="agentsOpt()" [height]="barHeight(d.agents.length * 1.4)" label="Agent-wise performance" />
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            }
+          }
+        }
+      </div>
+    }
+  </div>
+</div>

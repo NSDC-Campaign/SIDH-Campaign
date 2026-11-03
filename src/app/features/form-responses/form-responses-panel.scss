@@ -8,3 +8,102 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* One row of controls; wraps onto more lines on a narrow screen. */
+.filter-bar {
+  position: relative; // anchors the Add filter panel on a phone
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+
+  > .form-select {
+    width: auto;
+    max-width: 13rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .filter-bar > .form-select {
+    flex: 1 1 100%;
+    min-width: 0; // a long option (a state name) would otherwise widen the box past the card
+    max-width: none;
+  }
+}
+
+.filter-search {
+  position: relative;
+  flex: 1 1 14rem;
+  min-width: 12rem;
+
+  i {
+    position: absolute;
+    top: 50%;
+    left: 0.65rem;
+    transform: translateY(-50%);
+    color: var(--phx-quiet);
+    font-size: 0.8rem;
+    pointer-events: none;
+  }
+
+  .form-control {
+    padding-left: 1.9rem;
+  }
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.2rem 0.25rem 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--phx-primary-soft);
+  color: var(--phx-primary-text);
+  font-size: 0.8rem;
+
+  .chip-key {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .chip-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+  }
+
+  button:hover,
+  button:focus-visible {
+    background: rgba(var(--phx-primary-rgb), 0.18);
+  }
+}
+
+.view-tabs .tab-count {
+  margin-left: 0.3rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.18);
+  font-size: 0.72rem;
+  font-weight: 700;
+}

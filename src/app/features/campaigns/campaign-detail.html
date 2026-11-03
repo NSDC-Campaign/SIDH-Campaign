@@ -17,7 +17,7 @@
     <!-- Header -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-3">
       <div>
-        <h1 class="h3 fw-semibold mb-1">{{ d.campaignName }}</h1>
+        <h1 class="page-title mb-1">{{ d.campaignName }}</h1>
         <div class="d-flex align-items-center gap-2">
           <span class="badge" [class]="statusClass(d.status)">{{ d.status }}</span>
           <span class="text-muted small">{{ d.channel }} · #{{ d.campaignId }}</span>
@@ -127,12 +127,8 @@
               Submissions by language
               <span class="text-muted fw-normal small">· polar</span>
             </div>
-            <div class="card-body polar-body">
-              @if (ci.responsesByLanguage.length > 0) {
-                <canvas baseChart type="polarArea" [data]="languagePolar()" [options]="polarOptions"></canvas>
-              } @else {
-                <div class="text-center text-muted py-4 small">No responses yet</div>
-              }
+            <div class="card-body">
+              <app-polar-chart [points]="ci.responsesByLanguage" otherNoun="languages" emptyText="No responses yet" />
             </div>
           </div>
         </div>
@@ -157,12 +153,9 @@
               This campaign vs others
               <span class="text-muted fw-normal small">· forms filled</span>
             </div>
-            <div class="card-body polar-body">
-              @if (ci.responsesByCampaign.length > 0) {
-                <canvas baseChart type="polarArea" [data]="comparePolar()" [options]="polarOptions"></canvas>
-              } @else {
-                <div class="text-center text-muted py-4 small">No responses yet</div>
-              }
+            <div class="card-body">
+              <app-polar-chart [points]="comparePolar()" [highlightId]="campaignId" otherNoun="campaigns"
+                emptyText="No responses yet" />
             </div>
           </div>
         </div>
@@ -195,7 +188,7 @@
                   @for (r of recipients()?.items ?? []; track r.campaignRecipientId) {
                     <tr>
                       <td>{{ r.campaignRecipientId }}</td>
-                      <td class="small">{{ r.referenceId }}</td>
+                      <td class="small"><a routerLink="/contact-history" [queryParams]="{ ref: r.referenceId }" class="text-decoration-none" title="How often this person has been contacted">{{ r.referenceId }}</a></td>
                       <td><span class="badge text-bg-light">{{ r.deliveryStatus || '—' }}</span></td>
                       <td>
                         @if (r.formSubmitted) { <i class="bi bi-check-circle-fill text-success"></i> }

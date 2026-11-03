@@ -1,0 +1,193 @@
+/* Panels, KPI cards, section tabs and chart cards of the analytics page (split from analytics-page.scss to keep
+   each stylesheet within the component style budget). */
+
+/* ---------- glass panels ---------- */
+
+.glass {
+  background: color-mix(in srgb, var(--phx-surface) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--phx-border) 80%, transparent);
+  border-radius: 0.85rem;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 10px 30px -18px rgba(36, 40, 46, 0.35);
+}
+
+:host-context([data-bs-theme='dark']) .glass {
+  background: color-mix(in srgb, #1b1f33 62%, transparent);
+  border-color: rgba(133, 169, 255, 0.14);
+  box-shadow: 0 12px 34px -16px rgba(0, 0, 0, 0.7);
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+/* ---------- KPI cards ---------- */
+
+.kpi {
+  --tone: var(--phx-primary);
+  --tone-soft: var(--phx-primary-soft);
+  position: relative;
+  overflow: hidden;
+  padding: 1rem 1.15rem 0.9rem;
+  height: 100%;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: var(--tone);
+  }
+
+  &[data-tone='info'] { --tone: #00b8d9; --tone-soft: var(--phx-info-soft); }
+  &[data-tone='violet'] { --tone: #8b5cf6; --tone-soft: rgba(139, 92, 246, 0.14); }
+  &[data-tone='success'] { --tone: var(--phx-success); --tone-soft: var(--phx-success-soft); }
+  &[data-tone='warning'] { --tone: var(--phx-warning); --tone-soft: var(--phx-warning-soft); }
+  &[data-tone='danger'] { --tone: var(--phx-danger); --tone-soft: var(--phx-danger-soft); }
+}
+
+.kpi-label {
+  color: var(--phx-muted);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.kpi-value {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: var(--phx-heading);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--tone-soft);
+  color: var(--tone);
+  font-size: 1.1rem;
+}
+
+.kpi-foot {
+  margin-top: 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-weight: 800;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.3rem;
+
+  &.good {
+    background: var(--phx-success-soft);
+    color: var(--phx-success-text);
+  }
+
+  &.bad {
+    background: var(--phx-danger-soft);
+    color: var(--phx-danger-text);
+  }
+}
+
+/* ---------- section tabs ---------- */
+
+.tabs {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--phx-nav-text);
+  font-weight: 800;
+  padding: 0.5rem 0.95rem;
+  border-radius: 0.6rem;
+  white-space: nowrap;
+
+  &:hover {
+    background: color-mix(in srgb, var(--phx-surface) 60%, transparent);
+    color: var(--phx-heading);
+  }
+
+  &.active {
+    background: var(--phx-surface);
+    border-color: var(--phx-border);
+    color: var(--phx-primary);
+    box-shadow: 0 6px 16px -10px rgba(36, 40, 46, 0.4);
+  }
+}
+
+/* ---------- chart cards ---------- */
+
+.chart-card {
+  padding: 1rem 1.15rem 0.75rem;
+}
+
+.chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.chart-title {
+  font-size: 1rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.chart-sub {
+  margin: 0.1rem 0 0;
+  color: var(--phx-muted);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+
+  button {
+    padding: 0.2rem 0.65rem;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .kpi {
+    padding: 0.85rem 0.9rem 0.75rem;
+  }
+
+  .kpi-value {
+    font-size: 1.45rem;
+  }
+
+  .kpi-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 0.95rem;
+  }
+}

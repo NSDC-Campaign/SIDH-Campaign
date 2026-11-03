@@ -1,12 +1,182 @@
 /* Global styles for the SIDH frontend.
-   Bootstrap and Bootstrap Icons are loaded via angular.json's styles array. */
+   Bootstrap, Bootstrap Icons and the Nunito Sans font are loaded via angular.json's styles array.
+
+   The theme: one set of tokens (--phx-*) for light and one for dark, switched by the data-bs-theme attribute on
+   <html> (see ThemeService). Bootstrap's own variables are pointed at the same tokens, so plain Bootstrap markup
+   (cards, tables, forms, alerts, badges, dropdowns) follows the theme without page-by-page changes. */
 @import '@ctrl/ngx-emoji-mart/picker';
 
-:root {
-  --sidh-primary: #2563eb;
-  --sidh-auth-bg-start: #eef2ff;
-  --sidh-auth-bg-end: #e0e7ff;
+/* ------------------------------------------------------------------ tokens */
+
+:root,
+[data-bs-theme='light'] {
+  --phx-font: 'Nunito Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  --phx-primary: #3874ff;
+  --phx-primary-rgb: 56, 116, 255;
+  --phx-primary-hover: #004dff;
+  --phx-primary-active: #003cc7;
+  --phx-primary-text: #003cc7;
+  --phx-primary-soft: #e5edff;
+  --phx-success: #25b003;
+  --phx-success-rgb: 37, 176, 3;
+  --phx-success-text: #1c6c09;
+  --phx-success-soft: #d9fbd0;
+  --phx-warning: #e5780b;
+  --phx-warning-rgb: 229, 120, 11;
+  --phx-warning-text: #9b3b05;
+  --phx-warning-soft: #ffefca;
+  --phx-danger: #ec1f00;
+  --phx-danger-rgb: 236, 31, 0;
+  --phx-danger-text: #b81800;
+  --phx-danger-soft: #ffe0db;
+  --phx-info: #0097eb;
+  --phx-info-rgb: 0, 151, 235;
+  --phx-info-text: #005585;
+  --phx-info-soft: #c7ebff;
+  --phx-secondary-text: #525b75;
+  --phx-secondary-soft: #eff2f6;
+
+  --phx-body-bg: #f5f7fa;
+  --phx-surface: #ffffff;
+  --phx-surface-2: #f5f7fa;
+  --phx-hover: #f5f7fa;
+  --phx-border: #e3e6ed;
+  --phx-border-soft: #eff2f6;
+  --phx-text: #31374a;
+  --phx-nav-text: #525b75;
+  --phx-muted: #6e7891;
+  --phx-quiet: #9fa6bc;
+  --phx-heading: #141824;
+  --phx-tooltip-bg: #141824;
+  --phx-shadow: 0 16px 32px -8px rgba(36, 40, 46, 0.18);
+  --phx-radius: 0.5rem;
+
+  /* Kept for existing component styles. */
+  --sidh-primary: var(--phx-primary);
+
+  /* Bootstrap, pointed at the tokens. */
+  --bs-body-font-family: var(--phx-font);
+  --bs-body-font-size: 0.875rem;
+  --bs-body-bg: var(--phx-body-bg);
+  --bs-body-bg-rgb: 245, 247, 250;
+  --bs-body-color: var(--phx-text);
+  --bs-body-color-rgb: 49, 55, 74;
+  --bs-emphasis-color: var(--phx-heading);
+  --bs-heading-color: var(--phx-heading);
+  --bs-secondary-color: var(--phx-muted);
+  --bs-tertiary-color: var(--phx-quiet);
+  --bs-secondary-bg: var(--phx-border-soft);
+  --bs-tertiary-bg: var(--phx-surface-2);
+  --bs-border-color: var(--phx-border);
+  --bs-border-color-translucent: var(--phx-border);
+  --bs-border-radius: 0.375rem;
+  --bs-link-color: var(--phx-primary);
+  --bs-link-color-rgb: var(--phx-primary-rgb);
+  --bs-link-hover-color: var(--phx-primary-hover);
+  --bs-link-hover-color-rgb: 0, 77, 255;
+  --bs-focus-ring-color: rgba(var(--phx-primary-rgb), 0.25);
+  --bs-primary: var(--phx-primary);
+  --bs-primary-rgb: var(--phx-primary-rgb);
+  --bs-success: var(--phx-success);
+  --bs-success-rgb: var(--phx-success-rgb);
+  --bs-warning: var(--phx-warning);
+  --bs-warning-rgb: var(--phx-warning-rgb);
+  --bs-danger: var(--phx-danger);
+  --bs-danger-rgb: var(--phx-danger-rgb);
+  --bs-info: var(--phx-info);
+  --bs-info-rgb: var(--phx-info-rgb);
+  --bs-primary-bg-subtle: var(--phx-primary-soft);
+  --bs-primary-text-emphasis: var(--phx-primary-text);
+  --bs-primary-border-subtle: #bdd0ff;
+  --bs-success-bg-subtle: var(--phx-success-soft);
+  --bs-success-text-emphasis: var(--phx-success-text);
+  --bs-success-border-subtle: #a6e997;
+  --bs-warning-bg-subtle: var(--phx-warning-soft);
+  --bs-warning-text-emphasis: var(--phx-warning-text);
+  --bs-warning-border-subtle: #ffd98a;
+  --bs-danger-bg-subtle: var(--phx-danger-soft);
+  --bs-danger-text-emphasis: var(--phx-danger-text);
+  --bs-danger-border-subtle: #ffb7ab;
+  --bs-info-bg-subtle: var(--phx-info-soft);
+  --bs-info-text-emphasis: var(--phx-info-text);
+  --bs-info-border-subtle: #8fd6ff;
+  --bs-secondary-bg-subtle: var(--phx-secondary-soft);
+  --bs-secondary-text-emphasis: var(--phx-secondary-text);
+  --bs-secondary-border-subtle: var(--phx-border);
+  --bs-light-bg-subtle: var(--phx-surface-2);
 }
+
+[data-bs-theme='dark'] {
+  color-scheme: dark;
+
+  --phx-primary-hover: #5b8cff;
+  --phx-primary-active: #85a9ff;
+  --phx-primary-text: #85a9ff;
+  --phx-primary-soft: rgba(56, 116, 255, 0.16);
+  --phx-success-text: #90d67f;
+  --phx-success-soft: rgba(37, 176, 3, 0.16);
+  --phx-warning-text: #ffcc85;
+  --phx-warning-soft: rgba(229, 120, 11, 0.16);
+  --phx-danger-text: #fa9b8d;
+  --phx-danger-soft: rgba(236, 31, 0, 0.16);
+  --phx-info-text: #60c6ff;
+  --phx-info-soft: rgba(0, 151, 235, 0.16);
+  --phx-secondary-text: #cbd0dd;
+  --phx-secondary-soft: #222834;
+
+  --phx-body-bg: #0f111a;
+  --phx-surface: #141824;
+  --phx-surface-2: #1b1f2c;
+  --phx-hover: #1b1f2c;
+  --phx-border: #31374a;
+  --phx-border-soft: #222834;
+  --phx-text: #cbd0dd;
+  --phx-nav-text: #9fa6bc;
+  --phx-muted: #9fa6bc;
+  --phx-quiet: #6e7891;
+  --phx-heading: #eff2f6;
+  --phx-tooltip-bg: #31374a;
+  --phx-shadow: 0 16px 32px -8px rgba(0, 0, 0, 0.6);
+
+  --bs-body-bg: var(--phx-body-bg);
+  --bs-body-bg-rgb: 15, 17, 26;
+  --bs-body-color: var(--phx-text);
+  --bs-body-color-rgb: 203, 208, 221;
+  --bs-emphasis-color: var(--phx-heading);
+  --bs-heading-color: var(--phx-heading);
+  --bs-secondary-color: var(--phx-muted);
+  --bs-tertiary-color: var(--phx-quiet);
+  --bs-secondary-bg: var(--phx-border-soft);
+  --bs-tertiary-bg: var(--phx-surface-2);
+  --bs-border-color: var(--phx-border);
+  --bs-border-color-translucent: var(--phx-border);
+  --bs-link-color: #85a9ff;
+  --bs-link-color-rgb: 133, 169, 255;
+  --bs-link-hover-color: #a8c2ff;
+  --bs-link-hover-color-rgb: 168, 194, 255;
+  --bs-primary-bg-subtle: var(--phx-primary-soft);
+  --bs-primary-text-emphasis: var(--phx-primary-text);
+  --bs-primary-border-subtle: rgba(56, 116, 255, 0.4);
+  --bs-success-bg-subtle: var(--phx-success-soft);
+  --bs-success-text-emphasis: var(--phx-success-text);
+  --bs-success-border-subtle: rgba(37, 176, 3, 0.4);
+  --bs-warning-bg-subtle: var(--phx-warning-soft);
+  --bs-warning-text-emphasis: var(--phx-warning-text);
+  --bs-warning-border-subtle: rgba(229, 120, 11, 0.4);
+  --bs-danger-bg-subtle: var(--phx-danger-soft);
+  --bs-danger-text-emphasis: var(--phx-danger-text);
+  --bs-danger-border-subtle: rgba(236, 31, 0, 0.4);
+  --bs-info-bg-subtle: var(--phx-info-soft);
+  --bs-info-text-emphasis: var(--phx-info-text);
+  --bs-info-border-subtle: rgba(0, 151, 235, 0.4);
+  --bs-secondary-bg-subtle: var(--phx-secondary-soft);
+  --bs-secondary-text-emphasis: var(--phx-secondary-text);
+  --bs-secondary-border-subtle: var(--phx-border);
+  --bs-light-bg-subtle: var(--phx-surface-2);
+}
+
+/* ------------------------------------------------------------------ base */
 
 html,
 body {
@@ -15,30 +185,498 @@ body {
 
 body {
   margin: 0;
-  background-color: #f5f6fa;
-  font-family:
-    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--phx-body-bg);
+  color: var(--phx-text);
+  font-family: var(--phx-font);
+  font-size: 0.875rem;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Centered gradient backdrop shared by the auth screens (login, forgot,
-   reset password). */
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  color: var(--phx-heading);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+a {
+  text-decoration: none;
+}
+
+.text-muted {
+  color: var(--phx-muted) !important;
+}
+
+/* Admin pages share one content width, matching the top bar. */
+.page-wrap {
+  max-width: 1400px;
+  margin-inline: auto;
+}
+
+/* Page header: big bold title with a muted line under it. */
+.page-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--phx-heading);
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.page-title + p,
+.page-sub {
+  color: var(--phx-muted);
+  font-weight: 600;
+}
+
+.section-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--phx-heading);
+  margin: 0;
+}
+
+.section-sub {
+  color: var(--phx-muted);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+/* ------------------------------------------------------------------ cards */
+
+.card {
+  --bs-card-bg: var(--phx-surface);
+  --bs-card-border-color: var(--phx-border);
+  --bs-card-border-radius: var(--phx-radius);
+  --bs-card-inner-border-radius: calc(var(--phx-radius) - 1px);
+  --bs-card-cap-bg: transparent;
+  --bs-card-cap-padding-y: 1rem;
+  --bs-card-cap-padding-x: 1.25rem;
+  --bs-card-spacer-y: 1.25rem;
+  --bs-card-spacer-x: 1.25rem;
+  --bs-card-color: var(--phx-text);
+  border: 1px solid var(--phx-border);
+}
+
+/* Phoenix cards are flat: a border, no shadow. */
+.card.shadow-sm,
+.card.shadow {
+  box-shadow: none !important;
+}
+
+.card-header {
+  background-color: transparent !important;
+  border-bottom: 1px solid var(--phx-border-soft);
+  color: var(--phx-heading);
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.card-footer {
+  background-color: transparent;
+  border-top: 1px solid var(--phx-border-soft);
+}
+
+/* ------------------------------------------------------------------ tables */
+
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--phx-text);
+  --bs-table-border-color: var(--phx-border-soft);
+  --bs-table-hover-bg: var(--phx-hover);
+  --bs-table-hover-color: var(--phx-text);
+  --bs-table-striped-bg: var(--phx-surface-2);
+  --bs-table-striped-color: var(--phx-text);
+}
+
+.table > thead > tr > th,
+.table > thead > tr > td {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--phx-heading);
+  border-bottom: 1px solid var(--phx-border);
+  white-space: nowrap;
+}
+
+.table > :not(caption) > * > * {
+  padding: 0.7rem 0.75rem;
+}
+
+.table-sm > :not(caption) > * > * {
+  padding: 0.5rem 0.65rem;
+}
+
+.table > tbody > tr > td {
+  font-weight: 600;
+}
+
+.table-light {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--phx-heading);
+  --bs-table-border-color: var(--phx-border);
+}
+
+/* ------------------------------------------------------------------ buttons */
+
+.btn {
+  --bs-btn-font-weight: 700;
+  --bs-btn-font-size: 0.875rem;
+  --bs-btn-border-radius: 0.375rem;
+}
+
+.btn-sm {
+  --bs-btn-font-size: 0.8rem;
+}
+
+@mixin solid-button($bg, $hover, $active, $color: #fff) {
+  --bs-btn-color: #{$color};
+  --bs-btn-bg: #{$bg};
+  --bs-btn-border-color: #{$bg};
+  --bs-btn-hover-color: #{$color};
+  --bs-btn-hover-bg: #{$hover};
+  --bs-btn-hover-border-color: #{$hover};
+  --bs-btn-active-color: #{$color};
+  --bs-btn-active-bg: #{$active};
+  --bs-btn-active-border-color: #{$active};
+  --bs-btn-disabled-color: #{$color};
+  --bs-btn-disabled-bg: #{$bg};
+  --bs-btn-disabled-border-color: #{$bg};
+}
+
+@mixin outline-button($color, $soft) {
+  --bs-btn-color: #{$color};
+  --bs-btn-bg: var(--phx-surface);
+  --bs-btn-border-color: var(--phx-border);
+  --bs-btn-hover-color: #{$color};
+  --bs-btn-hover-bg: #{$soft};
+  --bs-btn-hover-border-color: var(--phx-border);
+  --bs-btn-active-color: #{$color};
+  --bs-btn-active-bg: #{$soft};
+  --bs-btn-active-border-color: var(--phx-border);
+  --bs-btn-disabled-color: #{$color};
+  --bs-btn-disabled-bg: var(--phx-surface);
+  --bs-btn-disabled-border-color: var(--phx-border);
+}
+
+.btn-primary { @include solid-button(var(--phx-primary), var(--phx-primary-hover), #003cc7); }
+.btn-success { @include solid-button(var(--phx-success), #1f9302, #1c6c09); }
+.btn-danger { @include solid-button(var(--phx-danger), #cc1b00, #b81800); }
+.btn-warning { @include solid-button(var(--phx-warning), #c76809, #9b3b05); }
+.btn-info { @include solid-button(var(--phx-info), #0080c7, #005585); }
+
+/* Outline buttons are Phoenix's "phoenix" buttons: a white (dark: surface) button with coloured text. */
+.btn-outline-primary { @include outline-button(var(--phx-primary-text), var(--phx-primary-soft)); }
+.btn-outline-secondary { @include outline-button(var(--phx-secondary-text), var(--phx-secondary-soft)); }
+.btn-outline-success { @include outline-button(var(--phx-success-text), var(--phx-success-soft)); }
+.btn-outline-danger { @include outline-button(var(--phx-danger-text), var(--phx-danger-soft)); }
+.btn-outline-warning { @include outline-button(var(--phx-warning-text), var(--phx-warning-soft)); }
+.btn-outline-info { @include outline-button(var(--phx-info-text), var(--phx-info-soft)); }
+
+.btn-light,
+.btn-secondary {
+  --bs-btn-color: var(--phx-secondary-text);
+  --bs-btn-bg: var(--phx-secondary-soft);
+  --bs-btn-border-color: var(--phx-secondary-soft);
+  --bs-btn-hover-color: var(--phx-heading);
+  --bs-btn-hover-bg: var(--phx-border);
+  --bs-btn-hover-border-color: var(--phx-border);
+  --bs-btn-active-color: var(--phx-heading);
+  --bs-btn-active-bg: var(--phx-border);
+  --bs-btn-active-border-color: var(--phx-border);
+  --bs-btn-disabled-color: var(--phx-muted);
+  --bs-btn-disabled-bg: var(--phx-secondary-soft);
+  --bs-btn-disabled-border-color: var(--phx-secondary-soft);
+}
+
+.btn-link {
+  --bs-btn-color: var(--bs-link-color);
+  --bs-btn-hover-color: var(--bs-link-hover-color);
+}
+
+.btn-check:checked + .btn-outline-primary,
+.btn-check:checked + .btn-outline-secondary {
+  --bs-btn-active-bg: var(--phx-primary);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-border-color: var(--phx-primary);
+}
+
+/* ------------------------------------------------------------------ badges */
+
+/* Status badges are soft: tinted background, coloured text. */
+.badge {
+  font-weight: 800;
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  border-radius: 0.3rem;
+  padding: 0.35em 0.6em;
+}
+
+.badge.text-bg-primary { background-color: var(--phx-primary-soft) !important; color: var(--phx-primary-text) !important; }
+.badge.text-bg-success { background-color: var(--phx-success-soft) !important; color: var(--phx-success-text) !important; }
+.badge.text-bg-warning { background-color: var(--phx-warning-soft) !important; color: var(--phx-warning-text) !important; }
+.badge.text-bg-danger { background-color: var(--phx-danger-soft) !important; color: var(--phx-danger-text) !important; }
+.badge.text-bg-info { background-color: var(--phx-info-soft) !important; color: var(--phx-info-text) !important; }
+.badge.text-bg-secondary,
+.badge.text-bg-light,
+.badge.text-bg-dark { background-color: var(--phx-secondary-soft) !important; color: var(--phx-secondary-text) !important; }
+
+/* Soft tints for anything else (icons, chips). */
+.soft-primary { background: var(--phx-primary-soft); color: var(--phx-primary-text); }
+.soft-success { background: var(--phx-success-soft); color: var(--phx-success-text); }
+.soft-warning { background: var(--phx-warning-soft); color: var(--phx-warning-text); }
+.soft-danger { background: var(--phx-danger-soft); color: var(--phx-danger-text); }
+.soft-info { background: var(--phx-info-soft); color: var(--phx-info-text); }
+.soft-gray { background: var(--phx-secondary-soft); color: var(--phx-secondary-text); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.3rem;
+}
+
+/* ------------------------------------------------------------------ forms */
+
+.form-control,
+.form-select {
+  background-color: var(--phx-surface);
+  border-color: var(--phx-border);
+  color: var(--phx-text);
+  font-size: 0.875rem;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--phx-primary);
+  box-shadow: 0 0 0 0.2rem rgba(var(--phx-primary-rgb), 0.2);
+}
+
+.form-control:disabled,
+.form-select:disabled,
+.form-control[readonly] {
+  background-color: var(--phx-surface-2);
+}
+
+.form-label {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: var(--phx-text);
+}
+
+.form-text {
+  color: var(--phx-muted);
+}
+
+.form-check-input:checked {
+  background-color: var(--phx-primary);
+  border-color: var(--phx-primary);
+}
+
+.input-group-text {
+  background-color: var(--phx-surface-2);
+  border-color: var(--phx-border);
+  color: var(--phx-muted);
+}
+
+/* ------------------------------------------------------------------ other components */
+
+.dropdown-menu {
+  --bs-dropdown-bg: var(--phx-surface);
+  --bs-dropdown-border-color: var(--phx-border);
+  --bs-dropdown-border-radius: var(--phx-radius);
+  --bs-dropdown-link-color: var(--phx-nav-text);
+  --bs-dropdown-link-hover-color: var(--phx-heading);
+  --bs-dropdown-link-hover-bg: var(--phx-border-soft);
+  --bs-dropdown-link-active-bg: var(--phx-primary-soft);
+  --bs-dropdown-link-active-color: var(--phx-primary-text);
+  --bs-dropdown-divider-bg: var(--phx-border-soft);
+  --bs-dropdown-font-size: 0.875rem;
+  box-shadow: var(--phx-shadow);
+}
+
+.list-group {
+  --bs-list-group-bg: transparent;
+  --bs-list-group-color: var(--phx-text);
+  --bs-list-group-border-color: var(--phx-border-soft);
+  --bs-list-group-action-hover-bg: var(--phx-hover);
+  --bs-list-group-action-hover-color: var(--phx-heading);
+  --bs-list-group-active-bg: var(--phx-primary);
+  --bs-list-group-active-border-color: var(--phx-primary);
+}
+
+.nav-pills {
+  --bs-nav-pills-link-active-bg: var(--phx-primary);
+  --bs-nav-link-color: var(--phx-nav-text);
+  --bs-nav-link-hover-color: var(--phx-heading);
+  --bs-nav-link-font-weight: 700;
+}
+
+.nav-pills .nav-link:not(.active) {
+  background: var(--phx-surface);
+  border: 1px solid var(--phx-border);
+}
+
+.progress {
+  --bs-progress-bg: var(--phx-border-soft);
+  --bs-progress-bar-bg: var(--phx-primary);
+  --bs-progress-border-radius: 1rem;
+}
+
+.pagination {
+  --bs-pagination-bg: var(--phx-surface);
+  --bs-pagination-color: var(--phx-nav-text);
+  --bs-pagination-border-color: var(--phx-border);
+  --bs-pagination-hover-bg: var(--phx-border-soft);
+  --bs-pagination-hover-color: var(--phx-heading);
+  --bs-pagination-hover-border-color: var(--phx-border);
+  --bs-pagination-active-bg: var(--phx-primary);
+  --bs-pagination-active-border-color: var(--phx-primary);
+  --bs-pagination-disabled-bg: var(--phx-surface-2);
+  --bs-pagination-disabled-border-color: var(--phx-border);
+  --bs-pagination-disabled-color: var(--phx-quiet);
+}
+
+.modal {
+  --bs-modal-bg: var(--phx-surface);
+  --bs-modal-border-color: var(--phx-border);
+  --bs-modal-header-border-color: var(--phx-border-soft);
+  --bs-modal-footer-border-color: var(--phx-border-soft);
+}
+
+.alert {
+  --bs-alert-border-radius: var(--phx-radius);
+  font-weight: 600;
+}
+
+.border-primary-subtle {
+  border-color: var(--bs-primary-border-subtle) !important;
+}
+
+/* ------------------------------------------------------------------ dark-mode fixes for light-only utilities */
+
+/* Pages use bg-white / bg-light for panels; in dark mode they become the card surface. */
+[data-bs-theme='dark'] {
+  .bg-white {
+    background-color: var(--phx-surface) !important;
+  }
+
+  .bg-light,
+  .bg-body-tertiary {
+    background-color: var(--phx-surface-2) !important;
+  }
+
+  .text-bg-light {
+    background-color: var(--phx-surface-2) !important;
+    color: var(--phx-text) !important;
+  }
+
+  .text-dark,
+  .text-black {
+    color: var(--phx-heading) !important;
+  }
+
+  .border-light {
+    border-color: var(--phx-border) !important;
+  }
+
+  .btn-close {
+    filter: var(--bs-btn-close-white-filter);
+  }
+}
+
+/* The logo has dark lettering; on a dark background it sits on a small light plate so it stays readable. */
+.brand-logo {
+  display: block;
+  height: 34px;
+  width: auto;
+}
+
+[data-bs-theme='dark'] .brand-logo,
+[data-bs-theme='dark'] .auth-logo {
+  background: #f5f7fa;
+  border-radius: 0.4rem;
+  padding: 0.2rem 0.45rem;
+  box-sizing: content-box;
+}
+
+/* Inside a page pinned to light (see "public pages"), undo the dark-mode fixes above. */
+[data-bs-theme='dark'] [data-bs-theme='light'] {
+  .bg-white {
+    background-color: #fff !important;
+  }
+
+  .bg-light,
+  .bg-body-tertiary {
+    background-color: var(--phx-surface-2) !important;
+  }
+
+  .text-bg-light {
+    background-color: #f8f9fa !important;
+    color: #000 !important;
+  }
+
+  .text-dark {
+    color: #212529 !important;
+  }
+
+  .text-black {
+    color: #000 !important;
+  }
+
+  .border-light {
+    border-color: #f8f9fa !important;
+  }
+
+  .btn-close {
+    filter: none;
+  }
+
+  .brand-logo,
+  .auth-logo {
+    background: none;
+    padding: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ public pages */
+
+/* The candidate form, its admin preview and the privacy notice are designed for light only. Their root carries
+   data-bs-theme="light", which re-declares the light tokens for everything inside, whatever the portal setting. */
+.privacy-page {
+  min-height: 100dvh;
+  background: var(--phx-body-bg);
+  color: var(--phx-text);
+}
+
+/* ------------------------------------------------------------------ auth screens */
+
+/* Centered backdrop shared by the auth screens (login, forgot, reset password). */
 .auth-page {
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: linear-gradient(135deg, var(--sidh-auth-bg-start) 0%, var(--sidh-auth-bg-end) 100%);
+  background:
+    radial-gradient(60rem 30rem at 0% 0%, rgba(var(--phx-primary-rgb), 0.12), transparent 60%),
+    radial-gradient(50rem 30rem at 100% 100%, rgba(139, 92, 246, 0.1), transparent 60%),
+    var(--phx-body-bg);
 }
 
 .auth-card {
   width: 100%;
   max-width: 26rem;
-  border: 0;
-  border-radius: 1rem;
+  border: 1px solid var(--phx-border);
+  border-radius: 0.75rem;
+  box-shadow: var(--phx-shadow) !important;
 }
 
-.auth-logo{
+.auth-logo {
   width: 170px;
 }
 
@@ -50,7 +688,7 @@ body {
   width: 3.5rem;
   height: 3.5rem;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--sidh-primary) 12%, white);
-  color: var(--sidh-primary);
+  background: var(--phx-primary-soft);
+  color: var(--phx-primary);
   font-size: 1.5rem;
 }

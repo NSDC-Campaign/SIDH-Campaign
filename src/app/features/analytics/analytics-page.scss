@@ -1,0 +1,233 @@
+:host {
+  display: block;
+}
+
+/* A soft colour wash behind the glass panels: light lavender by day, navy to purple at night. */
+.analytics-bg {
+  min-height: calc(100dvh - 64px);
+  background:
+    radial-gradient(48rem 28rem at 8% 0%, rgba(56, 116, 255, 0.12), transparent 60%),
+    radial-gradient(40rem 26rem at 95% 10%, rgba(139, 92, 246, 0.12), transparent 60%),
+    radial-gradient(40rem 30rem at 60% 100%, rgba(0, 184, 217, 0.08), transparent 60%),
+    var(--phx-body-bg);
+}
+
+:host-context([data-bs-theme='dark']) .analytics-bg {
+  background:
+    radial-gradient(50rem 30rem at 5% 0%, rgba(56, 116, 255, 0.22), transparent 60%),
+    radial-gradient(44rem 30rem at 100% 15%, rgba(139, 92, 246, 0.26), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 100%, rgba(0, 184, 217, 0.12), transparent 60%),
+    linear-gradient(160deg, #0d0f1c 0%, #14102b 55%, #0f111a 100%);
+}
+
+.scope-compare {
+  color: var(--phx-quiet);
+}
+
+/* ---------- filter bar ---------- */
+
+.filter-bar {
+  padding: 1rem 1.25rem 1.1rem;
+  position: relative;
+  z-index: 5;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.preset,
+.seg button {
+  border: 1px solid var(--phx-border);
+  background: var(--phx-surface);
+  color: var(--phx-nav-text);
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 2rem;
+
+  &:hover {
+    color: var(--phx-heading);
+  }
+
+  &.active {
+    background: var(--phx-primary);
+    border-color: var(--phx-primary);
+    color: #fff;
+  }
+}
+
+.pending-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 0.35rem;
+  border-radius: 50%;
+  background: var(--phx-warning);
+  vertical-align: middle;
+}
+
+.picker {
+  position: relative;
+}
+
+.picker-toggle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.picker-panel {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  right: 0;
+  min-width: 240px;
+  padding: 0.6rem;
+  background: var(--phx-surface);
+  border: 1px solid var(--phx-border);
+  border-radius: 0.6rem;
+  box-shadow: var(--phx-shadow);
+  z-index: 20;
+}
+
+.picker-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.picker-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.35rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--phx-hover);
+  }
+
+  &.all {
+    border-bottom: 1px solid var(--phx-border-soft);
+    margin-bottom: 0.25rem;
+    padding-bottom: 0.45rem;
+  }
+
+  .form-check-input {
+    margin: 0;
+  }
+}
+
+.chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--phx-border);
+  background: transparent;
+  color: var(--phx-muted);
+  border-radius: 2rem;
+  padding: 0.25rem 0.75rem;
+  font-weight: 700;
+  font-size: 0.8rem;
+
+  .swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    opacity: 0.4;
+  }
+
+  &.on {
+    background: var(--phx-surface);
+    color: var(--phx-heading);
+    border-color: var(--phx-border);
+
+    .swatch {
+      opacity: 1;
+    }
+  }
+}
+
+/* ---------- drill-down bar ---------- */
+
+.drill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.75rem;
+  background: var(--phx-primary-soft);
+  color: var(--phx-primary-text);
+  font-size: 0.85rem;
+}
+
+.drill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.7rem;
+  border-radius: 2rem;
+  background: var(--phx-surface);
+  color: var(--phx-heading);
+  font-weight: 700;
+
+  a {
+    color: var(--phx-primary);
+  }
+
+  button {
+    border: 0;
+    background: transparent;
+    color: var(--phx-muted);
+    font-size: 1rem;
+    line-height: 1;
+    padding: 0 0.35rem;
+
+    &:hover {
+      color: var(--phx-danger);
+    }
+  }
+}
+
+/* ---------- results ---------- */
+
+.results {
+  position: relative;
+  transition: opacity 0.2s ease;
+
+  &.busy > :not(.busy-bar) {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+}
+
+.busy-bar {
+  position: absolute;
+  top: -0.6rem;
+  left: 0;
+  height: 3px;
+  width: 30%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--phx-primary), #8b5cf6);
+  animation: slide 1.1s ease-in-out infinite;
+}
+
+@keyframes slide {
+  0% { left: 0; width: 15%; }
+  50% { left: 45%; width: 35%; }
+  100% { left: 100%; width: 0; }
+}
+
+.spin {
+  display: inline-block;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

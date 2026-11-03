@@ -3,9 +3,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { Router } from '@angular/router';
-import { BaseChartDirective } from 'ng2-charts';
-import { ChartConfiguration } from 'chart.js';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { StatesService } from '../../core/services/states.service';
@@ -18,14 +16,14 @@ import {
   RecentActivity,
   TopCampaign,
 } from '../../core/models/dashboard.models';
-import { StatCard } from '../../shared/charts/stat-card/stat-card';
 import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { BarChart } from '../../shared/charts/bar-chart/bar-chart';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
+import { PolarChart, PolarPoint } from '../../shared/charts/polar-chart/polar-chart';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, DecimalPipe, FormsModule, StatCard, DonutChart, BarChart, PortalNav, BaseChartDirective],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, DonutChart, BarChart, PortalNav, PolarChart],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -53,27 +51,15 @@ export class Dashboard {
   protected readonly insights = signal<FormInsights | null>(null);
   protected readonly insightsLoading = signal(false);
 
-  /** Chart.js polar-area: forms filled per campaign (state scoped, all campaigns). */
-  protected readonly campaignPolar = computed<ChartConfiguration<'polarArea'>['data']>(() => {
-    const points = this.insights()?.responsesByCampaign ?? [];
-    return {
-      labels: points.map((p) => p.label),
-      datasets: [{ data: points.map((p) => p.value) }],
-    };
-  });
+  /** Forms filled per campaign (state scoped, all campaigns), as polar wedges keyed by campaign. */
+  protected readonly campaignPolar = computed<PolarPoint[]>(() =>
+    (this.insights()?.responsesByCampaign ?? []).map((p) => ({ label: p.label, value: p.value, id: p.campaignId })),
+  );
 
   /** Clicking a wedge drills into that campaign's detail page. */
-  protected readonly polarOptions: ChartConfiguration<'polarArea'>['options'] = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: { legend: { position: 'right', labels: { boxWidth: 12 } } },
-    onClick: (_event, elements) => {
-      const index = elements[0]?.index;
-      if (index === undefined) return;
-      const point = this.insights()?.responsesByCampaign[index];
-      if (point) this.router.navigate(['/campaigns', point.campaignId]);
-    },
-  };
+  protected openCampaign(campaignId: number): void {
+    this.router.navigate(['/campaigns', campaignId]);
+  }
 
   /** Display name for the active filter (used in card subtitles). */
   protected readonly selectedStateName = computed(() => {
@@ -129,6 +115,36 @@ export class Dashboard {
   }
   protected readonly activities = signal<RecentActivity[]>([]);
   protected readonly topCampaigns = signal<TopCampaign[]>([]);
+
+  /** Campaigns currently running, for the headline card. */
+  protected readonly runningCampaigns = computed(
+    () => this.summary()?.campaignsByStatus.find((p) => p.label.toLowerCase() === 'running')?.value ?? 0,
+  );
+
+  /** Responses as a share of recipients, 0–100. */
+  protected responseRate(c: TopCampaign): number {
+    return c.recipientCount > 0 ? Math.min(100, Math.round((c.formResponseCount / c.recipientCount) * 100)) : 0;
+  }
+
+  /** "ViewCandidateDirectory" → "View candidate directory". */
+  protected actionLabel(action: string | null): string {
+    if (!action) return 'Activity';
+    const words = action.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+    return words.charAt(0) + words.slice(1).toLowerCase();
+  }
+
+  /** Icon and tint for an audit action in the activity timeline, picked from the action's leading verb. */
+  protected activityLook(action: string | null): { icon: string; tone: string } {
+    const a = action ?? '';
+    if (/(Failed|Locked|Blocked)$/.test(a)) return { icon: 'bi-exclamation-triangle', tone: 'soft-warning' };
+    if (/^(Login|Logout)/.test(a)) return { icon: 'bi-box-arrow-in-right', tone: 'soft-info' };
+    if (/^(Create|Upload|Add|Register|Generate)/.test(a)) return { icon: 'bi-plus-lg', tone: 'soft-success' };
+    if (/^(Update|Upsert|Correct|Password)/.test(a)) return { icon: 'bi-pencil', tone: 'soft-primary' };
+    if (/^(Delete|Remove|Erase|Retention|Lift)/.test(a)) return { icon: 'bi-trash3', tone: 'soft-danger' };
+    if (/^(Push|Send|Execute|Retry)/.test(a)) return { icon: 'bi-send', tone: 'soft-primary' };
+    if (/^View/.test(a)) return { icon: 'bi-eye', tone: 'soft-gray' };
+    return { icon: 'bi-lightning', tone: 'soft-gray' };
+  }
 
   constructor() {
     // Data is user-scoped and needs the bearer token, so load only in the

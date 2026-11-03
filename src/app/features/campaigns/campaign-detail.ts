@@ -3,8 +3,6 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { BaseChartDirective } from 'ng2-charts';
-import { ChartConfiguration } from 'chart.js';
 import { CampaignService } from '../../core/services/campaign.service';
 import { AccessService } from '../../core/services/access.service';
 import { DashboardService } from '../../core/services/dashboard.service';
@@ -27,6 +25,7 @@ import {
 import { WhatsAppTemplate } from '../../core/models/whatsapp.models';
 import { ChartPoint } from '../../core/models/dashboard.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
+import { PolarChart, PolarPoint } from '../../shared/charts/polar-chart/polar-chart';
 import { StatCard } from '../../shared/charts/stat-card/stat-card';
 import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { BarChart } from '../../shared/charts/bar-chart/bar-chart';
@@ -36,7 +35,7 @@ import { AudienceReview } from './audience-review/audience-review';
 
 @Component({
   selector: 'app-campaign-detail',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, BaseChartDirective],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, PolarChart],
   templateUrl: './campaign-detail.html',
   styleUrl: './campaign-detail.scss',
 })
@@ -151,38 +150,13 @@ export class CampaignDetailPage {
     });
   }
 
-  /** Chart.js polar-area: this campaign's submissions by fill-in language. */
-  protected readonly languagePolar = computed<ChartConfiguration<'polarArea'>['data']>(() => {
-    const points = this.campaignInsights()?.responsesByLanguage ?? [];
-    return {
-      labels: points.map((p) => p.label),
-      datasets: [{ data: points.map((p) => p.value) }],
-    };
-  });
-
   /**
-   * Chart.js polar-area: forms filled across ALL campaigns (state-scoped), with
-   * THIS campaign's wedge highlighted so its standing is visible at a glance.
+   * Forms filled across ALL campaigns (state-scoped), keyed by campaign so the
+   * polar chart can highlight THIS campaign's wedge and show its standing at a glance.
    */
-  protected readonly comparePolar = computed<ChartConfiguration<'polarArea'>['data']>(() => {
-    const points = this.campaignInsights()?.responsesByCampaign ?? [];
-    return {
-      labels: points.map((p) => p.label),
-      datasets: [{
-        data: points.map((p) => p.value),
-        backgroundColor: points.map((p) =>
-          p.campaignId === this.campaignId ? 'rgba(37, 99, 235, 0.85)' : 'rgba(148, 163, 184, 0.35)'),
-        borderColor: points.map((p) =>
-          p.campaignId === this.campaignId ? 'rgb(37, 99, 235)' : 'rgb(148, 163, 184)'),
-      }],
-    };
-  });
-
-  protected readonly polarOptions: ChartConfiguration<'polarArea'>['options'] = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: { legend: { position: 'right', labels: { boxWidth: 12 } } },
-  };
+  protected readonly comparePolar = computed<PolarPoint[]>(() =>
+    (this.campaignInsights()?.responsesByCampaign ?? []).map((p) => ({ label: p.label, value: p.value, id: p.campaignId })),
+  );
 
   /** Responses by state within this campaign, as plain chart points. */
   protected readonly campaignStateChart = computed(() =>

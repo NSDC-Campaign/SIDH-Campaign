@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 import { AccessService } from '../../core/services/access.service';
 import { SuppressionService } from '../../core/services/suppression.service';
@@ -15,7 +16,7 @@ import { SUPPRESSION_CHANNELS, Suppression, SuppressionChannel } from '../../cor
  */
 @Component({
   selector: 'app-suppressions-page',
-  imports: [FormsModule, DatePipe, PortalNav],
+  imports: [FormsModule, DatePipe, RouterLink, PortalNav],
   templateUrl: './suppressions-page.html',
 })
 export class SuppressionsPage {

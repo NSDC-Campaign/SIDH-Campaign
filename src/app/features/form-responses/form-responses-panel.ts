@@ -13,6 +13,8 @@ import {
   FormResponseSchema,
   FormResponseStats,
 } from '../../core/models/form-response.models';
+import { HumanizePipe, humanizeValue } from '../../shared/pipes/humanize.pipe';
+import { AddFilter, PickedFilter } from './add-filter';
 
 /**
  * Browse stored form submissions with dynamic, per-form filters. Embedded as the
@@ -26,7 +28,7 @@ import {
  */
 @Component({
   selector: 'app-form-responses-panel',
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, HumanizePipe, AddFilter],
   templateUrl: './form-responses-panel.html',
   styleUrl: './form-responses-panel.scss',
 })
@@ -76,12 +78,26 @@ export class FormResponsesPanel {
 
   protected readonly fields = computed<FormFieldOptions[]>(() => this.schema()?.fields ?? []);
   protected readonly columns = computed<string[]>(() => this.fields().map((f) => f.field));
+  /** Questions with at least one answer: the only ones a filter can be set on. */
+  protected readonly answeredFields = computed(() => this.fields().filter((f) => f.values.length > 0).length);
   protected readonly completionPct = computed(() => Math.round((this.stats()?.completionRate ?? 0) * 100));
+
+  /** The per-field filters in force, in the order they were added; shown as chips. */
+  protected readonly activeFilters = computed<FormResponseFilter[]>(() =>
+    Object.entries(this.filterValues())
+      .filter(([, v]) => v !== '' && v != null)
+      .map(([field, value]) => ({ field, value })),
+  );
+  protected readonly usedFields = computed(() => this.activeFilters().map((f) => f.field));
+
+  /** Responses list or the per-field breakdown; both follow the same filters. */
+  protected readonly view = signal<'responses' | 'breakdown'>('responses');
+
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Whether any per-field filter or search is currently active (method, since `search` isn't a signal). */
   protected filtersActive(): boolean {
-    const anyField = Object.values(this.filterValues()).some((v) => v !== '' && v != null);
-    return anyField || this.search.trim().length > 0 || this.submittedBy !== '' || this.stateId !== '' || this.disposition !== 'All';
+    return this.activeFilters().length > 0 || this.search.trim().length > 0 || this.submittedBy !== '' || this.stateId !== '' || this.disposition !== 'All';
   }
 
   /** Short label for a row's outcome badge. */
@@ -116,6 +132,8 @@ export class FormResponsesPanel {
     this.schema.set(null);
     this.rows.set([]);
     this.stats.set(null);
+    clearTimeout(this.searchTimer);
+    this.view.set('responses');
     this.filterValues.set({});
     this.search = '';
     this.submittedBy = '';
@@ -137,8 +155,31 @@ export class FormResponsesPanel {
     });
   }
 
-  protected setFilter(field: string, value: string): void {
-    this.filterValues.update((prev) => ({ ...prev, [field]: value }));
+  protected addFilter(picked: PickedFilter): void {
+    this.filterValues.update((prev) => ({ ...prev, [picked.field]: picked.value }));
+    this.applyFilters();
+  }
+
+  protected removeFilter(field: string): void {
+    this.filterValues.update(({ [field]: _removed, ...rest }) => rest);
+    this.applyFilters();
+  }
+
+  /** The quick selects (outcome, state, submitted by) apply as soon as they change. */
+  protected setQuick(name: 'submittedBy' | 'stateId' | 'disposition', value: string): void {
+    this[name] = value;
+    this.applyFilters();
+  }
+
+  /** Search applies once typing pauses, or straight away on Enter. */
+  protected onSearch(value: string, immediate = false): void {
+    this.search = value;
+    clearTimeout(this.searchTimer);
+    if (immediate) {
+      this.applyFilters();
+    } else {
+      this.searchTimer = setTimeout(() => this.applyFilters(), 400);
+    }
   }
 
   protected applyFilters(): void {
@@ -147,6 +188,7 @@ export class FormResponsesPanel {
   }
 
   protected resetFilters(): void {
+    clearTimeout(this.searchTimer);
     this.filterValues.set({});
     this.search = '';
     this.submittedBy = '';
@@ -166,10 +208,7 @@ export class FormResponsesPanel {
     const formId = this.selectedFormId();
     if (formId == null) return;
 
-    const values = this.filterValues();
-    const filters: FormResponseFilter[] = Object.entries(values)
-      .filter(([, v]) => v !== '' && v != null)
-      .map(([field, value]) => ({ field, value }));
+    const filters = this.activeFilters();
 
     const request = {
       filters,
@@ -212,6 +251,6 @@ export class FormResponsesPanel {
 
   protected cellValue(row: FormResponseRow, field: string): string {
     const v = row.values[field];
-    return v == null || v === '' ? '—' : v;
+    return v == null || v === '' ? '—' : humanizeValue(v);
   }
 }

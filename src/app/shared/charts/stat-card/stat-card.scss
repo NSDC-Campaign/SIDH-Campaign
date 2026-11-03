@@ -1,10 +1,6 @@
 :host {
   display: block;
-}
-
-.stat-card {
-  border: 0;
-  border-radius: 0.9rem;
+  height: 100%;
 }
 
 .stat-icon {
@@ -20,17 +16,19 @@
 
 .stat-value {
   font-size: 1.6rem;
-  font-weight: 600;
+  font-weight: 800;
+  color: var(--phx-heading);
   line-height: 1.1;
 }
 
 .stat-label {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .stat-hint {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--phx-quiet);
 }
 
 .min-w-0 {

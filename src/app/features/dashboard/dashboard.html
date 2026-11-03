@@ -1,12 +1,12 @@
 <app-portal-nav />
 
 <div class="container-fluid px-3 px-lg-4 py-4 dashboard">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
     <div>
-      <h1 class="h3 fw-semibold mb-1">Dashboard</h1>
-      <p class="text-muted mb-0">Communication analytics across all channels</p>
+      <h1 class="page-title mb-1">Dashboard</h1>
+      <p class="mb-0">Campaigns, reach and form responses at a glance</p>
     </div>
-    <button type="button" class="btn btn-primary" (click)="load(); loadInsights()" [disabled]="loading()">
+    <button type="button" class="btn btn-outline-secondary" (click)="load(); loadInsights()" [disabled]="loading()">
       @if (loading()) {
         <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
       } @else {
@@ -29,64 +29,125 @@
       <p class="mb-0">Loading dashboard…</p>
     </div>
   } @else {
-    <!-- KPI cards -->
+    <!-- Headline figures, across all states. -->
     @if (summary(); as s) {
       <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4 col-xl-2">
-          <app-stat-card label="Campaigns" [value]="s.totalCampaigns" icon="bi-megaphone" accent="#2563eb" />
+        <div class="col-6 col-xl-3">
+          <div class="card kpi h-100">
+            <div class="card-body">
+              <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="kpi-icon soft-primary"><i class="bi bi-megaphone"></i></span>
+                <span class="kpi-label">Campaigns</span>
+              </div>
+              <div class="kpi-value">{{ s.totalCampaigns | number }}</div>
+              <hr />
+              <div class="kpi-foot">
+                @if (runningCampaigns() > 0) {
+                  <span class="chip soft-success">{{ runningCampaigns() | number }}</span> running now
+                } @else {
+                  None running now
+                }
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <app-stat-card label="Recipients" [value]="s.totalRecipients" icon="bi-people" accent="#8b5cf6" />
+        <div class="col-6 col-xl-3">
+          <div class="card kpi h-100">
+            <div class="card-body">
+              <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="kpi-icon soft-info"><i class="bi bi-people"></i></span>
+                <span class="kpi-label">Recipients</span>
+              </div>
+              <div class="kpi-value">{{ s.totalRecipients | number }}</div>
+              <hr />
+              <div class="kpi-foot">People added to campaigns</div>
+            </div>
+          </div>
         </div>
-        <!--
-          SMS / WhatsApp / IVRS metrics are hidden: those channels now run on the
-          Ozonetel portal, so this app's own counters for them are always zero.
-          The backend statistics endpoints are intentionally left in place.
-        -->
-        <div class="col-6 col-md-4 col-xl-2">
-          <app-stat-card label="Form Responses" [value]="s.totalFormResponses" icon="bi-ui-checks" accent="#2563eb" />
+        <div class="col-6 col-xl-3">
+          <div class="card kpi h-100">
+            <div class="card-body">
+              <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="kpi-icon soft-success"><i class="bi bi-check2-circle"></i></span>
+                <span class="kpi-label">Form responses</span>
+              </div>
+              <div class="kpi-value">{{ s.totalFormResponses | number }}</div>
+              <hr />
+              <div class="kpi-foot">
+                @if (form(); as fm) {
+                  <span class="chip soft-success">{{ fm.submissionRate }}%</span> of links submitted
+                } @else {
+                  Forms filled in by candidates
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-xl-3">
+          <div class="card kpi h-100">
+            <div class="card-body">
+              <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="kpi-icon soft-warning"><i class="bi bi-ui-checks"></i></span>
+                <span class="kpi-label">Forms</span>
+              </div>
+              <div class="kpi-value">{{ (form()?.totalForms ?? s.totalForms) | number }}</div>
+              <hr />
+              <div class="kpi-foot">
+                @if (form(); as fm) {
+                  <span class="chip soft-gray">{{ fm.totalFields | number }}</span> questions in all
+                } @else {
+                  Form templates
+                }
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-
     }
 
     <!-- ==================== State-scoped insights ==================== -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
       <div>
-        <h2 class="h5 fw-semibold mb-0">
+        <h2 class="section-title">
           Insights
-          @if (selectedStateName(); as name) { <span class="badge text-bg-primary ms-1">{{ name }}</span> }
+          @if (selectedStateName(); as name) { <span class="badge text-bg-primary ms-1 align-middle">{{ name }}</span> }
         </h2>
-        <span class="small text-muted">Every chart below follows the state filter</span>
+        <span class="section-sub">Everything below follows the state filter</span>
       </div>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div class="d-flex align-items-center gap-2">
         @if (insightsLoading()) { <span class="spinner-border spinner-border-sm text-primary"></span> }
-        <label class="small text-muted" for="stateFilter">State</label>
-        <select id="stateFilter" class="form-select form-select-sm" style="width: auto"
-          [ngModel]="selectedStateId()" (ngModelChange)="selectedStateId.set($event); onStateFilterChange()">
-          <option value="">All states</option>
-          @for (s of stateOptions(); track s.stateId) {
-            <option [value]="s.stateId">{{ s.stateName }}</option>
-          }
-        </select>
+        <label class="visually-hidden" for="stateFilter">State</label>
+        <div class="input-group input-group-sm state-filter">
+          <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+          <select id="stateFilter" class="form-select form-select-sm"
+            [ngModel]="selectedStateId()" (ngModelChange)="selectedStateId.set($event); onStateFilterChange()">
+            <option value="">All states</option>
+            @for (s of stateOptions(); track s.stateId) {
+              <option [value]="s.stateId">{{ s.stateName }}</option>
+            }
+          </select>
+        </div>
       </div>
     </div>
 
     @if (insights(); as ins) {
-      <!-- Completion headline -->
-      <div class="row g-3 mb-3">
-        <div class="col-6 col-md-4 col-xl-2">
-          <app-stat-card label="Links Sent" [value]="ins.totalSent" icon="bi-send" accent="#0ea5e9" />
-        </div>
-        <div class="col-6 col-md-4 col-xl-2">
-          <app-stat-card label="Forms Submitted" [value]="ins.totalSubmitted" icon="bi-check2-circle" accent="#16a34a" />
-        </div>
-        <div class="col-12 col-md-4 col-xl-3">
-          <div class="card shadow-sm h-100">
-            <div class="card-body py-2">
-              <div class="small text-muted text-uppercase">Completion rate</div>
-              <div class="h4 fw-semibold mb-1">{{ ins.completionRate }}%</div>
-              <div class="progress" style="height: 7px" role="progressbar" [attr.aria-valuenow]="ins.completionRate">
+      <!-- Reach → submission, as one strip. -->
+      <div class="card mb-4">
+        <div class="row g-0 strip">
+          <div class="col-12 col-md-4 strip-cell">
+            <div class="kpi-label mb-1"><i class="bi bi-send me-1 text-info"></i>Links sent</div>
+            <div class="strip-value">{{ ins.totalSent | number }}</div>
+          </div>
+          <div class="col-12 col-md-4 strip-cell">
+            <div class="kpi-label mb-1"><i class="bi bi-check2-circle me-1 text-success"></i>Forms submitted</div>
+            <div class="strip-value">{{ ins.totalSubmitted | number }}</div>
+          </div>
+          <div class="col-12 col-md-4 strip-cell">
+            <div class="kpi-label mb-1"><i class="bi bi-graph-up-arrow me-1 text-primary"></i>Completion rate</div>
+            <div class="d-flex align-items-center gap-3">
+              <div class="strip-value">{{ ins.completionRate }}%</div>
+              <div class="progress flex-grow-1" style="height: 8px" role="progressbar" [attr.aria-valuenow]="ins.completionRate"
+                aria-valuemin="0" aria-valuemax="100" aria-label="Completion rate">
                 <div class="progress-bar bg-success completion-bar" [style.width.%]="ins.completionRate"></div>
               </div>
             </div>
@@ -94,66 +155,69 @@
         </div>
       </div>
 
-
-      <!-- Comparison row: where responses come from, and which campaigns earn them.
-           Per-campaign drill-down (language split, source, campaign trend) lives on
-           each campaign's detail page. -->
+      <!-- Where responses come from, and which campaigns earn them.
+           Per-campaign drill-down (language split, source, campaign trend) lives on each campaign's detail page. -->
       <div class="row g-3 mb-4">
         <div class="col-12 col-lg-6">
-          <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">
-              Responses by state
-              <span class="text-muted fw-normal small">· click a bar to filter</span>
-            </div>
+          <div class="card h-100">
             <div class="card-body">
+              <div class="mb-3">
+                <h3 class="card-title-lg">Responses by state</h3>
+                <p class="section-sub mb-0">Click a bar to filter the page</p>
+              </div>
               <app-bar-chart [points]="stateChart()" [clickable]="true"
                 [activeLabel]="selectedStateName()" (barClick)="onStateBarClick($event)" />
             </div>
           </div>
         </div>
         <div class="col-12 col-lg-6">
-          <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">
-              Forms filled by campaign
-              <span class="text-muted fw-normal small">· click a wedge to open the campaign</span>
-            </div>
-            <div class="card-body polar-body">
-              @if (ins.responsesByCampaign.length > 0) {
-                <canvas baseChart type="polarArea" [data]="campaignPolar()" [options]="polarOptions"></canvas>
-              } @else {
-                <div class="text-center text-muted py-4 small">No responses yet</div>
-              }
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="mb-3">
+                <h3 class="card-title-lg">Forms filled by campaign</h3>
+                <p class="section-sub mb-0">Click a wedge to open the campaign</p>
+              </div>
+              <app-polar-chart [points]="campaignPolar()" [clickable]="true" otherNoun="campaigns"
+                emptyText="No responses yet" (sliceClick)="openCampaign($event)" />
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Campaigns -->
       <div class="row g-3 mb-4">
         <div class="col-12 col-lg-5">
-          <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">Campaigns by status</div>
-            <div class="card-body"><app-donut-chart [points]="ins.campaignsByStatus" /></div>
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="mb-3">
+                <h3 class="card-title-lg">Campaigns by status</h3>
+                <p class="section-sub mb-0">Hover a segment for its share</p>
+              </div>
+              <app-donut-chart [points]="ins.campaignsByStatus" />
+            </div>
           </div>
         </div>
         <div class="col-12 col-lg-7">
-          <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold"><i class="bi bi-trophy me-1 text-warning"></i>Campaign completion</div>
+          <div class="card h-100">
             <div class="card-body">
+              <div class="mb-3">
+                <h3 class="card-title-lg">Campaign completion</h3>
+                <p class="section-sub mb-0">Forms submitted out of links sent</p>
+              </div>
               @for (c of ins.campaignCompletion; track c.campaignId) {
-                <div class="completion-row mb-3">
-                  <div class="d-flex justify-content-between align-items-baseline small mb-1">
-                    <span class="fw-medium text-truncate me-2">{{ c.campaignName }}</span>
-                    <span class="text-nowrap">
-                      <span class="text-success fw-semibold">{{ c.submitted | number }}</span>
-                      <span class="text-muted">/ {{ c.sent | number }} · {{ c.rate }}%</span>
+                <a class="completion-row d-block mb-2" [routerLink]="['/campaigns', c.campaignId]">
+                  <div class="d-flex justify-content-between align-items-baseline mb-1">
+                    <span class="completion-name text-truncate me-2">{{ c.campaignName }}</span>
+                    <span class="text-nowrap small">
+                      <span class="completion-count">{{ c.submitted | number }}</span>
+                      <span class="text-muted"> / {{ c.sent | number }}</span>
+                      <span class="chip soft-success ms-2">{{ c.rate }}%</span>
                     </span>
                   </div>
-                  <div class="progress completion-track" style="height: 9px">
+                  <div class="progress completion-track" style="height: 8px">
                     <div class="progress-bar bg-success completion-bar" [style.width.%]="c.rate"
                       [title]="c.submitted + ' of ' + c.sent + ' submitted'"></div>
                   </div>
-                </div>
+                </a>
               } @empty {
                 <div class="text-center text-muted py-4 small">No campaigns with recipients yet</div>
               }
@@ -162,28 +226,31 @@
         </div>
       </div>
 
-      <!-- Ozonetel upload health -->
+      <!-- Dialer upload health -->
       @if (ins.recentUploads.length > 0) {
-        <div class="card shadow-sm mb-4">
-          <div class="card-header bg-white fw-semibold"><i class="bi bi-cloud-arrow-up me-1"></i>Recent Ozonetel uploads</div>
+        <div class="card mb-4">
+          <div class="card-body pb-0 flex-grow-0">
+            <h3 class="card-title-lg">Recent dialer uploads</h3>
+            <p class="section-sub">Candidate lists pushed to the calling provider</p>
+          </div>
           <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-              <thead class="table-light">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
                 <tr>
-                  <th>Pushed</th><th>Campaign</th><th>Ozonetel campaign</th><th>Status</th>
-                  <th class="text-end">Rows</th><th class="text-end">Processed</th><th class="text-end">Failed</th>
+                  <th class="ps-4">Pushed</th><th>Campaign</th><th>Dialer campaign</th><th>Status</th>
+                  <th class="text-end">Rows</th><th class="text-end">Processed</th><th class="text-end pe-4">Failed</th>
                 </tr>
               </thead>
               <tbody>
                 @for (u of ins.recentUploads; track u.uploadId) {
                   <tr>
-                    <td class="small text-nowrap">{{ u.createdDate | date: 'short' }}</td>
-                    <td class="small">{{ u.campaignName }}</td>
-                    <td class="small">{{ u.ozonetelCampaignName }}</td>
+                    <td class="ps-4 text-nowrap text-muted">{{ u.createdDate | date: 'short' }}</td>
+                    <td>{{ u.campaignName }}</td>
+                    <td class="text-muted">{{ u.ozonetelCampaignName }}</td>
                     <td><span class="badge" [class]="uploadStatusClass(u.status)">{{ u.status }}</span></td>
-                    <td class="text-end small">{{ u.totalRows }}</td>
-                    <td class="text-end small text-success">{{ u.numbersProcessed ?? '—' }}</td>
-                    <td class="text-end small text-danger">{{ u.numbersNotProcessed ?? '—' }}</td>
+                    <td class="text-end">{{ u.totalRows | number }}</td>
+                    <td class="text-end text-success">{{ u.numbersProcessed ?? '—' }}</td>
+                    <td class="text-end text-danger pe-4">{{ u.numbersNotProcessed ?? '—' }}</td>
                   </tr>
                 }
               </tbody>
@@ -193,63 +260,43 @@
       }
     }
 
-
-    <!-- Channel performance -->
-    <div class="row g-3 mb-4">
-      <!--
-        SMS / WhatsApp / IVRS performance cards are hidden: those channels run on
-        the Ozonetel portal, so this app has no delivery data for them. Forms are
-        the only channel this application now measures.
-      -->
-      @if (form(); as fm) {
-        <div class="col-12">
-          <div class="card shadow-sm h-100">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-              <span class="fw-semibold"><i class="bi bi-ui-checks text-primary me-2"></i>Forms</span>
-              <span class="badge text-bg-info">{{ fm.submissionRate }}% submitted</span>
-            </div>
-            <div class="card-body">
-              <div class="row text-center g-2 mb-3">
-                <div class="col"><div class="metric">{{ fm.totalForms | number }}</div><div class="metric-label">Forms</div></div>
-                <div class="col"><div class="metric text-success">{{ fm.totalResponses | number }}</div><div class="metric-label">Responses</div></div>
-                <div class="col"><div class="metric">{{ fm.totalFields | number }}</div><div class="metric-label">Fields</div></div>
-                <div class="col"><div class="metric">{{ fm.totalFieldEntries | number }}</div><div class="metric-label">Entries</div></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      }
-    </div>
-
-    <!-- Tables -->
+    <!-- Top campaigns and recent activity. -->
     <div class="row g-3">
       <div class="col-12 col-xl-7">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-white fw-semibold">
-            <i class="bi bi-trophy me-2 text-warning"></i>Top campaigns
+        <div class="card h-100">
+          <div class="card-body pb-0 flex-grow-0">
+            <h3 class="card-title-lg">Top campaigns</h3>
+            <p class="section-sub">By number of recipients</p>
           </div>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
+              <thead>
                 <tr>
-                  <th>Campaign</th>
+                  <th class="ps-4">Campaign</th>
                   <th>Status</th>
                   <th class="text-end">Recipients</th>
-                  <th class="text-end">Messages</th>
-                  <th class="text-end">Delivery</th>
+                  <th class="text-end">Responses</th>
+                  <th class="pe-4" style="min-width: 9rem">Response rate</th>
                 </tr>
               </thead>
               <tbody>
                 @for (c of topCampaigns(); track c.campaignId) {
                   <tr>
-                    <td>
-                      <div class="fw-medium text-truncate">{{ c.campaignName }}</div>
+                    <td class="ps-4">
+                      <a class="campaign-link text-truncate d-block" [routerLink]="['/campaigns', c.campaignId]">{{ c.campaignName }}</a>
                       <div class="small text-muted">{{ c.channel }} · {{ c.createdDate | date: 'mediumDate' }}</div>
                     </td>
                     <td><span class="badge" [class]="statusClass(c.status)">{{ c.status }}</span></td>
                     <td class="text-end">{{ c.recipientCount | number }}</td>
-                    <td class="text-end">{{ c.totalMessages | number }}</td>
-                    <td class="text-end">{{ c.deliveryRate }}%</td>
+                    <td class="text-end">{{ c.formResponseCount | number }}</td>
+                    <td class="pe-4">
+                      <div class="d-flex align-items-center gap-2">
+                        <div class="progress flex-grow-1" style="height: 5px">
+                          <div class="progress-bar" [style.width.%]="responseRate(c)"></div>
+                        </div>
+                        <span class="small fw-bold rate">{{ responseRate(c) }}%</span>
+                      </div>
+                    </td>
                   </tr>
                 } @empty {
                   <tr><td colspan="5" class="text-center text-muted py-4">No campaigns yet</td></tr>
@@ -261,29 +308,29 @@
       </div>
 
       <div class="col-12 col-xl-5">
-        <div class="card shadow-sm h-100">
-          <div class="card-header bg-white fw-semibold">
-            <i class="bi bi-clock-history me-2 text-secondary"></i>Recent activity
-          </div>
-          <ul class="list-group list-group-flush activity-list">
-            @for (a of activities(); track a.auditId) {
-              <li class="list-group-item d-flex gap-3 align-items-start">
-                <span class="activity-dot"></span>
-                <div class="flex-grow-1 min-w-0">
-                  <div class="text-truncate">
-                    <span class="fw-medium">{{ a.action || 'Activity' }}</span>
-                    @if (a.entityName) { <span class="text-muted">· {{ a.entityName }}</span> }
-                    @if (a.entityId) { <span class="text-muted">#{{ a.entityId }}</span> }
-                  </div>
-                  <div class="small text-muted">
-                    {{ a.userName || 'System' }} · {{ a.createdDate | date: 'short' }}
+        <div class="card h-100">
+          <div class="card-body">
+            <h3 class="card-title-lg">Recent activity</h3>
+            <p class="section-sub">What people did in the portal</p>
+            <div class="timeline">
+              @for (a of activities(); track a.auditId) {
+                @let look = activityLook(a.action);
+                <div class="tl-item">
+                  <span class="tl-icon" [class]="look.tone"><i class="bi" [class]="look.icon"></i></span>
+                  <div class="min-w-0 flex-grow-1">
+                    <div class="tl-title text-truncate">
+                      {{ actionLabel(a.action) }}
+                      @if (a.entityName) { <span class="text-muted fw-semibold">· {{ a.entityName }}</span> }
+                      @if (a.entityId) { <span class="text-muted fw-semibold">#{{ a.entityId }}</span> }
+                    </div>
+                    <div class="tl-when">{{ a.userName || 'System' }} · {{ a.createdDate | date: 'short' }}</div>
                   </div>
                 </div>
-              </li>
-            } @empty {
-              <li class="list-group-item text-center text-muted py-4">No recent activity</li>
-            }
-          </ul>
+              } @empty {
+                <div class="text-center text-muted py-4">No recent activity</div>
+              }
+            </div>
+          </div>
         </div>
       </div>
     </div>

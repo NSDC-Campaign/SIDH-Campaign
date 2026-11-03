@@ -1,0 +1,42 @@
+<button type="button" class="btn btn-outline-primary btn-sm text-nowrap" [disabled]="disabled()"
+  [attr.aria-expanded]="open()" aria-haspopup="true" (click)="toggle()">
+  <i class="bi bi-plus-lg me-1"></i>Add filter
+</button>
+
+@if (open()) {
+  <div class="picker" role="dialog" aria-label="Add a filter">
+    @if (field(); as f) {
+      <div class="picker-head">
+        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" aria-label="Back to fields" (click)="back()">
+          <i class="bi bi-chevron-left"></i>
+        </button>
+        <span class="text-truncate" [title]="f.field">{{ f.field | humanize }}</span>
+      </div>
+    }
+
+    <input #box type="search" class="form-control form-control-sm"
+      [placeholder]="field() ? 'Find a value' : 'Find a field'"
+      [value]="query()" (input)="query.set(box.value)" />
+
+    <ul class="picker-list list-unstyled mb-0">
+      @if (field()) {
+        @for (v of valueChoices(); track v) {
+          <li><button type="button" (click)="chooseValue(v)" [title]="v">{{ v | humanize: 'value' }}</button></li>
+        } @empty {
+          <li class="picker-empty">No matching value</li>
+        }
+      } @else {
+        @for (f of fieldChoices(); track f.field) {
+          <li>
+            <button type="button" (click)="chooseField(f)" [title]="f.field">
+              <span class="text-truncate">{{ f.field | humanize }}</span>
+              <span class="picker-count">{{ f.values.length }}</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="picker-empty">{{ used().length && !query() ? 'Every field already has a filter' : 'No matching field' }}</li>
+        }
+      }
+    </ul>
+  </div>
+}

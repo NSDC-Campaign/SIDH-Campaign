@@ -1,0 +1,171 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4 page-wrap">
+  <div class="mb-3">
+    <h1 class="page-title mb-1">Contact history</h1>
+    <p class="text-muted mb-0">
+      How many times one person has been contacted, on which channels and by which campaigns. Look them up by reference
+      ID; no name or phone number is shown. Each look-up is recorded in the audit trail.
+    </p>
+  </div>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-5 col-lg-4">
+          <label class="form-label small mb-1" for="ref">Candidate reference ID</label>
+          <input id="ref" type="text" class="form-control" maxlength="100" [(ngModel)]="reference" (keyup.enter)="submit()" />
+        </div>
+        <div class="col-md-3 col-lg-2">
+          <button class="btn btn-primary w-100" (click)="submit()" [disabled]="loading() || !reference.trim()">
+            <i class="bi bi-search me-1"></i>Look up
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (error(); as e) {
+    <div class="alert alert-danger py-2" role="alert">{{ e }}</div>
+  }
+
+  @if (loading()) {
+    <div class="text-center py-5"><span class="spinner-border text-primary"></span></div>
+  }
+
+  @if (history(); as h) {
+    @if (h.optOuts.length) {
+      <div class="alert alert-warning py-2" role="alert">
+        <i class="bi bi-slash-circle me-1"></i>
+        This person has asked not to be contacted on:
+        @for (o of h.optOuts; track $index) {
+          <strong>{{ optOutLabel(o.channel) }}</strong> (since {{ o.createdDate | date: 'd MMM y' }})@if (!$last) {, }
+        }.
+        <a routerLink="/do-not-contact" class="alert-link ms-1">Do-not-contact list</a>
+      </div>
+    }
+
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-3">
+        <div class="card shadow-sm h-100"><div class="card-body">
+          <div class="text-muted small">Times contacted</div>
+          <div class="display-6 fw-semibold">{{ h.totalAttempts }}</div>
+          <div class="text-muted small">messages sent and calls made</div>
+        </div></div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card shadow-sm h-100"><div class="card-body">
+          <div class="text-muted small">Channels used</div>
+          <div class="display-6 fw-semibold">{{ h.channelsUsed }} <span class="fs-6 text-muted">of 3</span></div>
+          <div class="text-muted small">SMS, WhatsApp, calls</div>
+        </div></div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card shadow-sm h-100"><div class="card-body">
+          <div class="text-muted small">Campaigns</div>
+          <div class="display-6 fw-semibold">{{ h.campaigns }}</div>
+          <div class="text-muted small">they were part of</div>
+        </div></div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card shadow-sm h-100"><div class="card-body">
+          <div class="text-muted small">First / last contact</div>
+          <div class="fw-semibold">{{ h.firstContact ? (h.firstContact | date: 'd MMM y') : '—' }}</div>
+          <div class="fw-semibold">{{ h.lastContact ? (h.lastContact | date: 'd MMM y') : '—' }}</div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">By channel</div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Channel</th><th class="text-end">Times contacted</th><th class="text-end">Reached</th>
+              <th class="text-end">Failed</th><th class="text-end">Not confirmed</th><th>First</th><th>Last</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of h.channels; track c.channel) {
+              <tr [class.text-muted]="c.attempts === 0">
+                <td class="fw-medium">{{ channelLabel(c.channel) }}</td>
+                <td class="text-end">{{ c.attempts }}</td>
+                <td class="text-end">{{ c.reached }}</td>
+                <td class="text-end">{{ c.failed }}</td>
+                <td class="text-end">{{ c.other }}</td>
+                <td class="small">{{ c.firstContact ? (c.firstContact | date: 'd MMM y, h:mm a') : '—' }}</td>
+                <td class="small">{{ c.lastContact ? (c.lastContact | date: 'd MMM y, h:mm a') : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer bg-white small text-muted">
+        Reached = delivered (SMS, WhatsApp) or answered (call). Not confirmed = sent without a delivery report, missed, or still pending.
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">By campaign</div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Campaign</th><th class="text-end">SMS</th><th class="text-end">WhatsApp</th><th class="text-end">Calls</th>
+              <th>Form link</th><th>Last contact</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of h.byCampaign; track c.campaignId) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/campaigns', c.campaignId]" class="fw-medium text-decoration-none">{{ c.campaignName }}</a>
+                  @if (c.campaignChannel) { <span class="badge text-bg-light border ms-1">{{ c.campaignChannel }}</span> }
+                </td>
+                <td class="text-end">{{ c.sms }}</td>
+                <td class="text-end">{{ c.whatsApp }}</td>
+                <td class="text-end">{{ c.voice }}</td>
+                <td class="small">
+                  @if (c.formSubmitted) { <span class="badge text-bg-success">Answered</span> }
+                  @else if (c.included) { <span class="badge text-bg-secondary">Not answered</span> }
+                  @else { — }
+                </td>
+                <td class="small">{{ c.lastContact ? (c.lastContact | date: 'd MMM y') : '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="text-center text-muted py-4">This person has not been part of any campaign.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Contacts, newest first</div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>When</th><th>Channel</th><th>Campaign</th><th>Status</th><th>Result</th></tr>
+          </thead>
+          <tbody>
+            @for (e of h.timeline; track $index) {
+              <tr>
+                <td class="small">{{ e.date ? (e.date | date: 'd MMM y, h:mm a') : 'Date not recorded' }}</td>
+                <td>{{ channelLabel(e.channel) }}</td>
+                <td class="small">{{ e.campaignName }}</td>
+                <td class="small">{{ e.status || '—' }}</td>
+                <td><span class="badge" [class]="outcomeClass(e.outcome)">{{ outcomeLabel(e.outcome) }}</span></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="text-center text-muted py-4">This person has not been contacted yet.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (h.timelineTruncated) {
+        <div class="card-footer bg-white small text-muted">Only the newest 200 contacts are listed. The counts above include all of them.</div>
+      }
+    </div>
+  }
+</div>

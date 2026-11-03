@@ -18,6 +18,13 @@ export const routes: Routes = [
     loadChildren: () => import('./features/dashboard/dashboard.routes').then((m) => m.DASHBOARD_ROUTES),
   },
   {
+    // Campaign analytics: KPIs and charts across states and channels. Aggregated counts only, like the dashboard.
+    path: 'analytics',
+    canActivate: [authGuard, requireAccess('Reporting')],
+    loadComponent: () => import('./features/analytics/analytics-page').then((m) => m.AnalyticsPage),
+    title: 'Analytics · SIDH',
+  },
+  {
     path: 'campaigns',
     canActivate: [authGuard, requireAccess('Reporting')],
     loadChildren: () => import('./features/campaigns/campaigns.routes').then((m) => m.CAMPAIGNS_ROUTES),
@@ -54,6 +61,13 @@ export const routes: Routes = [
     canActivate: [authGuard, requireAccess('Reporting')],
     loadComponent: () => import('./features/suppressions/suppressions-page').then((m) => m.SuppressionsPage),
     title: 'Do-not-contact list · SIDH',
+  },
+  {
+    // How often one person has been contacted, per channel and campaign. A read of personal data, so it needs reporting access (enforced by the API, which also audits each look-up).
+    path: 'contact-history',
+    canActivate: [authGuard, requireAccess('Reporting')],
+    loadComponent: () => import('./features/contact-history/contact-history-page').then((m) => m.ContactHistoryPage),
+    title: 'Contact history · SIDH',
   },
   {
     // Where a signed-in user lands when the role they hold may not use the section they opened.

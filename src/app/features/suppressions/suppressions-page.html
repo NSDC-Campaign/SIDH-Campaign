@@ -1,8 +1,8 @@
 <app-portal-nav />
 
-<div class="container-fluid px-3 px-lg-4 py-4">
+<div class="container-fluid px-3 px-lg-4 py-4 page-wrap">
   <div class="mb-3">
-    <h1 class="h3 fw-semibold mb-1"><i class="bi bi-slash-circle text-primary me-2"></i>Do-not-contact list</h1>
+    <h1 class="page-title mb-1">Do-not-contact list</h1>
     <p class="text-muted mb-0">
       People on this list are skipped by every campaign, send, retry and push on the channel shown. Candidates can add
       themselves from the link in their form. Only reference IDs are kept here — never names or phone numbers.
@@ -87,7 +87,7 @@
           } @else {
             @for (r of rows()?.items ?? []; track r.suppressionId) {
               <tr [class.text-muted]="r.removedDate">
-                <td class="font-monospace small">{{ r.referenceId }}</td>
+                <td class="font-monospace small"><a routerLink="/contact-history" [queryParams]="{ ref: r.referenceId }" class="text-decoration-none" title="How often this person has been contacted">{{ r.referenceId }}</a></td>
                 <td>{{ channelLabel(r.channel) }}</td>
                 <td class="small">{{ reasonLabel(r.reason) }}</td>
                 <td class="small">{{ r.createdDate | date: 'medium' }}</td>

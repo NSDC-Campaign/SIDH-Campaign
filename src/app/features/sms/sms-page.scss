@@ -3,23 +3,14 @@
 }
 
 .sms-page {
-  max-width: 1200px;
+  max-width: 1400px;
   margin-inline: auto;
 }
 
-.card {
-  border: 0;
-  border-radius: 0.9rem;
-}
-
-.card-header {
-  border-bottom: 1px solid #eef2f6;
-}
-
 .nav-pills .nav-link {
-  color: #475569;
-  background: #fff;
-  border: 1px solid #e2e8f0;
+  color: var(--phx-nav-text);
+  background: var(--phx-surface);
+  border: 1px solid var(--phx-border);
 }
 
 .nav-pills .nav-link.active {

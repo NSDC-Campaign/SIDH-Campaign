@@ -3,17 +3,8 @@
 }
 
 .campaign-detail {
-  max-width: 1300px;
+  max-width: 1400px;
   margin-inline: auto;
-}
-
-.card {
-  border: 0;
-  border-radius: 0.9rem;
-}
-
-.card-header {
-  border-bottom: 1px solid #eef2f6;
 }
 
 .history-list {
@@ -25,7 +16,7 @@
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
-  background: #2563eb;
+  background: var(--phx-primary);
   margin-top: 0.4rem;
   flex-shrink: 0;
 }
@@ -44,17 +35,11 @@
 .modal-card {
   width: 100%;
   max-width: 26rem;
-  border: 0;
+  box-shadow: var(--phx-shadow);
 }
 
 .modal-card-lg {
   max-width: 46rem;
   max-height: 90vh;
   overflow-y: auto;
-}
-
-/* Polar-area chart cards need a bounded canvas height (maintainAspectRatio off). */
-.polar-body {
-  height: 240px;
-  position: relative;
 }
