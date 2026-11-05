@@ -1,0 +1,9 @@
+/* Notes under the India map: the people not placed on it, how to zoom, and the map source. */
+.map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin-top: 0.5rem;
+  color: var(--phx-muted);
+  font-size: 0.78rem;
+}

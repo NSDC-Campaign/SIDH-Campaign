@@ -45,6 +45,17 @@ export interface AnalyticsStateRow {
   responded: number;
   nonResponded: number;
   responseRate: number;
+  /** The same people split by their campaign's channel (the map's pie for this state). */
+  channels: AnalyticsStateChannel[];
+}
+
+/** People of one state reached through one channel. */
+export interface AnalyticsStateChannel {
+  channel: AnalyticsChannel;
+  label: string;
+  targeted: number;
+  responded: number;
+  responseRate: number;
 }
 
 export interface AnalyticsChannelRow {

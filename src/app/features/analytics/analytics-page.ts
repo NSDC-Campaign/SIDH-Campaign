@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -18,8 +18,9 @@ import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 import { EChart, EChartClick } from '../../shared/charts/echart/echart';
 import { CHANNEL_COLOURS, compact, full, readChartTokens } from '../../shared/charts/echart/chart-theme';
 import * as charts from './analytics-charts';
+import { StateCentres, indiaMapOption, loadIndiaMap } from './analytics-map';
 
-type Tab = 'overview' | 'states' | 'channels' | 'calls';
+type Tab = 'overview' | 'states' | 'map' | 'channels' | 'calls';
 type Preset = 'today' | '7d' | '30d' | '90d' | '365d' | 'all';
 
 /** Filters set by clicking a chart. They narrow the global filters and are cleared on their own. */
@@ -80,7 +81,7 @@ function daysAgo(days: number): string {
   selector: 'app-analytics-page',
   imports: [DatePipe, FormsModule, RouterLink, PortalNav, EChart],
   templateUrl: './analytics-page.html',
-  styleUrls: ['./analytics-page.scss', './analytics-cards.scss'],
+  styleUrls: ['./analytics-page.scss', './analytics-cards.scss', './analytics-map.scss'],
   host: { '(document:click)': 'onDocumentClick($event)' },
 })
 export class AnalyticsPage {
@@ -124,8 +125,25 @@ export class AnalyticsPage {
   protected readonly allStates = signal(false);
   protected readonly funnelChannel = signal<AnalyticsChannel | null>(null);
 
+  // ---- map: the boundaries file is fetched the first time the Map tab opens
+  protected readonly mapCentres = signal<StateCentres | null>(null);
+  protected readonly mapError = signal<string | null>(null);
+  /** Zoom and drag are off until asked for, so scrolling the page over the map still scrolls the page. */
+  protected readonly mapRoam = signal(false);
+  /** Bumped by "Reset view": a new option object puts the map back to its starting zoom. */
+  private readonly mapView = signal(0);
+  /** Phone width: the map uses its compact layout. */
+  private readonly narrowQuery = matchMedia('(max-width: 575.98px)');
+  private readonly narrow = signal(this.narrowQuery.matches);
+
   constructor() {
     this.load();
+    effect(() => {
+      if (this.tab() === 'map' && !this.mapCentres() && !this.mapError()) this.loadMap();
+    });
+    const onWidth = (e: MediaQueryListEvent) => this.narrow.set(e.matches);
+    this.narrowQuery.addEventListener('change', onWidth);
+    inject(DestroyRef).onDestroy(() => this.narrowQuery.removeEventListener('change', onWidth));
   }
 
   // ------------------------------------------------------------------ filters
@@ -251,6 +269,12 @@ export class AnalyticsPage {
     this.load();
   }
 
+  /** A click on a state's shape names the state; a click on its pie names the channel and carries the state as the series. */
+  protected drillMap(click: EChartClick): void {
+    const isPie = this.states().some((s) => s.stateName === click.seriesName);
+    this.drillState({ ...click, name: isPie ? click.seriesName! : click.name });
+  }
+
   protected clearDrill(part?: keyof Drill): void {
     this.drill.update((d) => {
       if (!part) return {};
@@ -343,6 +367,7 @@ export class AnalyticsPage {
       targetedByState: this.states().some((s) => s.targeted > 0),
       responseByState: this.states().some((s) => s.targeted > 0),
       rateByState: this.realStates().some((s) => s.targeted > 0),
+      map: this.realStates().some((s) => s.targeted > 0),
       channelShare: d.channels.some((c) => c.initiated > 0),
       channelDelivery: d.channels.some((c) => c.initiated > 0),
       channelRate: d.channels.some((c) => c.targeted > 0),
@@ -359,6 +384,7 @@ export class AnalyticsPage {
     const list: { key: Tab; label: string; icon: string; visible: boolean }[] = [
       { key: 'overview', label: 'Overview', icon: 'bi-grid-1x2', visible: !!s && (s.performance || s.funnel || s.statuses || s.topCampaigns || s.responseTrend || s.heatmap) },
       { key: 'states', label: 'States', icon: 'bi-geo-alt', visible: !!s && (s.campaignsByState || s.targetedByState || s.rateByState) },
+      { key: 'map', label: 'Map', icon: 'bi-map', visible: !!s && s.map },
       { key: 'channels', label: 'Channels', icon: 'bi-broadcast', visible: !!s && (s.channelShare || s.channelRate || s.deliveryFunnel) },
       { key: 'calls', label: 'IVR & agent calls', icon: 'bi-telephone', visible: !!s && (s.callOutcomes || s.agentCalling || s.agents) },
     ];
@@ -417,6 +443,30 @@ export class AnalyticsPage {
     });
   });
   protected readonly stateCount = computed(() => this.realStates().filter((s) => s.targeted > 0).length);
+
+  // Map
+  protected readonly mapOpt = computed(() => {
+    const centres = this.mapCentres();
+    this.mapView();
+    return centres ? indiaMapOption(this.tokens(), this.states(), centres, this.mapRoam(), this.narrow()) : null;
+  });
+  /** People in campaigns aimed at several states (or none): there is no one state to place them in. */
+  protected readonly notOnMap = computed(() => this.states().find((s) => s.stateId == null)?.targeted ?? 0);
+
+  protected resetMapView(): void {
+    this.mapView.update((n) => n + 1);
+  }
+
+  private loadMap(): void {
+    loadIndiaMap().then(
+      (centres) => this.mapCentres.set(centres),
+      () => this.mapError.set('The map could not be loaded. Check your connection and open the tab again.'),
+    );
+  }
+
+  protected retryMap(): void {
+    this.mapError.set(null);
+  }
 
   // Channels
   protected readonly channelShareOpt = computed(() => charts.channelShareOption(this.tokens(), this.channelRows()));
