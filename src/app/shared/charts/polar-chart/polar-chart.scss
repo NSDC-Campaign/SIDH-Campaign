@@ -2,30 +2,27 @@
   display: block;
 }
 
-.polar-wrap {
-  display: flex;
-  align-items: center;
-  gap: 1rem 1.25rem;
-  flex-wrap: wrap;
-}
-
-/* Fixed width with min-width 0: otherwise the canvas's default 300px width holds the box open. */
 .polar-canvas {
   position: relative;
-  flex: 0 0 220px;
-  width: 220px;
-  min-width: 0;
-  height: 220px;
+  max-width: 280px;
+  height: 260px;
   margin-inline: auto;
 }
 
-/* Takes the remaining width; drops below the chart when the card is narrow. */
+/*
+ * The legend under the chart: as many columns as fit the card, every entry
+ * listed. It scrolls past about ten rows so a long campaign list does not
+ * stretch the card down the page.
+ */
 .polar-legend {
-  flex: 1 1 200px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.1rem 1rem;
+  max-height: 260px;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--phx-border-soft);
+  overflow-y: auto;
 }
 
 .legend-row {
@@ -50,18 +47,6 @@
 .legend-row:disabled {
   cursor: default;
   opacity: 1;
-}
-
-/* The remainder line: aligned with the row text, quieter than a legend entry. */
-.legend-more {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.15rem;
-  padding: 0.3rem 0.35rem 0 1.55rem;
-  border-top: 1px solid var(--phx-border-soft);
-  color: var(--phx-muted);
-  font-size: 0.78rem;
 }
 
 .legend-swatch {

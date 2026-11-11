@@ -1,27 +1,19 @@
 @if (slices().length > 0) {
-  <div class="polar-wrap">
-    <div class="polar-canvas">
-      <canvas baseChart type="polarArea" [data]="data()" [options]="options"></canvas>
-    </div>
-
-    <ul class="polar-legend list-unstyled mb-0">
-      @for (slice of slices(); track slice.label) {
-        <li>
-          <button type="button" class="legend-row" [disabled]="!canOpen(slice)" [title]="slice.label" (click)="open(slice)">
-            <span class="legend-swatch" [style.background]="slice.color"></span>
-            <span class="legend-label text-truncate">{{ slice.label }}</span>
-            <span class="legend-value">{{ slice.value | number }}</span>
-          </button>
-        </li>
-      }
-      @if (rest(); as more) {
-        <li class="legend-more">
-          <span>+ {{ more.count | number }} more {{ otherNoun() }}</span>
-          <span class="legend-value">{{ more.value | number }}</span>
-        </li>
-      }
-    </ul>
+  <div class="polar-canvas">
+    <canvas baseChart type="polarArea" [data]="data()" [options]="options"></canvas>
   </div>
+
+  <ul class="polar-legend list-unstyled mb-0">
+    @for (slice of slices(); track $index) {
+      <li>
+        <button type="button" class="legend-row" [disabled]="!canOpen(slice)" [title]="slice.label" (click)="open(slice)">
+          <span class="legend-swatch" [style.background]="slice.color"></span>
+          <span class="legend-label text-truncate">{{ slice.label }}</span>
+          <span class="legend-value">{{ slice.value | number }}</span>
+        </button>
+      </li>
+    }
+  </ul>
 } @else {
   <div class="text-center text-muted py-4 small">{{ emptyText() }}</div>
 }

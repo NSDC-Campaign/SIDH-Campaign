@@ -36,9 +36,11 @@
               </select>
               <div class="form-text">
                 @if (channel() === 'WhatsApp') {
-                  Sent by this app through Ozonetel's WhatsApp API — one template message per candidate.
+                  Sent by this app through the WhatsApp API — one template message per candidate.
+                } @else if (channel() === 'AgentAssisted') {
+                  Agents call each candidate from the Smartflo dialer, with the candidate's form link.
                 } @else {
-                  The channel Ozonetel delivers this campaign's form link over.
+                  The channel this campaign's form link is delivered over.
                 }
               </div>
             </div>
@@ -54,21 +56,24 @@
               <div class="invalid-feedback">A form is required — the campaign exists to deliver its link.</div>
             </div>
 
-            <!-- Why this campaign may contact people, and what kind of message it is. -->
-            <div class="col-md-4">
+            <!-- Why this campaign may contact people, and what kind of message it is. An agent call
+                 sends no message, so it has no message class. -->
+            <div [class]="isAgentCall() ? 'col-md-6' : 'col-md-4'">
               <label class="form-label" for="cbasis">Lawful basis</label>
               <select id="cbasis" class="form-select" formControlName="lawfulBasis">
                 @for (b of lawfulBases; track b.value) { <option [value]="b.value">{{ b.label }}</option> }
               </select>
               <div class="form-text">Why this campaign may contact people. The Client confirms this for each campaign.</div>
             </div>
-            <div class="col-md-4">
-              <label class="form-label" for="cclass">Message class</label>
-              <select id="cclass" class="form-select" formControlName="messageClass">
-                @for (m of messageClasses; track m.value) { <option [value]="m.value">{{ m.label }}</option> }
-              </select>
-            </div>
-            <div class="col-md-4">
+            @if (!isAgentCall()) {
+              <div class="col-md-4">
+                <label class="form-label" for="cclass">Message class</label>
+                <select id="cclass" class="form-select" formControlName="messageClass">
+                  @for (m of messageClasses; track m.value) { <option [value]="m.value">{{ m.label }}</option> }
+                </select>
+              </div>
+            }
+            <div [class]="isAgentCall() ? 'col-md-6' : 'col-md-4'">
               <label class="form-label" for="cpurpose">Purpose (one sentence)</label>
               <input id="cpurpose" type="text" class="form-control" maxlength="300" formControlName="purpose" />
             </div>
@@ -76,14 +81,42 @@
               <div class="col-12"><div class="alert alert-warning py-2 mb-0" role="alert">{{ problem }}</div></div>
             }
 
-            @if (channel() !== 'WhatsApp') {
+            @if (isAgentCall()) {
             <div class="col-md-6">
-              <label class="form-label" for="cozonetel">Ozonetel campaign name</label>
-              <input id="cozonetel" type="text" class="form-control" formControlName="ozonetelCampaignName"
-                placeholder="e.g. Wisethink_Feedback_Aug" />
+              <label class="form-label" for="cdialer">Smartflo dialer campaign</label>
+              @if (dialerOptions(); as options) {
+                <div class="input-group">
+                  <select id="cdialer" class="form-select" formControlName="ozonetelCampaignName">
+                    <option value="">Choose a dialer campaign…</option>
+                    @if (dialerMissing()) {
+                      <option [value]="dialerValue()">ID {{ dialerValue() }} (not found in Smartflo)</option>
+                    }
+                    @for (d of options; track d.id) {
+                      <option [value]="d.id">{{ d.name }} ({{ d.id }})</option>
+                    }
+                  </select>
+                  <button type="button" class="btn btn-outline-secondary" (click)="loadDialerCampaigns(true)"
+                    [disabled]="dialerLoading()" title="Reload the list from Smartflo"
+                    aria-label="Reload the list from Smartflo">
+                    <i class="bi bi-arrow-clockwise" [class.spin]="dialerLoading()" aria-hidden="true"></i>
+                  </button>
+                </div>
+              } @else {
+                <input id="cdialer" type="text" class="form-control" formControlName="ozonetelCampaignName"
+                  placeholder="Dialer campaign ID, e.g. 10452" />
+                @if (dialerLoading()) {
+                  <div class="form-text">Loading dialer campaigns from Smartflo…</div>
+                } @else if (dialerList(); as list) {
+                  <div class="form-text text-warning-emphasis">
+                    {{ list.available ? 'Smartflo has no dialer campaigns yet.' : (list.reason || 'The list could not be loaded.') }}
+                    Type the ID instead, or
+                    <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="loadDialerCampaigns(true)">try again</button>.
+                  </div>
+                }
+              }
               <div class="form-text">
-                The outbound campaign already created in the Ozonetel portal. Candidates are uploaded into it
-                — Ozonetel then runs the SMS / agent calling. Not used for WhatsApp.
+                The dialer campaign already created in the Smartflo portal. Candidates are uploaded to it when you
+                push the campaign.
               </div>
             </div>
             }

@@ -45,3 +45,17 @@ thead th[role='button'] {
     background: var(--phx-primary-soft);
   }
 }
+
+// Reload button on the dialer campaign picker turns while the list loads.
+.spin {
+  display: inline-block;
+  animation: dialer-spin 0.9s linear infinite;
+}
+
+@keyframes dialer-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation: none; }
+}

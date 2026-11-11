@@ -1,4 +1,4 @@
-import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -17,6 +17,8 @@ import {
   CAMPAIGN_STATUSES,
   CampaignQuery,
   CampaignSummary,
+  DialerCampaignList,
+  DialerCampaignOption,
   LAWFUL_BASES,
   MESSAGE_CLASSES,
 } from '../../core/models/campaign.models';
@@ -37,7 +39,7 @@ export class CampaignList {
   private readonly templatesApi = inject(SmsTemplateService);
 
   /**
-   * A new campaign is created on the channel Ozonetel will deliver its form link
+   * A new campaign is created on the channel its form link is delivered
    * over — SMS, WhatsApp, or AgentAssisted. IVRS and the older link-only Form campaigns
    * can no longer be chosen, but stay filterable so existing ones remain reachable.
    */
@@ -118,7 +120,7 @@ export class CampaignList {
 
   private basisProblemNow(): string | null {
     const v = this.form.getRawValue();
-    return v.messageClass === 'Marketing' && v.lawfulBasis !== 'Consent'
+    return v.channel !== 'AgentAssisted' && v.messageClass === 'Marketing' && v.lawfulBasis !== 'Consent'
       ? 'A marketing campaign needs consent as its lawful basis. Choose "Consent of the person", or set the message class to Service.'
       : null;
   }
@@ -131,6 +133,54 @@ export class CampaignList {
   protected readonly channel = toSignal(this.form.controls.channel.valueChanges, {
     initialValue: this.form.controls.channel.value,
   });
+
+  /** Agent-assisted: called from the dialer, so the dialer campaign ID applies and the message class does not. */
+  protected readonly isAgentCall = computed(() => this.channel() === 'AgentAssisted');
+
+  // --- Smartflo dialer campaign picker ---------------------------------------
+
+  /** The list from Smartflo; null until first asked for (only when an agent-assisted form is open). */
+  protected readonly dialerList = signal<DialerCampaignList | null>(null);
+  protected readonly dialerLoading = signal(false);
+
+  /** The chosen dialer campaign ID, tracked so a saved ID missing from the list can still be shown. */
+  protected readonly dialerValue = toSignal(this.form.controls.ozonetelCampaignName.valueChanges, {
+    initialValue: this.form.controls.ozonetelCampaignName.value,
+  });
+
+  /** The options for the dropdown, or null to fall back to typing the ID (Smartflo not set up, not answering, or no campaigns). */
+  protected readonly dialerOptions = computed<DialerCampaignOption[] | null>(() => {
+    const list = this.dialerList();
+    return list?.available && list.campaigns.length > 0 ? list.campaigns : null;
+  });
+
+  /** A saved ID that Smartflo no longer lists (deleted in the portal): kept as an option so editing does not silently clear it. */
+  protected readonly dialerMissing = computed(() => {
+    const value = (this.dialerValue() ?? '').trim();
+    const options = this.dialerOptions();
+    return !!value && !!options && !options.some((o) => o.id === value);
+  });
+
+  private readonly loadDialerWhenNeeded = effect(() => {
+    if (this.formOpen() && this.isAgentCall() && this.dialerList() === null) {
+      untracked(() => this.loadDialerCampaigns(false));
+    }
+  });
+
+  protected loadDialerCampaigns(refresh: boolean): void {
+    if (this.dialerLoading()) return;
+    this.dialerLoading.set(true);
+    this.api.getDialerCampaigns(refresh).subscribe({
+      next: (res) => {
+        this.dialerList.set(res.data ?? { available: false, reason: res.message || null, campaigns: [] });
+        this.dialerLoading.set(false);
+      },
+      error: () => {
+        this.dialerList.set({ available: false, reason: 'The list could not be loaded.', campaigns: [] });
+        this.dialerLoading.set(false);
+      },
+    });
+  }
 
   // --- Follow-up ----------------------------------------------------------
 
@@ -357,6 +407,10 @@ export class CampaignList {
     // An SMS template only applies to SMS campaigns; never send it for other channels.
     if (value.channel !== 'SMS') {
       value.smsTemplateId = null;
+    }
+    // An agent call sends no message, so it has no message class to choose; it is stored as Service.
+    if (value.channel === 'AgentAssisted') {
+      value.messageClass = 'Service';
     }
     // Without a campaign to follow up there is no series, so the audience rule
     // must not travel — the API rejects a filter with nothing to filter against.

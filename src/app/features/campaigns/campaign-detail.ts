@@ -82,6 +82,15 @@ export class CampaignDetailPage {
   protected readonly pushing = signal(false);
   protected readonly pushResult = signal<OzonetelPushResult | null>(null);
   protected readonly pushError = signal<string | null>(null);
+
+  /** The dialer's reasons for the batches it refused in the last push, each once. */
+  protected readonly pushFailureReasons = computed(() => [
+    ...new Set(
+      (this.pushResult()?.uploads ?? [])
+        .filter((u) => u.status === 'Failed' && !!u.errorMessage)
+        .map((u) => u.errorMessage as string),
+    ),
+  ]);
   protected readonly ozonetelPickerOpen = signal(false);
   protected readonly ozonetelSelectedRefs = signal<string[]>([]);
   protected readonly uploads = signal<OzonetelUpload[]>([]);
@@ -94,7 +103,7 @@ export class CampaignDetailPage {
    */
   protected readonly isWhatsApp = computed<boolean>(() => this.dashboard()?.channel === 'WhatsApp');
 
-  /** True when the campaign has no Ozonetel campaign name — a push would be rejected. */
+  /** True when the campaign has no dialer campaign ID (stored as ozonetelCampaignName) — a push would be rejected. */
   protected readonly needsOzonetelName = computed<boolean>(() => {
     const detail = this.detail();
     return detail != null && !detail.ozonetelCampaignName && !this.isWhatsApp();
@@ -269,12 +278,12 @@ export class CampaignDetailPage {
           this.loadUploads();
           this.loadRecipients();
         } else {
-          this.pushError.set(res.message || 'Could not push to Ozonetel.');
+          this.pushError.set(res.message || 'Could not push to the dialer.');
         }
       },
       error: (err) => {
         this.pushing.set(false);
-        this.pushError.set(err?.error?.message || 'Could not push to Ozonetel.');
+        this.pushError.set(err?.error?.message || 'Could not push to the dialer.');
       },
     });
   }

@@ -34,8 +34,8 @@
           </button>
         } @else {
           <button class="btn btn-primary btn-sm" (click)="openOzonetel()" [disabled]="needsOzonetelName()"
-            [title]="needsOzonetelName() ? 'Set this campaign\'s Ozonetel campaign name first (Edit campaign)' : 'Upload candidates to Ozonetel'">
-            <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to Ozonetel
+            [title]="needsOzonetelName() ? 'Set the dialer campaign ID first (Edit campaign)' : 'Upload candidates to the dialer'">
+            <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to dialer
             @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1">{{ candidateCount() }}</span> }
           </button>
         }
@@ -50,8 +50,8 @@
       <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
         <i class="bi bi-exclamation-triangle-fill"></i>
         <div class="flex-grow-1">
-          This campaign has <strong>no Ozonetel campaign name</strong>, so its candidates can't be uploaded yet.
-          Set the name of the outbound campaign created in the Ozonetel portal.
+          This campaign has <strong>no dialer campaign ID</strong>, so its candidates can't be uploaded yet.
+          Set the ID of the dialer campaign created in the Smartflo portal.
         </div>
         <a routerLink="/campaigns" class="btn btn-sm btn-outline-warning text-nowrap"><i class="bi bi-pencil me-1"></i>Go to Campaigns</a>
       </div>
@@ -61,7 +61,7 @@
       <div class="alert alert-success d-flex align-items-center" role="alert">
         <i class="bi bi-check-circle-fill me-2"></i>
         <span>
-          Pushed to Ozonetel campaign <strong>{{ p.ozonetelCampaignName }}</strong> —
+          Pushed to dialer campaign <strong>{{ p.ozonetelCampaignName }}</strong> —
           <strong>{{ p.queuedRows }}</strong> queued
           @if (p.failedRows > 0) { , <strong>{{ p.failedRows }}</strong> failed }
           @if (p.skippedNoPhone > 0) { , {{ p.skippedNoPhone }} skipped (no number in Wisethink) }
@@ -128,7 +128,7 @@
               <span class="text-muted fw-normal small">· polar</span>
             </div>
             <div class="card-body">
-              <app-polar-chart [points]="ci.responsesByLanguage" otherNoun="languages" emptyText="No responses yet" />
+              <app-polar-chart [points]="ci.responsesByLanguage" emptyText="No responses yet" />
             </div>
           </div>
         </div>
@@ -154,7 +154,7 @@
               <span class="text-muted fw-normal small">· forms filled</span>
             </div>
             <div class="card-body">
-              <app-polar-chart [points]="comparePolar()" [highlightId]="campaignId" otherNoun="campaigns"
+              <app-polar-chart [points]="comparePolar()" [highlightId]="campaignId"
                 emptyText="No responses yet" />
             </div>
           </div>
@@ -260,7 +260,7 @@
     @if (!isWhatsApp()) {
     <div class="card shadow-sm mt-4">
       <div class="card-header bg-white d-flex justify-content-between align-items-center">
-        <span class="fw-semibold"><i class="bi bi-cloud-arrow-up me-1"></i>Ozonetel uploads</span>
+        <span class="fw-semibold"><i class="bi bi-cloud-arrow-up me-1"></i>Dialer uploads</span>
         <button class="btn btn-outline-secondary btn-sm" (click)="loadUploads()" [disabled]="uploadsLoading()" title="Refresh">
           <i class="bi bi-arrow-clockwise"></i>
         </button>
@@ -270,7 +270,7 @@
           <thead class="table-light">
             <tr>
               <th class="text-nowrap">Pushed</th>
-              <th class="text-nowrap">Ozonetel campaign</th>
+              <th class="text-nowrap">Dialer campaign</th>
               <th class="text-nowrap">Status</th>
               <th class="text-nowrap text-end">Rows</th>
               <th class="text-nowrap text-end">Processed</th>
@@ -299,7 +299,7 @@
                   <td class="small"><code>{{ u.transactionId || '—' }}</code></td>
                 </tr>
               } @empty {
-                <tr><td colspan="7" class="text-center text-muted py-4">No uploads yet — use “Push to Ozonetel”.</td></tr>
+                <tr><td colspan="7" class="text-center text-muted py-4">No uploads yet — use “Push to dialer”.</td></tr>
               }
             }
           </tbody>
@@ -307,7 +307,7 @@
       </div>
       @if (uploads().length > 0) {
         <div class="card-footer bg-white small text-muted">
-          Ozonetel processes uploads asynchronously — a row stays <strong>Queued</strong> until their callback reports the result.
+          The dialer may process uploads in the background — a row stays <strong>Queued</strong> until it reports the result.
         </div>
       }
     </div>
@@ -395,7 +395,7 @@
         } @else if (dashboard()?.channel === 'AgentAssisted') {
           <div class="alert alert-warning py-2 mb-0 small">
             <i class="bi bi-exclamation-circle me-1"></i>
-            AgentAssisted campaigns are not executed here. Push to Ozonetel via the <strong>Push to Ozonetel</strong> button instead.
+            AgentAssisted campaigns are not executed here. Send them to the dialer with the <strong>Push to dialer</strong> button instead.
           </div>
         } @else {
           <div class="alert alert-info py-2 mb-0 small"><i class="bi bi-telephone me-1"></i>An IVRS call will be placed to every candidate.</div>
@@ -491,7 +491,7 @@
       <div class="card-body">
         <p class="small text-muted">
           Generates a unique encoded form URL per candidate — <strong>no message is sent</strong>.
-          Hand the URL to an external campaign operator (e.g. Ozonetel). The <em>Agent URL</em> variant
+          Hand the URL to an external campaign operator (e.g. a dialer). The <em>Agent URL</em> variant
           records submissions as filled by an agent; the <em>Candidate URL</em> as filled by the candidate.
         </p>
 
@@ -579,13 +579,13 @@
   <div class="modal-backdrop-custom" (click)="!pushing() && closeOzonetel()">
     <div class="card shadow modal-card modal-card-lg" (click)="$event.stopPropagation()">
       <div class="card-header bg-white fw-semibold">
-        <i class="bi bi-cloud-arrow-up-fill text-primary me-1"></i>Push candidates to Ozonetel
+        <i class="bi bi-cloud-arrow-up-fill text-primary me-1"></i>Push candidates to the dialer
       </div>
       <div class="card-body">
         <p class="small text-muted">
-          Uploads each candidate's phone number and their two personalized form URLs into the Ozonetel
-          campaign <strong>{{ detail()?.ozonetelCampaignName }}</strong>. Ozonetel runs the campaign and picks the URL
-          that suits it — the agent URL for calling, the candidate URL for SMS/WhatsApp. No message is sent from here.
+          Uploads each candidate's phone number, reference ID and form links (one for the agent, one for the
+          candidate) to Smartflo dialer campaign <strong>{{ detail()?.ozonetelCampaignName }}</strong>. Agents call
+          the candidates from the dialer. No message is sent from here.
         </p>
 
         @if (pushError()) {
@@ -593,16 +593,28 @@
         }
 
         @if (pushResult(); as p) {
-          <div class="alert alert-success py-2 small">
-            <i class="bi bi-check-circle-fill me-2"></i>
-            {{ p.queuedRows }} row(s) queued with Ozonetel
+          <div class="alert py-2 small"
+            [class.alert-success]="p.failedRows === 0"
+            [class.alert-warning]="p.failedRows > 0 && p.queuedRows > 0"
+            [class.alert-danger]="p.failedRows > 0 && p.queuedRows === 0">
+            <i class="bi me-2" [class.bi-check-circle-fill]="p.failedRows === 0"
+              [class.bi-exclamation-triangle-fill]="p.failedRows > 0"></i>
+            {{ p.queuedRows }} row(s) queued with the dialer
             @if (p.failedRows > 0) { · {{ p.failedRows }} failed }
             @if (p.skippedNoPhone > 0) { · {{ p.skippedNoPhone }} skipped (no number in Wisethink) }
             @if (p.excludedPending > 0) { · {{ p.excludedPending }} held back (didn't respond earlier) }
             @if (p.excludedAlreadyPushed > 0) { · {{ p.excludedAlreadyPushed }} skipped (already pushed) }
             @if (p.excludedResponded > 0) { · {{ p.excludedResponded }} skipped (already responded) }
             @if ((p.excludedOptedOut ?? 0) > 0) { · {{ p.excludedOptedOut }} skipped (asked not to be contacted) }
+            @for (reason of pushFailureReasons(); track reason) {
+              <div class="mt-1"><strong>Why:</strong> {{ reason }}</div>
+            }
           </div>
+          @if (p.queuedRows > 0 && p.providerNote) {
+            <div class="alert alert-info py-2 small">
+              <i class="bi bi-info-circle-fill me-2"></i>{{ p.providerNote }}
+            </div>
+          }
         }
 
         @if (ozonetelPickerOpen()) {
@@ -627,14 +639,14 @@
 
           <!-- Audience review — the same component the WhatsApp send dialog uses -->
           <app-audience-review [preview]="preview()" [loading]="previewLoading()"
-            verb="push" pastVerb="pushed to Ozonetel"
+            verb="push" pastVerb="pushed to the dialer"
             [(includedPending)]="includedPendingRefs" [(resend)]="repushRefs" />
         }
       </div>
       <div class="card-footer bg-white d-flex justify-content-between align-items-center">
         <span class="small text-muted">
           @if (pushResult(); as p) {
-            <i class="bi bi-check-circle-fill text-success me-1"></i>{{ p.queuedRows }} row(s) queued with Ozonetel
+            <i class="bi bi-check-circle-fill text-success me-1"></i>{{ p.queuedRows }} row(s) queued with the dialer
           } @else {
             @if (ozonetelSelectedRefs().length > 0) {
               <i class="bi bi-check2-square me-1"></i>{{ ozonetelSelectedRefs().length }} selected
@@ -663,7 +675,7 @@
               @if (pushing()) {
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Uploading…
               } @else {
-                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to Ozonetel
+                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to dialer
               }
             </button>
           }

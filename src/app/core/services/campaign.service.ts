@@ -15,6 +15,7 @@ import {
   CampaignRecipientQuery,
   CampaignSummary,
   CreateCampaignRequest,
+  DialerCampaignList,
   ExecuteCampaignRequest,
   CampaignPushPreview,
   GeneratedFormLink,
@@ -40,6 +41,12 @@ export class CampaignService {
     if (query.sortBy) params = params.set('sortBy', query.sortBy);
     if (query.sortDescending != null) params = params.set('sortDescending', query.sortDescending);
     return this.http.get<ApiResponse<PagedResult<CampaignSummary>>>(this.baseUrl, { params });
+  }
+
+  /** Dialer campaigns from the Smartflo portal, for the campaign form. The API keeps the list for a few minutes; `refresh` asks Smartflo again. */
+  getDialerCampaigns(refresh = false): Observable<ApiResponse<DialerCampaignList>> {
+    const params = refresh ? new HttpParams().set('refresh', true) : undefined;
+    return this.http.get<ApiResponse<DialerCampaignList>>(`${this.baseUrl}/dialer-campaigns`, { params });
   }
 
   getCampaign(id: number): Observable<ApiResponse<CampaignDetail>> {
@@ -82,12 +89,12 @@ export class CampaignService {
 
   /** Pushes the campaign's candidates (phone + form URLs) to its Ozonetel outbound campaign. */
   pushToOzonetel(id: number, request: OzonetelPushRequest): Observable<ApiResponse<OzonetelPushResult>> {
-    return this.http.post<ApiResponse<OzonetelPushResult>>(`${this.baseUrl}/${id}/push-to-ozonetel`, request);
+    return this.http.post<ApiResponse<OzonetelPushResult>>(`${this.baseUrl}/${id}/push-to-dialer`, request);
   }
 
   /** Bulk-upload history for a campaign, newest first. */
   getOzonetelUploads(id: number): Observable<ApiResponse<OzonetelUpload[]>> {
-    return this.http.get<ApiResponse<OzonetelUpload[]>>(`${this.baseUrl}/${id}/ozonetel-uploads`);
+    return this.http.get<ApiResponse<OzonetelUpload[]>>(`${this.baseUrl}/${id}/dialer-uploads`);
   }
 
   getDashboard(id: number): Observable<ApiResponse<CampaignDashboard>> {

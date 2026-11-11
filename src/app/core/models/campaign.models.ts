@@ -231,7 +231,7 @@ export interface GenerateFormLinksRequest {
   referenceIds?: string[] | null;
 }
 
-/** POST /api/campaigns/{id}/push-to-ozonetel */
+/** POST /api/campaigns/{id}/push-to-dialer */
 /** A push carries exactly the shared audience controls. */
 export type OzonetelPushRequest = CampaignAudienceRequest;
 
@@ -253,6 +253,21 @@ export interface OzonetelPushResult {
   /** Left out because the person asked not to be contacted on this channel. */
   excludedOptedOut?: number;
   uploads: OzonetelUpload[];
+  /** What happened on the dialer side, e.g. whether the lead list was attached to the dialer campaign. */
+  providerNote?: string | null;
+}
+
+/** A dialer campaign created in the Smartflo portal (ID and name only). */
+export interface DialerCampaignOption {
+  id: string;
+  name: string;
+}
+
+/** The dialer campaigns to pick from; `available` is false when Smartflo is not set up or did not answer (`reason` says why). */
+export interface DialerCampaignList {
+  available: boolean;
+  reason: string | null;
+  campaigns: DialerCampaignOption[];
 }
 
 /** One recorded bulk push, as shown in a campaign's upload history. */
