@@ -1,0 +1,161 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4 page-wrap">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+      <h1 class="page-title mb-1">Numbers to fix</h1>
+      <p class="text-muted mb-0">
+        Candidates whose number an agent marked as <strong>Wrong Number</strong> or <strong>Invalid Num</strong> on a dialer
+        call. While flagged they are left out of every campaign, on every channel, so their form link does not reach
+        someone else. Send the list to SIDH to correct, then clear each flag once SIDH has the right number.
+        Only reference IDs are kept here — never names or phone numbers.
+      </p>
+    </div>
+    <button class="btn btn-outline-primary btn-sm text-nowrap" (click)="exportCsv()" [disabled]="exporting()">
+      @if (exporting()) {
+        <span class="spinner-border spinner-border-sm me-1"></span>
+      } @else {
+        <i class="bi bi-download me-1"></i>
+      }
+      Export for SIDH (CSV)
+    </button>
+  </div>
+
+  @if (message(); as m) {
+    <div class="alert py-2" [class.alert-success]="!m.error" [class.alert-danger]="m.error" role="alert">{{ m.text }}</div>
+  }
+
+  @if (notice(); as n) {
+    <div class="alert alert-warning py-2 small" role="status"><i class="bi bi-exclamation-triangle me-1"></i>{{ n }}</div>
+  }
+
+  <div class="card shadow-sm">
+    <div class="card-body border-bottom">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small mb-1" for="s">Search by reference ID</label>
+          <input id="s" type="text" class="form-control form-control-sm" [(ngModel)]="search" (keyup.enter)="applyFilters()" />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1" for="st">State</label>
+          <select id="st" class="form-select form-select-sm" [(ngModel)]="stateFilter" (change)="applyFilters()">
+            <option [ngValue]="null">All states</option>
+            @for (s of states(); track s.stateId) {
+              <option [ngValue]="s.stateId">{{ s.stateName }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1" for="rs">Reason</label>
+          <select id="rs" class="form-select form-select-sm" [(ngModel)]="reasonFilter" (change)="applyFilters()">
+            <option value="">Any</option>
+            @for (r of reasons; track r.value) {
+              <option [value]="r.value">{{ r.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-2">
+          <div class="form-check">
+            <input id="cl" type="checkbox" class="form-check-input" [(ngModel)]="includeCleared" (change)="applyFilters()" />
+            <label class="form-check-label small" for="cl">Show cleared flags</label>
+          </div>
+        </div>
+        <div class="col-md-1">
+          <button class="btn btn-outline-primary btn-sm w-100" (click)="applyFilters()" title="Apply the filters">
+            <i class="bi bi-funnel"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Reference ID</th>
+            <th>State</th>
+            <th>Reason</th>
+            <th>Found on</th>
+            <th>Evidence</th>
+            <th class="text-end">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="6" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+          } @else {
+            @for (r of rows()?.items ?? []; track r.numberFlagId) {
+              <tr [class.text-muted]="r.clearedDate">
+                <td class="font-monospace small">
+                  <a routerLink="/contact-history" [queryParams]="{ ref: r.referenceId }" class="text-decoration-none"
+                    title="How often this person has been contacted">{{ r.referenceId }}</a>
+                </td>
+                <td class="small">
+                  @if (r.inSidh) { {{ r.state || '—' }} } @else { <span class="text-muted fst-italic">no longer in SIDH</span> }
+                </td>
+                <td>
+                  <span class="badge" [class.text-bg-danger]="!r.clearedDate" [class.text-bg-secondary]="r.clearedDate">{{ r.reasonLabel }}</span>
+                </td>
+                <td class="small">
+                  {{ r.flaggedDate | date: 'mediumDate' }}
+                  @if (r.campaignId) {
+                    <div><a [routerLink]="['/campaigns', r.campaignId]" class="text-decoration-none">{{ r.campaignName || ('Campaign #' + r.campaignId) }}</a></div>
+                  }
+                </td>
+                <td class="small">
+                  @if (r.detail) { Agent chose “{{ r.detail }}” } @else { — }
+                  @if (r.agent) { <div class="text-muted">Agent ID {{ r.agent }}</div> }
+                </td>
+                <td class="text-end text-nowrap">
+                  @if (r.clearedDate) {
+                    <span class="badge text-bg-secondary" [title]="r.clearedNote || ''">
+                      Cleared {{ r.clearedDate | date: 'mediumDate' }}{{ r.clearedByStaff ? '' : ' (answered later)' }}
+                    </span>
+                  } @else if (canChange() && clearingId() !== r.numberFlagId) {
+                    <button class="btn btn-outline-success btn-sm" [disabled]="busy()" (click)="startClear(r)"
+                      title="SIDH has the right number now: include this candidate in campaigns again">
+                      <i class="bi bi-check2-circle me-1"></i>Clear
+                    </button>
+                  } @else if (!canChange()) {
+                    <span class="badge text-bg-danger">Left out of campaigns</span>
+                  }
+                </td>
+              </tr>
+              @if (clearingId() === r.numberFlagId) {
+                <tr class="table-success">
+                  <td colspan="6">
+                    <div class="d-flex flex-wrap align-items-end gap-2">
+                      <div class="flex-grow-1">
+                        <label class="form-label small mb-1" [for]="'note-' + r.numberFlagId">
+                          Why is {{ r.referenceId }} being cleared? (for example “SIDH corrected the number” — never the number itself)
+                        </label>
+                        <input [id]="'note-' + r.numberFlagId" type="text" class="form-control form-control-sm" maxlength="200"
+                          [(ngModel)]="clearNote" (keyup.enter)="confirmClear(r)" />
+                      </div>
+                      <button class="btn btn-success btn-sm" [disabled]="busy() || clearNote.trim().length < 3" (click)="confirmClear(r)">
+                        Clear flag
+                      </button>
+                      <button class="btn btn-outline-secondary btn-sm" [disabled]="busy()" (click)="cancelClear()">Cancel</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr><td colspan="6" class="text-center text-muted py-4">No numbers to fix. Flags appear here when an agent marks a call as a wrong or invalid number.</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (rows(); as p) {
+      <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+        <span class="small text-muted">{{ p.totalCount }} flag{{ p.totalCount === 1 ? '' : 's' }}</span>
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary" [disabled]="!p.hasPrevious" (click)="goToPage(p.page - 1)"><i class="bi bi-chevron-left"></i> Prev</button>
+          <button class="btn btn-outline-secondary" [disabled]="!p.hasNext" (click)="goToPage(p.page + 1)">Next <i class="bi bi-chevron-right"></i></button>
+        </div>
+      </div>
+    }
+  </div>
+</div>

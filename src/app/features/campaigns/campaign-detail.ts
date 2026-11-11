@@ -31,11 +31,15 @@ import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { BarChart } from '../../shared/charts/bar-chart/bar-chart';
 import { LineChart } from '../../shared/charts/line-chart/line-chart';
 import { CandidatePicker } from '../../shared/candidate-picker/candidate-picker';
+import { EChart } from '../../shared/charts/echart/echart';
+import { baseOption, categoryAxis, full, readChartTokens, valueAxis, OUTCOME_COLOURS } from '../../shared/charts/echart/chart-theme';
+import { ThemeService } from '../../core/services/theme.service';
+import type { EChartsOption } from 'echarts';
 import { AudienceReview } from './audience-review/audience-review';
 
 @Component({
   selector: 'app-campaign-detail',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, PolarChart],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, PolarChart, EChart],
   templateUrl: './campaign-detail.html',
   styleUrl: './campaign-detail.scss',
 })
@@ -47,6 +51,7 @@ export class CampaignDetailPage {
   private readonly states = inject(StatesService);
   private readonly whatsapp = inject(WhatsAppService);
   private readonly dashboardApi = inject(DashboardService);
+  private readonly theme = inject(ThemeService);
 
   protected readonly campaignId = Number(this.route.snapshot.paramMap.get('id'));
 
@@ -181,6 +186,9 @@ export class CampaignDetailPage {
   /** Already-pushed candidates the operator has deliberately ticked to send again. */
   protected readonly repushRefs = signal<string[]>([]);
 
+  /** Candidates whose number is flagged as wrong, ticked to send to anyway. */
+  protected readonly wrongNumberRefs = signal<string[]>([]);
+
   /**
    * The candidates this campaign can push, as resolved by the server before any
    * manual narrowing — the picker's universe. Captured from the first unnarrowed
@@ -196,6 +204,7 @@ export class CampaignDetailPage {
     this.ozonetelSelectedRefs.set([]);
     this.includedPendingRefs.set([]);
     this.repushRefs.set([]);
+    this.wrongNumberRefs.set([]);
     this.audienceRefs.set(null);
     this.ozonetelPickerOpen.set(true);
     this.ozonetelOpen.set(true);
@@ -235,6 +244,7 @@ export class CampaignDetailPage {
             ...res.data.included.map((c) => c.referenceId),
             ...res.data.excludedPending.map((c) => c.referenceId),
             ...res.data.excludedAlreadyPushed.map((c) => c.referenceId),
+            ...(res.data.excludedWrongNumber ?? []).map((c) => c.referenceId),
           ]);
         }
 
@@ -243,6 +253,8 @@ export class CampaignDetailPage {
         this.includedPendingRefs.update((refs) => refs.filter((r) => stillPending.has(r)));
         const stillPushed = new Set((res.data?.excludedAlreadyPushed ?? []).map((c) => c.referenceId));
         this.repushRefs.update((refs) => refs.filter((r) => stillPushed.has(r)));
+        const stillWrong = new Set((res.data?.excludedWrongNumber ?? []).map((c) => c.referenceId));
+        this.wrongNumberRefs.update((refs) => refs.filter((r) => stillWrong.has(r)));
         this.previewLoading.set(false);
       },
       error: () => {
@@ -259,7 +271,7 @@ export class CampaignDetailPage {
    */
   protected readonly pushCount = computed(() => {
     const p = this.preview();
-    return p ? p.included.length + this.includedPendingRefs().length + this.repushRefs().length : 0;
+    return p ? p.included.length + this.includedPendingRefs().length + this.repushRefs().length + this.wrongNumberRefs().length : 0;
   });
 
   protected confirmPush(): void {
@@ -269,6 +281,7 @@ export class CampaignDetailPage {
       referenceIds: this.ozonetelSelectedRefs(),
       includePendingReferenceIds: this.includedPendingRefs(),
       includeAlreadyPushedReferenceIds: this.repushRefs(),
+      includeWrongNumberReferenceIds: this.wrongNumberRefs(),
     }).subscribe({
       next: (res) => {
         this.pushing.set(false);
@@ -392,6 +405,54 @@ export class CampaignDetailPage {
   );
 
   /**
+   * Agents' dialer calls by the disposition they chose. Red: the number is wrong (those candidates are flagged
+   * and left out of later campaigns); green: the agent reached the candidate; amber: not reached this time.
+   * The colours only illustrate — which dispositions flag a number is decided on the server.
+   */
+  protected readonly dispositionChartOpt = computed<EChartsOption>(() => {
+    this.theme.theme();
+    const t = readChartTokens();
+    const rows = [...(this.dashboard()?.dialerCallsByDisposition ?? [])].sort((a, b) => b.value - a.value);
+    const colourOf = (label: string): string => {
+      const l = label.toLowerCase();
+      if (/wrong|invalid|^wnu$|^innum$/.test(l)) return OUTCOME_COLOURS.bad;
+      if (/answer|^ans$|interest|intrest|call back|^cbln$|^fqeef$/.test(l)) return OUTCOME_COLOURS.good;
+      if (l === 'no disposition') return OUTCOME_COLOURS.neutral;
+      return OUTCOME_COLOURS.waiting;
+    };
+    return {
+      ...baseOption(t),
+      legend: { show: false },
+      grid: { left: 8, right: 40, top: 8, bottom: 8, containLabel: true },
+      tooltip: {
+        ...(baseOption(t).tooltip as object),
+        trigger: 'item',
+        // The label comes from the dialer (an agent-facing list), so it is escaped before ECharts renders it as HTML.
+        formatter: (p: any) =>
+          `${String(p.name).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}<br/><b>${full(p.value)}</b> call(s)`,
+      },
+      xAxis: valueAxis(t, { minInterval: 1 }),
+      yAxis: categoryAxis(t, rows.map((r) => r.label).reverse(), {
+        axisLabel: { color: t.text, fontWeight: 600, width: 160, overflow: 'truncate' },
+      }),
+      series: [
+        {
+          name: 'Calls',
+          type: 'bar',
+          barMaxWidth: 18,
+          itemStyle: { borderRadius: [0, 6, 6, 0] },
+          label: { show: true, position: 'right', color: t.text, fontWeight: 700 },
+          data: rows.map((r) => ({ value: r.value, itemStyle: { color: colourOf(r.label) } })).reverse(),
+        },
+      ],
+    };
+  });
+
+  protected readonly dispositionChartHeight = computed(
+    () => `${Math.max(160, (this.dashboard()?.dialerCallsByDisposition?.length ?? 0) * 34 + 24)}px`,
+  );
+
+  /**
    * True when this is an SMS campaign that can't be executed yet because no SMS
    * template is attached — the backend rejects such an execute, so we block it
    * up front instead of failing after the operator picks candidates.
@@ -456,6 +517,7 @@ export class CampaignDetailPage {
       this.preview.set(null);
       this.includedPendingRefs.set([]);
       this.repushRefs.set([]);
+      this.wrongNumberRefs.set([]);
       this.audienceRefs.set(null);
       this.pickerOpen.set(true);
       this.loadPreview();
@@ -490,8 +552,9 @@ export class CampaignDetailPage {
     const audience = this.usesAudience();
     const includePending = audience ? [...this.includedPendingRefs()] : null;
     const includeResend = audience ? [...this.repushRefs()] : null;
+    const includeWrong = audience ? [...this.wrongNumberRefs()] : null;
     const targets = audience
-      ? [...(this.preview()?.included ?? []).map((c) => c.referenceId), ...(includePending ?? []), ...(includeResend ?? [])]
+      ? [...(this.preview()?.included ?? []).map((c) => c.referenceId), ...(includePending ?? []), ...(includeResend ?? []), ...(includeWrong ?? [])]
       : this.selectedRefs().length > 0 ? [...this.selectedRefs()] : [...this.allRefs()];
 
     if (targets.length === 0) {
@@ -523,6 +586,7 @@ export class CampaignDetailPage {
             referenceIds: slice,
             includePendingReferenceIds: includePending,
             includeAlreadyPushedReferenceIds: includeResend,
+            includeWrongNumberReferenceIds: includeWrong,
             message: channel === 'SMS' ? this.execMessage : null,
             templateName: null,
             languageCode,

@@ -1,5 +1,6 @@
 import { Component, computed, input, model } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { CampaignPushPreview } from '../../../core/models/campaign.models';
 
 /**
@@ -14,7 +15,7 @@ import { CampaignPushPreview } from '../../../core/models/campaign.models';
  */
 @Component({
   selector: 'app-audience-review',
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, RouterLink],
   templateUrl: './audience-review.html',
 })
 export class AudienceReview {
@@ -34,10 +35,13 @@ export class AudienceReview {
   /** Two-way: already-contacted candidates the operator ticked to send again. */
   readonly resend = model<string[]>([]);
 
+  /** Two-way: candidates whose number is flagged as wrong, ticked to send to anyway. */
+  readonly wrongNumber = model<string[]>([]);
+
   /** Included by default, plus every candidate ticked back in. */
   readonly willContact = computed(() => {
     const p = this.preview();
-    return p ? p.included.length + this.includedPending().length + this.resend().length : 0;
+    return p ? p.included.length + this.includedPending().length + this.resend().length + this.wrongNumber().length : 0;
   });
 
   protected isPendingIncluded(referenceId: string): boolean {
@@ -73,4 +77,18 @@ export class AudienceReview {
     const v = this.verb();
     return v.charAt(0).toUpperCase() + v.slice(1);
   });
+
+  protected isWrongNumberIncluded(referenceId: string): boolean {
+    return this.wrongNumber().includes(referenceId);
+  }
+
+  protected toggleWrongNumber(referenceId: string, include: boolean): void {
+    this.wrongNumber.update((refs) =>
+      include ? [...new Set([...refs, referenceId])] : refs.filter((r) => r !== referenceId),
+    );
+  }
+
+  protected wrongNumberLabel(reason: string | null | undefined): string {
+    return reason === 'InvalidNumber' ? 'Invalid number' : 'Wrong number';
+  }
 }

@@ -44,6 +44,16 @@
         <a routerLink="/do-not-contact" class="alert-link ms-1">Do-not-contact list</a>
       </div>
     }
+    @if (h.numberFlags?.length) {
+      <div class="alert alert-danger py-2" role="alert">
+        <i class="bi bi-telephone-x me-1"></i>
+        An agent marked this person's number as
+        @for (f of h.numberFlags; track $index) {
+          <strong>{{ f.reason === 'InvalidNumber' ? 'invalid' : 'wrong' }}</strong> (on {{ f.flaggedDate | date: 'd MMM y' }})@if (!$last) {, }
+        }, so they are left out of campaigns until SIDH has the right number.
+        <a routerLink="/numbers-to-fix" [queryParams]="{}" class="alert-link ms-1">Numbers to fix</a>
+      </div>
+    }
 
     <div class="row g-3 mb-4">
       <div class="col-6 col-lg-3">

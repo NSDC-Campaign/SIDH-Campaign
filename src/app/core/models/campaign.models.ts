@@ -119,6 +119,11 @@ export interface CampaignAudienceRequest {
    * listing one here sends it again deliberately.
    */
   includeAlreadyPushedReferenceIds?: string[] | null;
+  /**
+   * Candidates whose number is flagged as wrong (Numbers to fix) are excluded by
+   * default — listing one here sends to them anyway.
+   */
+  includeWrongNumberReferenceIds?: string[] | null;
 }
 
 export interface ExecuteCampaignRequest extends CampaignAudienceRequest {
@@ -143,6 +148,8 @@ export interface CampaignExecutionResult {
   excludedResponded?: number;
   /** Candidates left out because they asked not to be contacted on this channel. */
   excludedOptedOut?: number;
+  /** Left out because their number is flagged as wrong (Numbers to fix). */
+  excludedWrongNumber?: number;
 }
 
 export interface CampaignQuery {
@@ -212,6 +219,15 @@ export interface CampaignDashboard {
   formSubmissionRate: number;
   recipientsByStatus: CampaignBreakdownItem[];
   messagesByChannel: CampaignBreakdownItem[];
+  /** Agents' dialer calls for this campaign (agent-assisted), from the dialer's webhooks. */
+  dialerCallCount?: number;
+  dialerAnsweredCount?: number;
+  /** Dialer calls by the disposition the agent chose ("No disposition" when none was set). */
+  dialerCallsByDisposition?: CampaignBreakdownItem[];
+  /** Dialer calls by how they ended (Completed, NoAnswer, Busy, Failed). */
+  dialerCallsByOutcome?: CampaignBreakdownItem[];
+  /** Candidates this campaign's calls flagged as having a wrong number, still flagged. */
+  wrongNumbersFlagged?: number;
   recentHistory: CampaignHistoryEntry[];
 }
 
@@ -252,6 +268,8 @@ export interface OzonetelPushResult {
   excludedResponded: number;
   /** Left out because the person asked not to be contacted on this channel. */
   excludedOptedOut?: number;
+  /** Left out because their number is flagged as wrong (Numbers to fix). */
+  excludedWrongNumber?: number;
   uploads: OzonetelUpload[];
   /** What happened on the dialer side, e.g. whether the lead list was attached to the dialer campaign. */
   providerNote?: string | null;
@@ -300,6 +318,9 @@ export interface PushCandidatePreview {
   pendingSentDate: string | null;
   /** When THIS campaign last pushed the candidate to Ozonetel. */
   pushedDate: string | null;
+  /** Set when the candidate's number is flagged: WrongNumber or InvalidNumber. */
+  wrongNumberReason?: string | null;
+  wrongNumberFlaggedDate?: string | null;
 }
 
 /** POST /api/campaigns/{id}/push-preview — what a push would send, before sending. */
@@ -318,6 +339,8 @@ export interface CampaignPushPreview {
   excludedPending: PushCandidatePreview[];
   /** Held back — this campaign already pushed them; tick to send again. */
   excludedAlreadyPushed: PushCandidatePreview[];
+  /** Held back — an agent found their number to be wrong; tick to send anyway. */
+  excludedWrongNumber?: PushCandidatePreview[];
   /** Dropped outright: already submitted this campaign's own form. Not re-includable. */
   excludedResponded: number;
   /** Dropped outright: the person asked not to be contacted on this channel. Not re-includable. */

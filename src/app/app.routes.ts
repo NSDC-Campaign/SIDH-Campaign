@@ -63,6 +63,13 @@ export const routes: Routes = [
     title: 'Do-not-contact list · SIDH',
   },
   {
+    // Numbers to fix (wrong-number flags): seeing it needs reporting access; clearing needs campaign access (enforced by the API, hidden in the page).
+    path: 'numbers-to-fix',
+    canActivate: [authGuard, requireAccess('Reporting')],
+    loadComponent: () => import('./features/number-flags/numbers-to-fix-page').then((m) => m.NumbersToFixPage),
+    title: 'Numbers to fix · SIDH',
+  },
+  {
     // How often one person has been contacted, per channel and campaign. A read of personal data, so it needs reporting access (enforced by the API, which also audits each look-up).
     path: 'contact-history',
     canActivate: [authGuard, requireAccess('Reporting')],

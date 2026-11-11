@@ -49,7 +49,7 @@ export class PortalNav {
 
   /** The Privacy toggle is highlighted while one of its pages is open. */
   protected readonly privacyActive = computed(() =>
-    ['/do-not-contact', '/contact-history'].some((p) => this.url().startsWith(p)),
+    ['/do-not-contact', '/numbers-to-fix', '/contact-history'].some((p) => this.url().startsWith(p)),
   );
 
   protected readonly displayName = computed(() => {

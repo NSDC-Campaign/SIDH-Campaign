@@ -54,4 +54,6 @@ export interface ContactHistory {
   timeline: ContactEvent[];
   timelineTruncated: boolean;
   optOuts: ActiveOptOut[];
+  /** Active wrong-number flags (Numbers to fix): left out of campaigns on these channels. */
+  numberFlags?: { channel: string; reason: string; flaggedDate: string }[];
 }

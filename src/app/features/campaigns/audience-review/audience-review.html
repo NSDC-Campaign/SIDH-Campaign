@@ -71,6 +71,9 @@
     @if (pv.excludedAlreadyPushed.length > 0) {
       <span class="text-warning-emphasis"><i class="bi bi-send-check me-1"></i>{{ pv.excludedAlreadyPushed.length }} already {{ pastVerb() }}</span>
     }
+    @if ((pv.excludedWrongNumber?.length ?? 0) > 0) {
+      <span class="text-danger"><i class="bi bi-telephone-x me-1"></i>{{ pv.excludedWrongNumber?.length }} wrong number</span>
+    }
     @if (pv.excludedResponded > 0) {
       <span class="text-success"><i class="bi bi-check2-all me-1"></i>{{ pv.excludedResponded }} already responded</span>
     }
@@ -79,6 +82,53 @@
     }
     <span class="fw-semibold ms-auto">Will {{ verb() }}: {{ willContact() }}</span>
   </div>
+
+  <!-- Number flagged as wrong: held back (the link would reach someone else), tick to send anyway -->
+  @if ((pv.excludedWrongNumber?.length ?? 0) > 0) {
+    <div class="border border-danger-subtle rounded mb-2">
+      <div class="px-2 py-2 bg-danger-subtle border-bottom small">
+        <i class="bi bi-telephone-x me-1"></i>
+        <strong>{{ pv.excludedWrongNumber?.length }}</strong> candidate(s) have a number an agent marked as wrong or invalid,
+        so they are left out: the {{ verb() === 'push' ? 'call' : 'message' }} would reach someone else.
+        Tick one only if SIDH now has the right number, or clear the flag under
+        <a routerLink="/numbers-to-fix" target="_blank" class="link-danger">Numbers to fix</a>.
+      </div>
+      <div class="table-responsive" style="max-height: 12rem; overflow-y: auto">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 3rem"></th>
+              <th>Reference</th>
+              <th>Name</th>
+              <th>State</th>
+              <th>Flag</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of pv.excludedWrongNumber ?? []; track c.referenceId) {
+              <tr [class.table-success]="isWrongNumberIncluded(c.referenceId)">
+                <td>
+                  <input type="checkbox" class="form-check-input"
+                    [attr.aria-label]="'Send to ' + c.referenceId + ' anyway'"
+                    [checked]="isWrongNumberIncluded(c.referenceId)"
+                    (change)="toggleWrongNumber(c.referenceId, $any($event.target).checked)" />
+                </td>
+                <td class="small">{{ c.referenceId }}</td>
+                <td class="small">{{ c.name || '—' }}</td>
+                <td class="small">{{ c.state || '—' }}</td>
+                <td class="small">
+                  <span class="badge text-bg-danger">{{ wrongNumberLabel(c.wrongNumberReason) }}</span>
+                  @if (c.wrongNumberFlaggedDate) {
+                    <span class="text-muted ms-1">{{ c.wrongNumberFlaggedDate | date: 'd MMM y' }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
 
   <!-- Already contacted by this campaign: held back, tick to send again -->
   @if (pv.excludedAlreadyPushed.length > 0) {
