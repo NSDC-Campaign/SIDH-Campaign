@@ -29,11 +29,6 @@
       <a class="menu-link" routerLink="/forms" routerLinkActive="active">
         <i class="bi bi-ui-checks"></i>Forms
       </a>
-      @if (access.can('CandidateDirectory')) {
-        <a class="menu-link" routerLink="/candidates" routerLinkActive="active">
-          <i class="bi bi-people"></i>Candidates
-        </a>
-      }
 
       <div class="menu-group" [class.is-open]="openMenu() === 'privacy'">
         <button type="button" class="menu-link menu-toggle" [class.active]="privacyActive()"

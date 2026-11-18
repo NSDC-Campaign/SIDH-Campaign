@@ -43,12 +43,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/forms-admin/forms-admin-page').then((m) => m.FormsAdminPage),
     title: 'Forms · SIDH',
   },
-  {
-    path: 'candidates',
-    canActivate: [authGuard, requireAccess('CandidateDirectory')],
-    loadComponent: () => import('./features/candidates/candidates-page').then((m) => m.CandidatesPage),
-    title: 'SIDH Candidates · SIDH',
-  },
+  // The Candidates page was removed (it listed every candidate and nothing needed it); old bookmarks land on the dashboard.
+  { path: 'candidates', redirectTo: 'dashboard' },
   {
     // The full privacy notice. Public on purpose: candidates read it from the link on their form.
     path: 'privacy',
