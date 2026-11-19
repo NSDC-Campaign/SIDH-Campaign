@@ -1,4 +1,4 @@
-import { Component, computed, input, model } from '@angular/core';
+import { Component, computed, input, model, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { CampaignPushPreview } from '../../../core/models/campaign.models';
@@ -38,10 +38,28 @@ export class AudienceReview {
   /** Two-way: candidates whose number is flagged as wrong, ticked to send to anyway. */
   readonly wrongNumber = model<string[]>([]);
 
+  /**
+   * The number the parent will actually contact, when it has its own rule (the push contacts nobody until something
+   * is selected). Null = included plus ticked, as below.
+   */
+  readonly contactCount = input<number | null>(null);
+
+  // The held-back lists open on request, so the review draws only counts and explanations until someone wants names.
+  protected readonly showPending = signal(false);
+  protected readonly showPushed = signal(false);
+  protected readonly showWrong = signal(false);
+
+  // The size of each group. A summary preview carries only the first names of each, so the counts come from the server.
+  protected readonly includedCount = computed(() => { const p = this.preview(); return p ? p.includedCount ?? p.included.length : 0; });
+  protected readonly pendingCount = computed(() => { const p = this.preview(); return p ? p.excludedPendingCount ?? p.excludedPending.length : 0; });
+  protected readonly pushedCount = computed(() => { const p = this.preview(); return p ? p.excludedAlreadyPushedCount ?? p.excludedAlreadyPushed.length : 0; });
+  protected readonly wrongCount = computed(() => { const p = this.preview(); return p ? p.excludedWrongNumberCount ?? (p.excludedWrongNumber?.length ?? 0) : 0; });
+
   /** Included by default, plus every candidate ticked back in. */
   readonly willContact = computed(() => {
-    const p = this.preview();
-    return p ? p.included.length + this.includedPending().length + this.resend().length + this.wrongNumber().length : 0;
+    const own = this.contactCount();
+    if (own != null) return own;
+    return this.preview() ? this.includedCount() + this.includedPending().length + this.resend().length + this.wrongNumber().length : 0;
   });
 
   protected isPendingIncluded(referenceId: string): boolean {

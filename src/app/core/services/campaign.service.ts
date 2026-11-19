@@ -18,6 +18,8 @@ import {
   DialerCampaignList,
   ExecuteCampaignRequest,
   CampaignPushPreview,
+  CampaignCandidateCount,
+  CampaignCandidatePage,
   GeneratedFormLink,
   GenerateFormLinksRequest,
   OzonetelPushRequest,
@@ -85,6 +87,18 @@ export class CampaignService {
    */
   getAudiencePreview(id: number, request: CampaignAudienceRequest): Observable<ApiResponse<CampaignPushPreview>> {
     return this.http.post<ApiResponse<CampaignPushPreview>>(`${this.baseUrl}/${id}/audience-preview`, request);
+  }
+
+  /** How many candidates SIDH holds in the campaign's target states: a number only, no candidate details. */
+  getCandidateCount(id: number): Observable<ApiResponse<CampaignCandidateCount>> {
+    return this.http.get<ApiResponse<CampaignCandidateCount>>(`${this.baseUrl}/${id}/candidate-count`);
+  }
+
+  /** One page of the campaign's audience for the picker (masked phones), searched on the server. */
+  getCampaignCandidates(id: number, search: string, page: number, pageSize: number): Observable<ApiResponse<CampaignCandidatePage>> {
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (search) params = params.set('search', search);
+    return this.http.get<ApiResponse<CampaignCandidatePage>>(`${this.baseUrl}/${id}/candidates`, { params });
   }
 
   /** Pushes the campaign's candidates (phone + form URLs) to its Ozonetel outbound campaign. */

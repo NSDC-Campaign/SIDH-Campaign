@@ -64,15 +64,15 @@
     @if (pv.totalInAudience !== pv.totalInStates) {
       <span><i class="bi bi-funnel me-1"></i>{{ pv.totalInAudience }} targeted by this campaign</span>
     }
-    <span class="text-success"><i class="bi bi-check2-circle me-1"></i>{{ pv.included.length }} included</span>
-    @if (pv.excludedPending.length > 0) {
-      <span class="text-warning-emphasis"><i class="bi bi-exclamation-circle me-1"></i>{{ pv.excludedPending.length }} held back</span>
+    <span class="text-success"><i class="bi bi-check2-circle me-1"></i>{{ includedCount() | number }} included</span>
+    @if (pendingCount() > 0) {
+      <span class="text-warning-emphasis"><i class="bi bi-exclamation-circle me-1"></i>{{ pendingCount() | number }} held back</span>
     }
-    @if (pv.excludedAlreadyPushed.length > 0) {
-      <span class="text-warning-emphasis"><i class="bi bi-send-check me-1"></i>{{ pv.excludedAlreadyPushed.length }} already {{ pastVerb() }}</span>
+    @if (pushedCount() > 0) {
+      <span class="text-warning-emphasis"><i class="bi bi-send-check me-1"></i>{{ pushedCount() | number }} already {{ pastVerb() }}</span>
     }
-    @if ((pv.excludedWrongNumber?.length ?? 0) > 0) {
-      <span class="text-danger"><i class="bi bi-telephone-x me-1"></i>{{ pv.excludedWrongNumber?.length }} wrong number</span>
+    @if (wrongCount() > 0) {
+      <span class="text-danger"><i class="bi bi-telephone-x me-1"></i>{{ wrongCount() | number }} wrong number</span>
     }
     @if (pv.excludedResponded > 0) {
       <span class="text-success"><i class="bi bi-check2-all me-1"></i>{{ pv.excludedResponded }} already responded</span>
@@ -80,19 +80,30 @@
     @if ((pv.excludedOptedOut ?? 0) > 0) {
       <span class="text-danger" title="These people asked not to be contacted on this channel. They cannot be added back here."><i class="bi bi-slash-circle me-1"></i>{{ pv.excludedOptedOut }} asked not to be contacted</span>
     }
-    <span class="fw-semibold ms-auto">Will {{ verb() }}: {{ willContact() }}</span>
+    <span class="fw-semibold ms-auto">Will {{ verb() }}: {{ willContact() | number }}</span>
   </div>
 
+  @if (pv.listsTruncated) {
+    <div class="small text-muted mb-2">
+      <i class="bi bi-info-circle me-1"></i>Long groups below show their first 100 names; the counts above are complete.
+      "All" ticks the names shown. To find one person, search the candidate list above.
+    </div>
+  }
+
   <!-- Number flagged as wrong: held back (the link would reach someone else), tick to send anyway -->
-  @if ((pv.excludedWrongNumber?.length ?? 0) > 0) {
+  @if (wrongCount() > 0) {
     <div class="border border-danger-subtle rounded mb-2">
       <div class="px-2 py-2 bg-danger-subtle border-bottom small">
         <i class="bi bi-telephone-x me-1"></i>
-        <strong>{{ pv.excludedWrongNumber?.length }}</strong> candidate(s) have a number an agent marked as wrong or invalid,
+        <strong>{{ wrongCount() | number }}</strong> candidate(s) have a number an agent marked as wrong or invalid,
         so they are left out: the {{ verb() === 'push' ? 'call' : 'message' }} would reach someone else.
         Tick one only if SIDH now has the right number, or clear the flag under
         <a routerLink="/numbers-to-fix" target="_blank" class="link-danger">Numbers to fix</a>.
+        @if (wrongNumber().length > 0) { <strong class="ms-1">{{ wrongNumber().length }} ticked.</strong> }
+        <button type="button" class="btn btn-link btn-sm p-0 ms-2 align-baseline link-danger" (click)="showWrong.set(!showWrong())"
+          [attr.aria-expanded]="showWrong()">{{ showWrong() ? 'Hide list' : 'Show list' }}</button>
       </div>
+      @if (showWrong()) {
       <div class="table-responsive" style="max-height: 12rem; overflow-y: auto">
         <table class="table table-sm align-middle mb-0">
           <thead class="table-light">
@@ -127,24 +138,33 @@
           </tbody>
         </table>
       </div>
+      }
     </div>
   }
 
   <!-- Already contacted by this campaign: held back, tick to send again -->
-  @if (pv.excludedAlreadyPushed.length > 0) {
+  @if (pushedCount() > 0) {
     <div class="border rounded mb-2">
       <div class="d-flex justify-content-between align-items-center px-2 py-2 bg-warning-subtle border-bottom">
         <span class="small">
           <i class="bi bi-send-check me-1"></i>
-          <strong>{{ pv.excludedAlreadyPushed.length }}</strong> candidate(s) were already {{ pastVerb() }}
+          <strong>{{ pushedCount() | number }}</strong> candidate(s) were already {{ pastVerb() }}
           by this campaign and have not responded yet — excluded so they are not contacted twice.
-          Tick to send again.
+          Open the list to tick any to send again.
+          @if (resend().length > 0) { <strong class="ms-1">{{ resend().length }} ticked.</strong> }
         </span>
-        <div class="btn-group btn-group-sm ms-2 text-nowrap">
-          <button type="button" class="btn btn-outline-secondary" (click)="toggleAllResend(true)">All</button>
-          <button type="button" class="btn btn-outline-secondary" (click)="toggleAllResend(false)">None</button>
+        <div class="d-flex align-items-center gap-2 ms-2 text-nowrap">
+          @if (showPushed()) {
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-secondary" (click)="toggleAllResend(true)">All</button>
+              <button type="button" class="btn btn-outline-secondary" (click)="toggleAllResend(false)">None</button>
+            </div>
+          }
+          <button type="button" class="btn btn-outline-primary btn-sm" (click)="showPushed.set(!showPushed())"
+            [attr.aria-expanded]="showPushed()">{{ showPushed() ? 'Hide list' : 'Show list' }}</button>
         </div>
       </div>
+      @if (showPushed()) {
       <div class="table-responsive" style="max-height: 15rem; overflow-y: auto">
         <table class="table table-sm align-middle mb-0">
           <thead class="table-light">
@@ -173,23 +193,32 @@
           </tbody>
         </table>
       </div>
+      }
     </div>
   }
 
   <!-- Non-responders from an earlier campaign: held back, tick to include -->
-  @if (pv.excludedPending.length > 0) {
+  @if (pendingCount() > 0) {
     <div class="border rounded">
       <div class="d-flex justify-content-between align-items-center px-2 py-2 bg-warning-subtle border-bottom">
         <span class="small">
           <i class="bi bi-exclamation-triangle-fill me-1"></i>
-          <strong>{{ pv.excludedPending.length }}</strong> candidate(s) never submitted an earlier campaign's form —
-          excluded by default. Tick to include them in this campaign.
+          <strong>{{ pendingCount() | number }}</strong> candidate(s) never submitted an earlier campaign's form —
+          excluded by default. Open the list to tick any to include in this campaign.
+          @if (includedPending().length > 0) { <strong class="ms-1">{{ includedPending().length }} ticked.</strong> }
         </span>
-        <div class="btn-group btn-group-sm ms-2 text-nowrap">
-          <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(true)">All</button>
-          <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(false)">None</button>
+        <div class="d-flex align-items-center gap-2 ms-2 text-nowrap">
+          @if (showPending()) {
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(true)">All</button>
+              <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(false)">None</button>
+            </div>
+          }
+          <button type="button" class="btn btn-outline-primary btn-sm" (click)="showPending.set(!showPending())"
+            [attr.aria-expanded]="showPending()">{{ showPending() ? 'Hide list' : 'Show list' }}</button>
         </div>
       </div>
+      @if (showPending()) {
       <div class="table-responsive" style="max-height: 15rem; overflow-y: auto">
         <table class="table table-sm align-middle mb-0">
           <thead class="table-light">
@@ -227,6 +256,7 @@
           </tbody>
         </table>
       </div>
+      }
     </div>
   }
 }

@@ -76,6 +76,8 @@ export class CampaignDetailPage {
   protected readonly execError = signal<string | null>(null);
   protected readonly pickerOpen = signal(false);
   protected readonly selectedRefs = signal<string[]>([]);
+  /** The send dialog's "Select all" in the picker. */
+  protected readonly selectedAll = signal(false);
   protected execMessage = '';
   protected execTemplate = '';
   protected execParams = '';
@@ -98,6 +100,10 @@ export class CampaignDetailPage {
   ]);
   protected readonly ozonetelPickerOpen = signal(false);
   protected readonly ozonetelSelectedRefs = signal<string[]>([]);
+  /** "Select all" in the push dialog's picker: the whole audience, pushed in chunks. */
+  protected readonly ozonetelAllSelected = signal(false);
+  /** Progress of a push in chunks: candidates pushed so far, of how many. */
+  protected readonly pushProgress = signal<{ done: number; total: number } | null>(null);
   protected readonly uploads = signal<OzonetelUpload[]>([]);
   protected readonly uploadsLoading = signal(false);
 
@@ -189,23 +195,15 @@ export class CampaignDetailPage {
   /** Candidates whose number is flagged as wrong, ticked to send to anyway. */
   protected readonly wrongNumberRefs = signal<string[]>([]);
 
-  /**
-   * The candidates this campaign can push, as resolved by the server before any
-   * manual narrowing — the picker's universe. Captured from the first unnarrowed
-   * preview and held while the panel is open: recomputing it from a narrowed
-   * preview would shrink the list to whatever is currently ticked, leaving no way
-   * back. Null until that first preview arrives.
-   */
-  protected readonly audienceRefs = signal<string[] | null>(null);
-
   protected openOzonetel(): void {
     this.pushError.set(null);
     this.pushResult.set(null);
+    this.pushProgress.set(null);
     this.ozonetelSelectedRefs.set([]);
+    this.ozonetelAllSelected.set(false);
     this.includedPendingRefs.set([]);
     this.repushRefs.set([]);
     this.wrongNumberRefs.set([]);
-    this.audienceRefs.set(null);
     this.ozonetelPickerOpen.set(true);
     this.ozonetelOpen.set(true);
     this.loadPreview();
@@ -223,30 +221,33 @@ export class CampaignDetailPage {
    */
   protected readonly usesAudience = computed<boolean>(() => this.dashboard()?.channel === 'WhatsApp');
 
-  /** The manual narrowing of whichever dialog is open — push or send. */
+  /** The manual narrowing of whichever dialog is open — push or send. "Select all" narrows nothing. */
   private currentSelection(): string[] {
-    return this.executeOpen() ? this.selectedRefs() : this.ozonetelSelectedRefs();
+    if (this.executeOpen()) return this.selectedAll() ? [] : this.selectedRefs();
+    return this.ozonetelAllSelected() ? [] : this.ozonetelSelectedRefs();
+  }
+
+  /** The picker changed (ticks or "Select all"): resolve the review again. */
+  protected onPushSelection(refs: string[]): void {
+    this.ozonetelSelectedRefs.set(refs);
+    this.loadPreview();
+  }
+
+  protected onPushSelectAll(all: boolean): void {
+    this.ozonetelAllSelected.set(all);
+    this.loadPreview();
   }
 
   /** Re-resolves the preview whenever the manual selection changes. */
   protected loadPreview(): void {
     const selected = this.currentSelection();
+    // The push dialog asks for counts and the first names of each group only: with 1.2 lakh candidates the full
+    // lists are tens of MB. The WhatsApp send still needs the full included list, so it asks for everything.
+    const summary = !this.executeOpen();
     this.previewLoading.set(true);
-    this.api.getAudiencePreview(this.campaignId, { referenceIds: selected }).subscribe({
+    this.api.getAudiencePreview(this.campaignId, { referenceIds: selected, summary }).subscribe({
       next: (res) => {
         this.preview.set(res.data ?? null);
-
-        // The unnarrowed preview defines what this campaign may contact at all:
-        // the three buckets together are the audience, held-back candidates
-        // included — they are eligible, they just need their own tick to send.
-        if (res.data && selected.length === 0) {
-          this.audienceRefs.set([
-            ...res.data.included.map((c) => c.referenceId),
-            ...res.data.excludedPending.map((c) => c.referenceId),
-            ...res.data.excludedAlreadyPushed.map((c) => c.referenceId),
-            ...(res.data.excludedWrongNumber ?? []).map((c) => c.referenceId),
-          ]);
-        }
 
         // Drop any ticks for candidates no longer in the held-back lists.
         const stillPending = new Set((res.data?.excludedPending ?? []).map((c) => c.referenceId));
@@ -264,41 +265,116 @@ export class CampaignDetailPage {
     });
   }
 
+  /** Whether anything is chosen in the push dialog: ticked candidates, or "Select all". */
+  protected readonly pushHasSelection = computed(() => this.ozonetelAllSelected() || this.ozonetelSelectedRefs().length > 0);
+
   /**
-   * Candidates that will actually be contacted: the default set, plus any
-   * re-included non-responders, plus any already-contacted candidates ticked to
-   * send again. The tick lists themselves are edited inside the review component.
+   * Candidates that will actually be pushed: of the selection, those included by default, plus any held-back ones
+   * ticked in the review. Nothing selected pushes nobody.
    */
   protected readonly pushCount = computed(() => {
     const p = this.preview();
-    return p ? p.included.length + this.includedPendingRefs().length + this.repushRefs().length + this.wrongNumberRefs().length : 0;
+    if (!p || !this.pushHasSelection()) return 0;
+    return (p.includedCount ?? p.included.length) + this.includedPendingRefs().length + this.repushRefs().length + this.wrongNumberRefs().length;
   });
 
-  protected confirmPush(): void {
+  /** How many push calls the selection will take. */
+  protected readonly pushChunks = computed(() => Math.ceil(this.pushCount() / CampaignDetailPage.PushChunk));
+
+  /**
+   * The send dialog's count (WhatsApp): the included candidates plus any held-back ones ticked back in. Unlike the push,
+   * nothing narrowed there still means everyone the campaign targets.
+   */
+  protected readonly sendCount = computed(() => {
+    const p = this.preview();
+    return p ? (p.includedCount ?? p.included.length) + this.includedPendingRefs().length + this.repushRefs().length + this.wrongNumberRefs().length : 0;
+  });
+
+  /** One push call sends at most this many; bigger selections go in chunks, one after another. */
+  private static readonly PushChunk = 5000;
+
+  /**
+   * Pushes the selection in chunks of at most 5,000 with a progress bar. With "Select all" the server takes the next
+   * chunk of the audience on each call (those pushed drop out as "already pushed") until none remain; with ticked
+   * candidates the ticks are sent 5,000 at a time.
+   */
+  protected async confirmPush(): Promise<void> {
+    if (!this.pushHasSelection() || this.pushing()) return;
+
+    const total = this.pushCount();
+    const selectAll = this.ozonetelAllSelected();
+    const ticks = [...this.ozonetelSelectedRefs()];
+    const includePending = [...this.includedPendingRefs()];
+    const includeResend = [...this.repushRefs()];
+    const includeWrong = [...this.wrongNumberRefs()];
+    const chunk = CampaignDetailPage.PushChunk;
+
     this.pushing.set(true);
     this.pushError.set(null);
-    this.api.pushToOzonetel(this.campaignId, {
-      referenceIds: this.ozonetelSelectedRefs(),
-      includePendingReferenceIds: this.includedPendingRefs(),
-      includeAlreadyPushedReferenceIds: this.repushRefs(),
-      includeWrongNumberReferenceIds: this.wrongNumberRefs(),
-    }).subscribe({
-      next: (res) => {
-        this.pushing.set(false);
-        if (res.success && res.data) {
-          this.pushResult.set(res.data);
-          this.ozonetelPickerOpen.set(false);
-          this.loadUploads();
-          this.loadRecipients();
-        } else {
+    this.pushResult.set(null);
+    this.pushProgress.set({ done: 0, total });
+
+    let summary: OzonetelPushResult | null = null;
+    // A safety stop well above what the selection needs, in case the dialer keeps refusing the same rows.
+    const maxCalls = Math.ceil(Math.max(total, 1) / chunk) + 3;
+
+    try {
+      for (let call = 0; call < maxCalls; call++) {
+        const referenceIds = selectAll ? [] : ticks.slice(call * chunk, (call + 1) * chunk);
+        if (!selectAll && referenceIds.length === 0) break;
+
+        const res = await firstValueFrom(this.api.pushToOzonetel(this.campaignId, {
+          referenceIds,
+          selectAll,
+          includePendingReferenceIds: includePending,
+          // Ticked "send again" only on the first call: after it they are already pushed, and sending the ticks again
+          // would push them once per chunk.
+          includeAlreadyPushedReferenceIds: call === 0 ? includeResend : [],
+          includeWrongNumberReferenceIds: includeWrong,
+        }));
+
+        if (!res.success || !res.data) {
           this.pushError.set(res.message || 'Could not push to the dialer.');
+          break;
         }
-      },
-      error: (err) => {
-        this.pushing.set(false);
+
+        const d: OzonetelPushResult = res.data;
+        const prev: OzonetelPushResult | null = summary;
+        const next: OzonetelPushResult = prev === null
+          ? d
+          : {
+              ...prev,
+              totalCandidates: prev.totalCandidates + d.totalCandidates,
+              queuedRows: prev.queuedRows + d.queuedRows,
+              failedRows: prev.failedRows + d.failedRows,
+              skippedNoPhone: selectAll ? d.skippedNoPhone : prev.skippedNoPhone + d.skippedNoPhone,
+              uploads: [...prev.uploads, ...d.uploads],
+              providerNote: d.providerNote ?? prev.providerNote,
+              remaining: d.remaining,
+            };
+        summary = next;
+        this.pushProgress.set({ done: next.queuedRows + next.failedRows, total: Math.max(total, next.queuedRows + next.failedRows) });
+
+        // Done when nothing remains, or when a whole chunk was refused (the same rows would only be refused again).
+        if (selectAll && ((d.remaining ?? 0) === 0 || d.queuedRows === 0)) break;
+      }
+    } catch (err: any) {
+      // A later chunk finding nothing new to push is the end, not a failure.
+      if (!summary) {
         this.pushError.set(err?.error?.message || 'Could not push to the dialer.');
-      },
-    });
+      } else if ((summary.remaining ?? 0) > 0) {
+        this.pushError.set(`Stopped after ${summary.queuedRows} queued: ${err?.error?.message || 'the dialer did not answer'}. Push again to continue.`);
+      }
+    } finally {
+      this.pushing.set(false);
+    }
+
+    if (summary) {
+      this.pushResult.set(summary);
+      this.ozonetelPickerOpen.set(false);
+      this.loadUploads();
+      this.loadRecipients();
+    }
   }
 
   protected loadUploads(): void {
@@ -332,6 +408,7 @@ export class CampaignDetailPage {
   protected readonly linksError = signal<string | null>(null);
   protected readonly linkPickerOpen = signal(false);
   protected readonly linkSelectedRefs = signal<string[]>([]);
+  protected readonly linkAllSelected = signal(false);
   protected readonly copiedUrl = signal<string | null>(null);
 
   protected openGenerateLinks(): void {
@@ -471,15 +548,26 @@ export class CampaignDetailPage {
       this.loadUploads();
       this.loadStates();
       this.loadCampaignAnalytics();
-      this.sidh.getCandidates().subscribe({
-        next: (res) => {
-          const candidates = res.data ?? [];
-          this.candidateCount.set(candidates.length);
-          this.allRefs.set(candidates.map((c) => c.referenceId));
-        },
+      // Only the number for the header button: the server asks SIDH for the total in the campaign's states, so no
+      // candidate list is downloaded just to count it.
+      this.api.getCandidateCount(this.campaignId).subscribe({
+        next: (res) => this.candidateCount.set(res.data?.inStates ?? null),
         error: () => this.candidateCount.set(null),
       });
     });
+  }
+
+  /**
+   * Every candidate's reference ID, fetched only when a send without a selection needs them (SMS / IVRS). The page no
+   * longer downloads the full list when it opens.
+   */
+  private async loadAllRefs(): Promise<string[]> {
+    if (this.allRefs().length === 0) {
+      const res = await firstValueFrom(this.sidh.getCandidates());
+      this.allRefs.set((res.data ?? []).map((c) => c.referenceId));
+    }
+
+    return this.allRefs();
   }
 
   protected loadDetail(): void {
@@ -506,6 +594,7 @@ export class CampaignDetailPage {
     this.execParams = '';
     this.pickerOpen.set(false);
     this.selectedRefs.set([]);
+    this.selectedAll.set(false);
     this.resetProgress();
     this.executeOpen.set(true);
     // WhatsApp needs no template choice here: the server sends the gateway's
@@ -518,7 +607,7 @@ export class CampaignDetailPage {
       this.includedPendingRefs.set([]);
       this.repushRefs.set([]);
       this.wrongNumberRefs.set([]);
-      this.audienceRefs.set(null);
+      this.selectedAll.set(false);
       this.pickerOpen.set(true);
       this.loadPreview();
     }
@@ -555,7 +644,7 @@ export class CampaignDetailPage {
     const includeWrong = audience ? [...this.wrongNumberRefs()] : null;
     const targets = audience
       ? [...(this.preview()?.included ?? []).map((c) => c.referenceId), ...(includePending ?? []), ...(includeResend ?? []), ...(includeWrong ?? [])]
-      : this.selectedRefs().length > 0 ? [...this.selectedRefs()] : [...this.allRefs()];
+      : this.selectedRefs().length > 0 ? [...this.selectedRefs()] : [...(await this.loadAllRefs().catch(() => []))];
 
     if (targets.length === 0) {
       this.execError.set(audience

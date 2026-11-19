@@ -30,13 +30,13 @@
                message per candidate — nothing is uploaded to an Ozonetel campaign. -->
           <button class="btn btn-primary btn-sm" (click)="openExecute()" title="Send the WhatsApp template with each candidate's form link">
             <i class="bi bi-whatsapp me-1"></i>Send WhatsApp
-            @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1">{{ candidateCount() }}</span> }
+            @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1" title="Candidates in this campaign's states. The exact number to contact, after the campaign's rules, is shown when you open it.">{{ candidateCount() | number }}</span> }
           </button>
         } @else {
           <button class="btn btn-primary btn-sm" (click)="openOzonetel()" [disabled]="needsOzonetelName()"
             [title]="needsOzonetelName() ? 'Set the dialer campaign ID first (Edit campaign)' : 'Upload candidates to the dialer'">
             <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to dialer
-            @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1">{{ candidateCount() }}</span> }
+            @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1" title="Candidates in this campaign's states. The exact number to contact, after the campaign's rules, is shown when you open it.">{{ candidateCount() | number }}</span> }
           </button>
         }
         <button class="btn btn-outline-primary btn-sm" (click)="openGenerateLinks()" title="Generate per-candidate form links (no message is sent)">
@@ -367,20 +367,11 @@
           <div class="border rounded p-2 bg-light-subtle mb-3">
             <div class="small fw-semibold mb-2">
               Narrow the selection
-              <span class="text-muted">
-                @if (audienceRefs(); as refs) {
-                  (optional — none selected = all {{ refs.length }}
-                  @if (preview()?.series) { candidate(s) this follow-up targets)
-                  } @else { candidate(s) this campaign targets) }
-                } @else {
-                  (optional — none selected = every candidate this campaign targets)
-                }
-              </span>
+              <span class="text-muted">(optional — none selected = every candidate this campaign targets)</span>
             </div>
-            <app-candidate-picker [pageSize]="6" [allowedStates]="campaignStateNames()"
-              [allowedReferenceIds]="audienceRefs()"
-              [selected]="selectedRefs()"
-              (selectedChange)="selectedRefs.set($event); loadPreview()" />
+            <app-candidate-picker [pageSize]="6" [campaignId]="campaignId"
+              [selected]="selectedRefs()" (selectedChange)="selectedRefs.set($event); loadPreview()"
+              [allSelected]="selectedAll()" (allSelectedChange)="selectedAll.set($event); loadPreview()" />
           </div>
           <div class="mb-3">
             <app-audience-review [preview]="preview()" [loading]="previewLoading()"
@@ -397,7 +388,9 @@
               <span class="small fw-semibold">Select candidates</span>
               <button class="btn btn-link btn-sm p-0" (click)="pickerOpen.set(false)">Hide</button>
             </div>
-            <app-candidate-picker [pageSize]="6" [selected]="selectedRefs()" (selectedChange)="selectedRefs.set($event)" />
+            <app-candidate-picker [pageSize]="6" [campaignId]="campaignId"
+              [selected]="selectedRefs()" (selectedChange)="selectedRefs.set($event)"
+              [allSelected]="selectedAll()" (allSelectedChange)="selectedAll.set($event)" />
           </div>
         }
 
@@ -479,7 +472,7 @@
         } @else {
           <span class="small text-muted">
             @if (usesAudience()) {
-              <i class="bi bi-send me-1"></i>Will send: <strong>{{ pushCount() }}</strong>
+              <i class="bi bi-send me-1"></i>Will send: <strong>{{ sendCount() }}</strong>
               @if (includedPendingRefs().length > 0) {
                 · <span class="text-success">+{{ includedPendingRefs().length }} re-included</span>
               }
@@ -495,12 +488,12 @@
           <div class="d-flex gap-2">
             <button class="btn btn-outline-secondary" [disabled]="executing()" (click)="executeOpen.set(false)">Cancel</button>
             <button class="btn btn-primary"
-              [disabled]="executing() || smsNeedsTemplate() || (usesAudience() && (previewLoading() || pushCount() === 0))"
+              [disabled]="executing() || smsNeedsTemplate() || (usesAudience() && (previewLoading() || sendCount() === 0))"
               (click)="confirmExecute()">
               @if (executing()) {
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…
               } @else if (usesAudience()) {
-                <i class="bi bi-send me-1"></i>Send to {{ pushCount() }}
+                <i class="bi bi-send me-1"></i>Send to {{ sendCount() }}
               } @else {
                 <i class="bi bi-send me-1"></i>{{ selectedRefs().length > 0 ? 'Send to selected' : 'Send to all' }}
               }
@@ -535,8 +528,9 @@
             <div class="d-flex justify-content-between align-items-center mb-2">
               <span class="small fw-semibold">Select candidates <span class="text-muted">(none selected = all)</span></span>
             </div>
-            <app-candidate-picker [pageSize]="6" [allowedStates]="campaignStateNames()"
-              [selected]="linkSelectedRefs()" (selectedChange)="linkSelectedRefs.set($event)" />
+            <app-candidate-picker [pageSize]="6" [campaignId]="campaignId"
+              [selected]="linkSelectedRefs()" (selectedChange)="linkSelectedRefs.set($event)"
+              [allSelected]="linkAllSelected()" (allSelectedChange)="linkAllSelected.set($event)" />
           </div>
         }
 
@@ -614,9 +608,10 @@
       </div>
       <div class="card-body">
         <p class="small text-muted">
-          Uploads each candidate's phone number, reference ID and form links (one for the agent, one for the
+          Uploads each candidate's phone number, reference ID and form link codes (one for the agent, one for the
           candidate) to Smartflo dialer campaign <strong>{{ detail()?.ozonetelCampaignName }}</strong>. Agents call
-          the candidates from the dialer. No message is sent from here.
+          the candidates from the dialer, and the agent's form opens from the campaign's screen pop-up.
+          No message is sent from here.
         </p>
 
         @if (pushError()) {
@@ -649,42 +644,50 @@
           }
         }
 
+        @if (pushProgress(); as pr) {
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small mb-1">
+              <span>
+                @if (pushing()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Pushing in chunks of 5,000… }
+                @else { Pushed }
+              </span>
+              <span>{{ pr.done | number }} of {{ pr.total | number }}</span>
+            </div>
+            <div class="progress" role="progressbar" aria-label="Push progress"
+              [attr.aria-valuenow]="pr.done" aria-valuemin="0" [attr.aria-valuemax]="pr.total">
+              <div class="progress-bar" [class.progress-bar-striped]="pushing()" [class.progress-bar-animated]="pushing()"
+                [style.width.%]="pr.total > 0 ? (pr.done * 100) / pr.total : 0"></div>
+            </div>
+          </div>
+        }
+
         @if (ozonetelPickerOpen()) {
           <div class="border rounded p-2 bg-light-subtle mb-3">
             <div class="small fw-semibold mb-2">
-              Narrow the selection
-              <span class="text-muted">
-                @if (audienceRefs(); as refs) {
-                  (optional — none selected = all {{ refs.length }}
-                  @if (preview()?.series) { candidate(s) this follow-up targets)
-                  } @else { candidate(s) this campaign targets) }
-                } @else {
-                  (optional — none selected = every candidate this campaign targets)
-                }
-              </span>
+              Choose who to push
+              <span class="text-muted">(tick candidates, or "Select all" for everyone in this campaign)</span>
             </div>
-            <app-candidate-picker [pageSize]="6" [allowedStates]="campaignStateNames()"
-              [allowedReferenceIds]="audienceRefs()"
-              [selected]="ozonetelSelectedRefs()"
-              (selectedChange)="ozonetelSelectedRefs.set($event); loadPreview()" />
+            <app-candidate-picker [pageSize]="6" [campaignId]="campaignId"
+              [selected]="ozonetelSelectedRefs()" (selectedChange)="onPushSelection($event)"
+              [allSelected]="ozonetelAllSelected()" (allSelectedChange)="onPushSelectAll($event)" />
           </div>
 
           <!-- Audience review — the same component the WhatsApp send dialog uses -->
           <app-audience-review [preview]="preview()" [loading]="previewLoading()"
-            verb="push" pastVerb="pushed to the dialer"
+            verb="push" pastVerb="pushed to the dialer" [contactCount]="pushCount()"
             [(includedPending)]="includedPendingRefs" [(resend)]="repushRefs" [(wrongNumber)]="wrongNumberRefs" />
         }
       </div>
       <div class="card-footer bg-white d-flex justify-content-between align-items-center">
         <span class="small text-muted">
           @if (pushResult(); as p) {
-            <i class="bi bi-check-circle-fill text-success me-1"></i>{{ p.queuedRows }} row(s) queued with the dialer
+            <i class="bi bi-check-circle-fill text-success me-1"></i>{{ p.queuedRows | number }} row(s) queued with the dialer
+          } @else if (!pushHasSelection()) {
+            <i class="bi bi-info-circle me-1"></i>Tick candidates, or choose "Select all", to push.
           } @else {
-            @if (ozonetelSelectedRefs().length > 0) {
-              <i class="bi bi-check2-square me-1"></i>{{ ozonetelSelectedRefs().length }} selected
-            } @else {
-              <i class="bi bi-broadcast me-1"></i>All candidates this campaign targets
-            }
+            <i class="bi bi-check2-square me-1"></i>Will push <strong>{{ pushCount() | number }}</strong>
+            @if (ozonetelAllSelected()) { <span>(all in this campaign)</span> }
+            @if (pushChunks() > 1) { <span class="text-muted">· in {{ pushChunks() }} chunks of up to 5,000</span> }
             @if (includedPendingRefs().length > 0) {
               · <span class="text-success">+{{ includedPendingRefs().length }} re-included</span>
             }
@@ -703,11 +706,12 @@
             <button class="btn btn-primary" (click)="closeOzonetel()">Done</button>
           } @else {
             <button class="btn btn-outline-secondary" [disabled]="pushing()" (click)="closeOzonetel()">Close</button>
-            <button class="btn btn-primary" [disabled]="pushing()" (click)="confirmPush()">
+            <button class="btn btn-primary" [disabled]="pushing() || previewLoading() || pushCount() === 0" (click)="confirmPush()"
+              [title]="pushHasSelection() ? '' : 'Tick candidates, or choose Select all'">
               @if (pushing()) {
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Uploading…
               } @else {
-                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to dialer
+                <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push {{ pushCount() > 0 ? (pushCount() | number) : '' }} to dialer
               }
             </button>
           }

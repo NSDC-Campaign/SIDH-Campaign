@@ -2,13 +2,20 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
     <div class="input-group input-group-sm search-box">
       <span class="input-group-text"><i class="bi bi-search"></i></span>
-      <input type="text" class="form-control" placeholder="Search reference, name, phone"
+      <input type="text" class="form-control" placeholder="Search reference ID or name"
         [(ngModel)]="search" (keyup.enter)="applySearch()" />
       <button class="btn btn-outline-secondary" (click)="applySearch()">Search</button>
     </div>
-    <div class="small text-muted">
-      <span class="badge text-bg-primary">{{ selected().length }}</span> selected · {{ filtered().length }} candidate(s)
-      <button class="btn btn-link btn-sm p-0 ms-2 align-baseline" (click)="clear()" [disabled]="!selected().length">Clear</button>
+    <div class="small text-muted d-flex flex-wrap align-items-center gap-2">
+      <span>
+        <span class="badge" [class.text-bg-primary]="selectedCount() > 0" [class.text-bg-secondary]="selectedCount() === 0">{{ selectedCount() | number }}</span>
+        @if (allSelected()) { selected — all candidates } @else { selected }
+        · {{ audienceTotal() | number }} in this campaign
+      </span>
+      @if (!allSelected() && audienceTotal() > 0) {
+        <button class="btn btn-link btn-sm p-0 align-baseline" (click)="selectAll()">Select all {{ audienceTotal() | number }}</button>
+      }
+      <button class="btn btn-link btn-sm p-0 align-baseline" (click)="clear()" [disabled]="selectedCount() === 0">Clear</button>
     </div>
   </div>
 
@@ -17,43 +24,53 @@
       <thead class="table-light">
         <tr>
           <th class="check-col">
-            <input class="form-check-input" type="checkbox" title="Select all"
-              [checked]="allFilteredSelected()" (change)="toggleAll()" />
+            <input class="form-check-input" type="checkbox" title="Tick every candidate on this page"
+              aria-label="Tick every candidate on this page"
+              [checked]="pageAllTicked()" [disabled]="allSelected()" (change)="togglePage()" />
           </th>
           <th>Reference ID</th>
+          <th>Name</th>
           <th>Phone</th>
+          <th>State</th>
         </tr>
       </thead>
       <tbody>
         @if (loading()) {
-          <tr><td colspan="3" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+          <tr><td colspan="5" class="text-center py-4"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
         } @else if (error()) {
-          <tr><td colspan="3" class="text-center text-danger py-4">{{ error() }}</td></tr>
+          <tr><td colspan="5" class="text-center text-danger py-4">{{ error() }}</td></tr>
         } @else {
-          @for (c of paged(); track c.referenceId) {
+          @for (c of rows(); track c.referenceId) {
             <tr role="button" [class.table-active]="isSelected(c.referenceId)" (click)="toggle(c.referenceId)">
               <td class="check-col">
-                <input class="form-check-input" type="checkbox"
-                  [checked]="isSelected(c.referenceId)"
+                <input class="form-check-input" type="checkbox" [attr.aria-label]="'Select ' + c.referenceId"
+                  [checked]="isSelected(c.referenceId)" [disabled]="allSelected()"
                   (click)="$event.stopPropagation()" (change)="toggle(c.referenceId)" />
               </td>
               <td class="font-monospace small">{{ c.referenceId }}</td>
-              <td>{{ c.phone | maskPhone }}</td>
+              <td class="small">
+                {{ c.name || '—' }}
+                @if (groupLabel(c.group); as label) { <span class="badge text-bg-light border ms-1">{{ label }}</span> }
+              </td>
+              <td class="small">
+                @if (c.hasPhone) { {{ c.phone }} } @else { <span class="badge text-bg-danger">no number</span> }
+              </td>
+              <td class="small">{{ c.state || '—' }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="3" class="text-center text-muted py-4">No candidates found</td></tr>
+            <tr><td colspan="5" class="text-center text-muted py-4">No candidates found</td></tr>
           }
         }
       </tbody>
     </table>
   </div>
 
-  @if (!loading() && !error() && filtered().length > 0) {
+  @if (!loading() && !error() && total() > 0) {
     <div class="d-flex justify-content-between align-items-center mt-2">
-      <span class="small text-muted">Page {{ page() }} of {{ totalPages() }}</span>
+      <span class="small text-muted">Page {{ page() | number }} of {{ totalPages() | number }} · {{ total() | number }} match</span>
       <div class="btn-group btn-group-sm">
-        <button class="btn btn-outline-secondary" [disabled]="page() === 1" (click)="goToPage(page() - 1)"><i class="bi bi-chevron-left"></i></button>
-        <button class="btn btn-outline-secondary" [disabled]="page() === totalPages()" (click)="goToPage(page() + 1)"><i class="bi bi-chevron-right"></i></button>
+        <button class="btn btn-outline-secondary" [disabled]="page() === 1" (click)="goToPage(page() - 1)" aria-label="Previous page"><i class="bi bi-chevron-left"></i></button>
+        <button class="btn btn-outline-secondary" [disabled]="page() === totalPages()" (click)="goToPage(page() + 1)" aria-label="Next page"><i class="bi bi-chevron-right"></i></button>
       </div>
     </div>
   }

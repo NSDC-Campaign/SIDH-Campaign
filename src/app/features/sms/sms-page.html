@@ -137,7 +137,7 @@
                     <span>Recipients</span>
                     <span class="text-muted small">{{ bulkRefs().length > 0 ? bulkRefs().length + ' selected' : 'all candidates' }}</span>
                   </label>
-                  <app-candidate-picker [selected]="bulkRefs()" (selectedChange)="bulkRefs.set($event)" [pageSize]="8" />
+                  <app-candidate-picker [campaignId]="bulkForm.value.campaignId ?? null" [selected]="bulkRefs()" (selectedChange)="bulkRefs.set($event)" [pageSize]="8" />
                   <div class="form-text">Pick candidates, or leave all unselected to send to every Wisethink candidate.</div>
                 </div>
 

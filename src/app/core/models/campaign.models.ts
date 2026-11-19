@@ -124,6 +124,10 @@ export interface CampaignAudienceRequest {
    * default — listing one here sends to them anyway.
    */
   includeWrongNumberReferenceIds?: string[] | null;
+  /** "Select all" in the picker: the whole audience. A dialer push needs this or ticked referenceIds. */
+  selectAll?: boolean;
+  /** Preview only: counts plus the first few names of each group, instead of every candidate. */
+  summary?: boolean;
 }
 
 export interface ExecuteCampaignRequest extends CampaignAudienceRequest {
@@ -273,6 +277,10 @@ export interface OzonetelPushResult {
   uploads: OzonetelUpload[];
   /** What happened on the dialer side, e.g. whether the lead list was attached to the dialer campaign. */
   providerNote?: string | null;
+  /** With "Select all": candidates with a number still to push after this call. */
+  remaining?: number;
+  /** The most candidates one push call sends. */
+  chunkSize?: number;
 }
 
 /** A dialer campaign created in the Smartflo portal (ID and name only). */
@@ -341,6 +349,12 @@ export interface CampaignPushPreview {
   excludedAlreadyPushed: PushCandidatePreview[];
   /** Held back — an agent found their number to be wrong; tick to send anyway. */
   excludedWrongNumber?: PushCandidatePreview[];
+  /** The size of each group (with a summary the lists above hold only the first few). */
+  includedCount?: number;
+  excludedPendingCount?: number;
+  excludedAlreadyPushedCount?: number;
+  excludedWrongNumberCount?: number;
+  listsTruncated?: boolean;
   /** Dropped outright: already submitted this campaign's own form. Not re-includable. */
   excludedResponded: number;
   /** Dropped outright: the person asked not to be contacted on this channel. Not re-includable. */
@@ -374,4 +388,35 @@ export interface CampaignSeriesSummary {
   stillOpen: number;
   newSinceSeriesStarted: number;
   noLongerInSidh: number;
+}
+
+/** GET /api/campaigns/{id}/candidate-count: candidates SIDH holds in the campaign's target states (a number only). */
+export interface CampaignCandidateCount {
+  campaignId: number;
+  /** The campaign's target states; empty when it targets every state. */
+  stateIds: number[];
+  /** Candidates in those states, before the campaign's own rules (already contacted, opted out, wrong number). */
+  inStates: number;
+}
+
+/** One candidate in a campaign's picker. The phone arrives masked from the server. */
+export interface CampaignCandidateRow {
+  referenceId: string;
+  name: string | null;
+  phone: string | null;
+  state: string | null;
+  hasPhone: boolean;
+  /** Included, Pending, AlreadyPushed or WrongNumber (held back; see the review). */
+  group: string;
+}
+
+/** GET /api/campaigns/{id}/candidates: one page of the campaign's audience. */
+export interface CampaignCandidatePage {
+  items: CampaignCandidateRow[];
+  /** Candidates matching the search. */
+  total: number;
+  /** The whole audience, whatever the search: what "Select all" selects. */
+  audienceTotal: number;
+  page: number;
+  pageSize: number;
 }
