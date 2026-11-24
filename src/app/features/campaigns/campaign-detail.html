@@ -376,7 +376,7 @@
           <div class="mb-3">
             <app-audience-review [preview]="preview()" [loading]="previewLoading()"
               verb="send" pastVerb="sent"
-              [(includedPending)]="includedPendingRefs" [(resend)]="repushRefs" [(wrongNumber)]="wrongNumberRefs" />
+              [(includedPending)]="includedPendingRefs" [(includeAllPending)]="includeAllPending" [(resend)]="repushRefs" [(wrongNumber)]="wrongNumberRefs" />
           </div>
         } @else if (!pickerOpen()) {
           <button class="btn btn-outline-primary btn-sm mb-3" (click)="pickerOpen.set(true)">
@@ -473,8 +473,8 @@
           <span class="small text-muted">
             @if (usesAudience()) {
               <i class="bi bi-send me-1"></i>Will send: <strong>{{ sendCount() }}</strong>
-              @if (includedPendingRefs().length > 0) {
-                · <span class="text-success">+{{ includedPendingRefs().length }} re-included</span>
+              @if (pendingIncludedCount() > 0) {
+                · <span class="text-success">+{{ pendingIncludedCount() | number }} re-included</span>
               }
               @if (repushRefs().length > 0) {
                 · <span class="text-success">+{{ repushRefs().length }} sent again</span>
@@ -648,7 +648,7 @@
           <div class="mb-3">
             <div class="d-flex justify-content-between small mb-1">
               <span>
-                @if (pushing()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Pushing in chunks of 5,000… }
+                @if (pushing()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Pushing in chunks of {{ pushChunkSize() | number }}… }
                 @else { Pushed }
               </span>
               <span>{{ pr.done | number }} of {{ pr.total | number }}</span>
@@ -675,7 +675,7 @@
           <!-- Audience review — the same component the WhatsApp send dialog uses -->
           <app-audience-review [preview]="preview()" [loading]="previewLoading()"
             verb="push" pastVerb="pushed to the dialer" [contactCount]="pushCount()"
-            [(includedPending)]="includedPendingRefs" [(resend)]="repushRefs" [(wrongNumber)]="wrongNumberRefs" />
+            [(includedPending)]="includedPendingRefs" [(includeAllPending)]="includeAllPending" [(resend)]="repushRefs" [(wrongNumber)]="wrongNumberRefs" />
         }
       </div>
       <div class="card-footer bg-white d-flex justify-content-between align-items-center">
@@ -687,9 +687,9 @@
           } @else {
             <i class="bi bi-check2-square me-1"></i>Will push <strong>{{ pushCount() | number }}</strong>
             @if (ozonetelAllSelected()) { <span>(all in this campaign)</span> }
-            @if (pushChunks() > 1) { <span class="text-muted">· in {{ pushChunks() }} chunks of up to 5,000</span> }
-            @if (includedPendingRefs().length > 0) {
-              · <span class="text-success">+{{ includedPendingRefs().length }} re-included</span>
+            @if (pushChunks() > 1) { <span class="text-muted">· in {{ pushChunks() }} chunks of up to {{ pushChunkSize() | number }}</span> }
+            @if (pendingIncludedCount() > 0) {
+              · <span class="text-success">+{{ pendingIncludedCount() | number }} re-included</span>
             }
             @if (repushRefs().length > 0) {
               · <span class="text-success">+{{ repushRefs().length }} re-pushed</span>

@@ -189,6 +189,15 @@ export class CampaignDetailPage {
   protected readonly previewLoading = signal(false);
   protected readonly includedPendingRefs = signal<string[]>([]);
 
+  /** "Include all" on the didn't-respond group: every earlier-campaign non-responder, not only the names shown. */
+  protected readonly includeAllPending = signal(false);
+
+  /** How many non-responders are let through: the whole group with "Include all", otherwise the ticks. */
+  protected readonly pendingIncludedCount = computed(() => {
+    const p = this.preview();
+    return this.includeAllPending() ? (p?.excludedPendingCount ?? p?.excludedPending.length ?? 0) : this.includedPendingRefs().length;
+  });
+
   /** Already-pushed candidates the operator has deliberately ticked to send again. */
   protected readonly repushRefs = signal<string[]>([]);
 
@@ -202,6 +211,7 @@ export class CampaignDetailPage {
     this.ozonetelSelectedRefs.set([]);
     this.ozonetelAllSelected.set(false);
     this.includedPendingRefs.set([]);
+    this.includeAllPending.set(false);
     this.repushRefs.set([]);
     this.wrongNumberRefs.set([]);
     this.ozonetelPickerOpen.set(true);
@@ -252,6 +262,7 @@ export class CampaignDetailPage {
         // Drop any ticks for candidates no longer in the held-back lists.
         const stillPending = new Set((res.data?.excludedPending ?? []).map((c) => c.referenceId));
         this.includedPendingRefs.update((refs) => refs.filter((r) => stillPending.has(r)));
+        if (stillPending.size === 0) this.includeAllPending.set(false);
         const stillPushed = new Set((res.data?.excludedAlreadyPushed ?? []).map((c) => c.referenceId));
         this.repushRefs.update((refs) => refs.filter((r) => stillPushed.has(r)));
         const stillWrong = new Set((res.data?.excludedWrongNumber ?? []).map((c) => c.referenceId));
@@ -275,11 +286,17 @@ export class CampaignDetailPage {
   protected readonly pushCount = computed(() => {
     const p = this.preview();
     if (!p || !this.pushHasSelection()) return 0;
-    return (p.includedCount ?? p.included.length) + this.includedPendingRefs().length + this.repushRefs().length + this.wrongNumberRefs().length;
+    return (p.includedCount ?? p.included.length) + this.pendingIncludedCount() + this.repushRefs().length + this.wrongNumberRefs().length;
   });
 
+  /**
+   * Candidates one push call sends. The server's setting (Dialer:PushChunkSize, default 1,000) decides; the page learns
+   * it from the first answer and assumes the default until then.
+   */
+  protected readonly pushChunkSize = signal(1000);
+
   /** How many push calls the selection will take. */
-  protected readonly pushChunks = computed(() => Math.ceil(this.pushCount() / CampaignDetailPage.PushChunk));
+  protected readonly pushChunks = computed(() => Math.ceil(this.pushCount() / this.pushChunkSize()));
 
   /**
    * The send dialog's count (WhatsApp): the included candidates plus any held-back ones ticked back in. Unlike the push,
@@ -287,16 +304,13 @@ export class CampaignDetailPage {
    */
   protected readonly sendCount = computed(() => {
     const p = this.preview();
-    return p ? (p.includedCount ?? p.included.length) + this.includedPendingRefs().length + this.repushRefs().length + this.wrongNumberRefs().length : 0;
+    return p ? (p.includedCount ?? p.included.length) + this.pendingIncludedCount() + this.repushRefs().length + this.wrongNumberRefs().length : 0;
   });
 
-  /** One push call sends at most this many; bigger selections go in chunks, one after another. */
-  private static readonly PushChunk = 5000;
-
   /**
-   * Pushes the selection in chunks of at most 5,000 with a progress bar. With "Select all" the server takes the next
-   * chunk of the audience on each call (those pushed drop out as "already pushed") until none remain; with ticked
-   * candidates the ticks are sent 5,000 at a time.
+   * Pushes the selection in chunks (1,000 by default) with a progress bar, each call short enough to finish inside
+   * Azure's 230-second limit for a request. With "Select all" the server takes the next chunk of the audience on each
+   * call (those pushed drop out as "already pushed") until none remain; ticked candidates are sent a chunk at a time.
    */
   protected async confirmPush(): Promise<void> {
     if (!this.pushHasSelection() || this.pushing()) return;
@@ -305,9 +319,10 @@ export class CampaignDetailPage {
     const selectAll = this.ozonetelAllSelected();
     const ticks = [...this.ozonetelSelectedRefs()];
     const includePending = [...this.includedPendingRefs()];
+    const includeAllPending = this.includeAllPending();
     const includeResend = [...this.repushRefs()];
     const includeWrong = [...this.wrongNumberRefs()];
-    const chunk = CampaignDetailPage.PushChunk;
+    let chunk = this.pushChunkSize();
 
     this.pushing.set(true);
     this.pushError.set(null);
@@ -315,8 +330,9 @@ export class CampaignDetailPage {
     this.pushProgress.set({ done: 0, total });
 
     let summary: OzonetelPushResult | null = null;
-    // A safety stop well above what the selection needs, in case the dialer keeps refusing the same rows.
-    const maxCalls = Math.ceil(Math.max(total, 1) / chunk) + 3;
+    // A safety stop well above what the selection needs, in case the dialer keeps refusing the same rows. Worked out
+    // again once the server says its chunk size.
+    let maxCalls = Math.ceil(Math.max(total, 1) / chunk) + 3;
 
     try {
       for (let call = 0; call < maxCalls; call++) {
@@ -330,6 +346,7 @@ export class CampaignDetailPage {
           // Ticked "send again" only on the first call: after it they are already pushed, and sending the ticks again
           // would push them once per chunk.
           includeAlreadyPushedReferenceIds: call === 0 ? includeResend : [],
+          includeAllPending,
           includeWrongNumberReferenceIds: includeWrong,
         }));
 
@@ -339,6 +356,11 @@ export class CampaignDetailPage {
         }
 
         const d: OzonetelPushResult = res.data;
+        if (selectAll && d.chunkSize && d.chunkSize !== chunk) {
+          chunk = d.chunkSize;
+          this.pushChunkSize.set(chunk);
+          maxCalls = Math.ceil(Math.max(total, 1) / chunk) + 3;
+        }
         const prev: OzonetelPushResult | null = summary;
         const next: OzonetelPushResult = prev === null
           ? d
@@ -605,6 +627,7 @@ export class CampaignDetailPage {
       // the operator sees who is included, who is held back, and can tick.
       this.preview.set(null);
       this.includedPendingRefs.set([]);
+      this.includeAllPending.set(false);
       this.repushRefs.set([]);
       this.wrongNumberRefs.set([]);
       this.selectedAll.set(false);
@@ -639,7 +662,11 @@ export class CampaignDetailPage {
     // set plus every ticked hold-back. The ticks travel with each batch so the
     // server, which re-applies the same rules, lets them through.
     const audience = this.usesAudience();
-    const includePending = audience ? [...this.includedPendingRefs()] : null;
+    const includeAllPending = this.includeAllPending();
+    // With "Include all" the send needs every non-responder'"'"'s ID: the WhatsApp review holds the full list.
+    const includePending = audience
+      ? (includeAllPending ? (this.preview()?.excludedPending ?? []).map((c) => c.referenceId) : [...this.includedPendingRefs()])
+      : null;
     const includeResend = audience ? [...this.repushRefs()] : null;
     const includeWrong = audience ? [...this.wrongNumberRefs()] : null;
     const targets = audience
@@ -675,6 +702,7 @@ export class CampaignDetailPage {
             referenceIds: slice,
             includePendingReferenceIds: includePending,
             includeAlreadyPushedReferenceIds: includeResend,
+            includeAllPending: audience && includeAllPending,
             includeWrongNumberReferenceIds: includeWrong,
             message: channel === 'SMS' ? this.execMessage : null,
             templateName: null,

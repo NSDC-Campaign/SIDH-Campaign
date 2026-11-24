@@ -126,6 +126,8 @@ export interface CampaignAudienceRequest {
   includeWrongNumberReferenceIds?: string[] | null;
   /** "Select all" in the picker: the whole audience. A dialer push needs this or ticked referenceIds. */
   selectAll?: boolean;
+  /** Include every earlier-campaign non-responder (the whole held-back group), without listing them. */
+  includeAllPending?: boolean;
   /** Preview only: counts plus the first few names of each group, instead of every candidate. */
   summary?: boolean;
 }

@@ -204,13 +204,22 @@
         <span class="small">
           <i class="bi bi-exclamation-triangle-fill me-1"></i>
           <strong>{{ pendingCount() | number }}</strong> candidate(s) never submitted an earlier campaign's form —
-          excluded by default. Open the list to tick any to include in this campaign.
-          @if (includedPending().length > 0) { <strong class="ms-1">{{ includedPending().length }} ticked.</strong> }
+          excluded by default. Include them all, or open the list to tick some.
+          @if (includeAllPending()) {
+            <strong class="ms-1 text-success">All {{ pendingCount() | number }} included.</strong>
+          } @else if (includedPending().length > 0) {
+            <strong class="ms-1">{{ includedPending().length }} ticked.</strong>
+          }
         </span>
         <div class="d-flex align-items-center gap-2 ms-2 text-nowrap">
-          @if (showPending()) {
+          @if (includeAllPending()) {
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="setIncludeAllPending(false)">Undo</button>
+          } @else {
+            <button type="button" class="btn btn-success btn-sm" (click)="setIncludeAllPending(true)">Include all {{ pendingCount() | number }}</button>
+          }
+          @if (showPending() && !includeAllPending()) {
             <div class="btn-group btn-group-sm">
-              <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(true)">All</button>
+              <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(true)">Tick the {{ pv.excludedPending.length | number }} shown</button>
               <button type="button" class="btn btn-outline-secondary" (click)="toggleAllPending(false)">None</button>
             </div>
           }
@@ -234,7 +243,7 @@
               <tr [class.table-success]="isPendingIncluded(c.referenceId)">
                 <td>
                   <input type="checkbox" class="form-check-input"
-                    [checked]="isPendingIncluded(c.referenceId)"
+                    [checked]="isPendingIncluded(c.referenceId)" [disabled]="includeAllPending()"
                     (change)="togglePending(c.referenceId, $any($event.target).checked)" />
                 </td>
                 <td>

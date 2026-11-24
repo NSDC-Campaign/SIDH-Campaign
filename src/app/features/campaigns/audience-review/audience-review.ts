@@ -32,6 +32,9 @@ export class AudienceReview {
   /** Two-way: earlier-campaign non-responders the operator ticked to include. */
   readonly includedPending = model<string[]>([]);
 
+  /** Two-way: "Include all" — the whole non-responder group, not only the names shown. */
+  readonly includeAllPending = model(false);
+
   /** Two-way: already-contacted candidates the operator ticked to send again. */
   readonly resend = model<string[]>([]);
 
@@ -59,21 +62,31 @@ export class AudienceReview {
   readonly willContact = computed(() => {
     const own = this.contactCount();
     if (own != null) return own;
-    return this.preview() ? this.includedCount() + this.includedPending().length + this.resend().length + this.wrongNumber().length : 0;
+    const pending = this.includeAllPending() ? this.pendingCount() : this.includedPending().length;
+    return this.preview() ? this.includedCount() + pending + this.resend().length + this.wrongNumber().length : 0;
   });
 
   protected isPendingIncluded(referenceId: string): boolean {
-    return this.includedPending().includes(referenceId);
+    return this.includeAllPending() || this.includedPending().includes(referenceId);
   }
 
   protected togglePending(referenceId: string, include: boolean): void {
+    if (this.includeAllPending()) return;   // "Include all" is undone with Undo or None, not row by row
     this.includedPending.update((refs) =>
       include ? [...new Set([...refs, referenceId])] : refs.filter((r) => r !== referenceId),
     );
   }
 
+  /** Ticks the names shown (a long group shows its first 100); None clears every tick and "Include all". */
   protected toggleAllPending(include: boolean): void {
+    if (!include) this.includeAllPending.set(false);
     this.includedPending.set(include ? (this.preview()?.excludedPending ?? []).map((c) => c.referenceId) : []);
+  }
+
+  /** The whole group, however long, without listing it: the server lets every non-responder through. */
+  protected setIncludeAllPending(on: boolean): void {
+    this.includedPending.set([]);
+    this.includeAllPending.set(on);
   }
 
   protected isResendIncluded(referenceId: string): boolean {
