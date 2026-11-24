@@ -18,6 +18,8 @@ import {
   DialerCampaignList,
   ExecuteCampaignRequest,
   CampaignPushPreview,
+  HeldBackPage,
+  HeldBackPageRequest,
   CampaignCandidateCount,
   CampaignCandidatePage,
   GeneratedFormLink,
@@ -87,6 +89,11 @@ export class CampaignService {
    */
   getAudiencePreview(id: number, request: CampaignAudienceRequest): Observable<ApiResponse<CampaignPushPreview>> {
     return this.http.post<ApiResponse<CampaignPushPreview>>(`${this.baseUrl}/${id}/audience-preview`, request);
+  }
+
+  /** One page of the review's "didn't respond earlier" group, searchable by reference ID or name. */
+  getPendingPage(id: number, request: HeldBackPageRequest): Observable<ApiResponse<HeldBackPage>> {
+    return this.http.post<ApiResponse<HeldBackPage>>(`${this.baseUrl}/${id}/audience-preview/pending`, request);
   }
 
   /** How many candidates SIDH holds in the campaign's target states: a number only, no candidate details. */

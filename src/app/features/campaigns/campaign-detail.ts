@@ -221,6 +221,20 @@ export class CampaignDetailPage {
 
   protected closeOzonetel(): void {
     this.ozonetelOpen.set(false);
+    // Something was pushed: the counts, charts and lists on the page are out of date.
+    if (this.pushResult()) this.refreshPage();
+  }
+
+  /**
+   * Reloads what a push or send changes (counts, charts, recipients, uploads, analytics) without the full-page
+   * "Loading campaign…" spinner, so the page stays where it was.
+   */
+  protected refreshPage(): void {
+    this.loadDashboard(true);
+    this.loadDetail();
+    this.loadRecipients();
+    this.loadUploads();
+    this.loadCampaignAnalytics();
   }
 
   /**
@@ -248,6 +262,9 @@ export class CampaignDetailPage {
     this.loadPreview();
   }
 
+  /** The narrowing the review is made for, so its "didn't respond" list pages through the same candidates. */
+  protected readonly reviewSelection = computed(() => this.currentSelection());
+
   /** Re-resolves the preview whenever the manual selection changes. */
   protected loadPreview(): void {
     const selected = this.currentSelection();
@@ -259,10 +276,15 @@ export class CampaignDetailPage {
       next: (res) => {
         this.preview.set(res.data ?? null);
 
-        // Drop any ticks for candidates no longer in the held-back lists.
-        const stillPending = new Set((res.data?.excludedPending ?? []).map((c) => c.referenceId));
-        this.includedPendingRefs.update((refs) => refs.filter((r) => stillPending.has(r)));
-        if (stillPending.size === 0) this.includeAllPending.set(false);
+        // Drop any ticks for candidates no longer in the held-back lists. A long "didn't respond" group carries only
+        // its first names here (the rest is paged from the server), so its ticks are checked only when it is complete.
+        const pendingNames = res.data?.excludedPending ?? [];
+        const pendingTotal = res.data?.excludedPendingCount ?? pendingNames.length;
+        if (pendingNames.length >= pendingTotal) {
+          const stillPending = new Set(pendingNames.map((c) => c.referenceId));
+          this.includedPendingRefs.update((refs) => refs.filter((r) => stillPending.has(r)));
+        }
+        if (pendingTotal === 0) this.includeAllPending.set(false);
         const stillPushed = new Set((res.data?.excludedAlreadyPushed ?? []).map((c) => c.referenceId));
         this.repushRefs.update((refs) => refs.filter((r) => stillPushed.has(r)));
         const stillWrong = new Set((res.data?.excludedWrongNumber ?? []).map((c) => c.referenceId));
@@ -743,8 +765,7 @@ export class CampaignDetailPage {
         failed: this.execFailed(),
       });
       this.flash(`Executed: ${this.execSent()} sent, ${this.execFailed()} failed of ${this.execTotal()}.`);
-      this.loadDashboard();
-      this.loadRecipients();
+      this.refreshPage();
     } catch (err: any) {
       this.execError.set(err?.error?.message || 'Execution failed.');
     } finally {
@@ -752,16 +773,19 @@ export class CampaignDetailPage {
     }
   }
 
-  protected loadDashboard(): void {
-    this.loading.set(true);
-    this.error.set(null);
+  /** Quiet: refresh in place, keeping the page (and the current figures if the refresh fails) on screen. */
+  protected loadDashboard(quiet = false): void {
+    if (!quiet) {
+      this.loading.set(true);
+      this.error.set(null);
+    }
     this.api.getDashboard(this.campaignId).subscribe({
       next: (res) => {
         this.dashboard.set(res.data);
         this.loading.set(false);
       },
       error: () => {
-        this.error.set('Could not load the campaign.');
+        if (!quiet) this.error.set('Could not load the campaign.');
         this.loading.set(false);
       },
     });

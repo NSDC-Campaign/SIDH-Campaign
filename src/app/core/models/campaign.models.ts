@@ -333,6 +333,27 @@ export interface PushCandidatePreview {
   wrongNumberFlaggedDate?: string | null;
 }
 
+
+/** POST /api/campaigns/{id}/audience-preview/pending — one page of the review's "didn't respond earlier" group. */
+export interface HeldBackPageRequest {
+  /** The picker's narrowing, as for the review (none = everyone). */
+  referenceIds: string[];
+  search: string;
+  page: number;
+  pageSize: number;
+  /** Work the group out afresh (the review was just reloaded) instead of using the copy kept for a minute. */
+  refresh: boolean;
+}
+
+export interface HeldBackPage {
+  /** Rows matching the search. */
+  total: number;
+  /** The whole group, whatever the search. */
+  groupTotal: number;
+  page: number;
+  pageSize: number;
+  items: PushCandidatePreview[];
+}
 /** POST /api/campaigns/{id}/push-preview — what a push would send, before sending. */
 export interface CampaignPushPreview {
   campaignId: number;
