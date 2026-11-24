@@ -379,6 +379,18 @@ export class CampaignDetailPage {
 
         // Done when nothing remains, or when a whole chunk was refused (the same rows would only be refused again).
         if (selectAll && ((d.remaining ?? 0) === 0 || d.queuedRows === 0)) break;
+
+        // The server's count of what is left decides how many more calls there can be, not the total worked out when
+        // the dialog opened (which can be out of date, or based on another chunk size).
+        if (selectAll && d.remaining) {
+          maxCalls = Math.max(maxCalls, call + 1 + Math.ceil(d.remaining / chunk) + 3);
+        }
+      }
+
+      // Never stop quietly with candidates still to push: say so, so the operator knows to push again.
+      const left = summary?.remaining ?? 0;
+      if (selectAll && left > 0 && !this.pushError() && summary && summary.queuedRows > 0) {
+        this.pushError.set(`Stopped after ${summary.queuedRows.toLocaleString()} queued with ${left.toLocaleString()} still to push. Push again to continue.`);
       }
     } catch (err: any) {
       // A later chunk finding nothing new to push is the end, not a failure.
