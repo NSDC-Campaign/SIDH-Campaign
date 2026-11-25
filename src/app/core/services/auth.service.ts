@@ -26,8 +26,11 @@ export class AuthService {
 
   private readonly baseUrl = `${environment.apiBaseUrl}/auth`;
 
-  /** Reactive current-user state, seeded from storage on startup. */
-  private readonly currentUserSignal = signal<CurrentUser | null>(this.storage.getUser());
+  /**
+   * Reactive current-user state, seeded from storage on startup. A session left unused past the idle timeout (the
+   * site reopened the next day) is cleared first, so the guard sends the user to sign in straight away.
+   */
+  private readonly currentUserSignal = signal<CurrentUser | null>(this.initialUser());
   readonly currentUser = this.currentUserSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.currentUserSignal() !== null);
 
@@ -103,20 +106,38 @@ export class AuthService {
       .pipe(tap((res) => this.handleAuthResult(res)));
   }
 
-  /** Notifies the API then clears the local session regardless of the outcome. */
+  /**
+   * Signs out at once: clears the local session and opens the sign-in page, then tells the API in the background.
+   * The API ends the session from the refresh token alone, so this neither needs a live access token nor waits on a
+   * refresh, and a slow or unreachable server cannot hold the user on the page.
+   */
   logout(): void {
     const refreshToken = this.storage.getRefreshToken();
-    const finish = () => {
-      this.clearSession();
-      this.router.navigate(['/login']);
-    };
+    this.clearSession();
+    this.router.navigate(['/login']);
     if (refreshToken) {
       this.http
         .post<ApiResponse<string>>(`${this.baseUrl}/logout`, { refreshToken })
-        .subscribe({ next: finish, error: finish });
-    } else {
-      finish();
+        .subscribe({ error: () => undefined });
     }
+  }
+
+  private initialUser(): CurrentUser | null {
+    if (this.storage.getUser() && this.storage.isIdleExpired()) {
+      // The site reopened after the idle timeout: close the session here and on the server (in the background).
+      const refreshToken = this.storage.getRefreshToken();
+      this.storage.clear();
+      if (refreshToken) {
+        // After construction: the request passes through the auth interceptor, which injects this service.
+        queueMicrotask(() =>
+          this.http
+            .post<ApiResponse<string>>(`${this.baseUrl}/logout`, { refreshToken })
+            .subscribe({ error: () => undefined }),
+        );
+      }
+      return null;
+    }
+    return this.storage.getUser();
   }
 
   changePassword(request: ChangePasswordRequest): Observable<ApiResponse<string>> {
@@ -145,10 +166,19 @@ export class AuthService {
    * The current URL travels as returnUrl so signing back in resumes where they
    * were, and `expired=1` lets the login page say why they are there rather than
    * appearing to have lost a click.
+   *
+   * `closeOnServer` is for a session the front end ends itself (idle too long): the server has not refused it yet,
+   * so it is closed there too, in the background, with the refresh token (the same call as {@link logout}).
    */
-  forceLogout(): void {
+  forceLogout(options?: { closeOnServer?: boolean }): void {
     const returnUrl = this.router.url;
+    const refreshToken = options?.closeOnServer ? this.storage.getRefreshToken() : null;
     this.clearSession();
+    if (refreshToken) {
+      this.http
+        .post<ApiResponse<string>>(`${this.baseUrl}/logout`, { refreshToken })
+        .subscribe({ error: () => undefined });
+    }
 
     // Already on (or heading to) the login page — nothing to announce, and
     // re-navigating would overwrite a returnUrl captured from a real page.

@@ -6,6 +6,11 @@ const ACCESS_TOKEN_KEY = 'sidh.accessToken';
 const REFRESH_TOKEN_KEY = 'sidh.refreshToken';
 const EXPIRES_AT_KEY = 'sidh.accessTokenExpiresAt';
 const USER_KEY = 'sidh.user';
+// When this browser last called the API, and how long the server lets a session sit unused. Shared by every tab
+// (localStorage), so a push running in one tab keeps the others signed in too.
+const LAST_ACTIVITY_KEY = 'sidh.lastApiActivity';
+const IDLE_MINUTES_KEY = 'sidh.idleTimeoutMinutes';
+const DEFAULT_IDLE_MINUTES = 60;
 
 /**
  * Thin wrapper over localStorage that is safe to call during server-side
@@ -29,6 +34,29 @@ export class TokenStorageService {
     localStorage.setItem(REFRESH_TOKEN_KEY, result.refreshToken);
     localStorage.setItem(EXPIRES_AT_KEY, result.accessTokenExpiresAt);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
+    if (result.idleTimeoutMinutes && result.idleTimeoutMinutes > 0) {
+      localStorage.setItem(IDLE_MINUTES_KEY, String(result.idleTimeoutMinutes));
+    }
+    this.touchActivity();
+  }
+
+  /** Records that the API was just called (a request sent or finished). */
+  touchActivity(): void {
+    if (!this.isBrowser) return;
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+  }
+
+  /**
+   * True when nothing in this browser has called the API for longer than the server's idle timeout, so the server
+   * would refuse the session anyway. False when there is no record yet (a session from before this was tracked):
+   * then the server decides.
+   */
+  isIdleExpired(): boolean {
+    if (!this.isBrowser) return false;
+    const last = Number(localStorage.getItem(LAST_ACTIVITY_KEY));
+    if (!last) return false;
+    const minutes = Number(localStorage.getItem(IDLE_MINUTES_KEY)) || DEFAULT_IDLE_MINUTES;
+    return Date.now() - last > minutes * 60_000;
   }
 
   getAccessToken(): string | null {
@@ -56,5 +84,6 @@ export class TokenStorageService {
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(EXPIRES_AT_KEY);
     localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(LAST_ACTIVITY_KEY);
   }
 }

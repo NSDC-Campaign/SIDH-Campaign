@@ -44,6 +44,8 @@ export interface AuthResult {
   refreshToken: string;
   tokenType: string;
   accessTokenExpiresAt: string;
+  /** Minutes without any call to the API after which the server ends the session (older APIs omit it). */
+  idleTimeoutMinutes?: number;
   userId: number;
   userName: string;
   fullName: string | null;

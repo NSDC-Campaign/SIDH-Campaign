@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { BehaviorSubject, catchError, filter, switchMap, take, throwError } from 'rxjs';
+import { BehaviorSubject, catchError, filter, finalize, switchMap, take, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { TokenStorageService } from '../services/token-storage.service';
 
@@ -8,6 +8,9 @@ import { TokenStorageService } from '../services/token-storage.service';
 const ANONYMOUS_PATHS = [
   '/auth/login',
   '/auth/refresh-token',
+  // Ends the session with the refresh token in the body, so it works (and returns at once) even after the access
+  // token has run out; it must never wait on a refresh.
+  '/auth/logout',
   '/auth/forgot-password',
   '/auth/reset-password',
   // The steps between the password and the session: authorised by a challenge token in
@@ -27,6 +30,9 @@ type RefreshOutcome = { status: 'ok'; token: string } | { status: 'failed' };
 let isRefreshing = false;
 const refreshOutcome$ = new BehaviorSubject<RefreshOutcome | null>(null);
 
+/** Signed-in calls still running in this tab (a push in progress, a slow report): while any is, the session is in use. */
+let callsInFlight = 0;
+
 function isAnonymous(url: string): boolean {
   return ANONYMOUS_PATHS.some((path) => url.includes(path));
 }
@@ -44,7 +50,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
 
   const token = storage.getAccessToken();
-  const authReq = token && !isAnonymous(req.url) ? withToken(req, token) : req;
+  const signedIn = !!token && !isAnonymous(req.url);
+  const authReq = signedIn ? withToken(req, token) : req;
+
+  if (signedIn) {
+    // Nothing has called the API for longer than the server's idle timeout, and nothing is running now: the server
+    // would refuse this session, so go straight to sign-in instead of waiting on a refresh it will turn down.
+    // Activity means calls, so a push sending chunk after chunk keeps the session alive however long it runs.
+    if (callsInFlight === 0 && storage.isIdleExpired()) {
+      auth.forceLogout({ closeOnServer: true });
+      return throwError(() => new HttpErrorResponse({ status: 401, statusText: 'Session expired', url: req.url }));
+    }
+    callsInFlight++;
+    storage.touchActivity();
+  }
 
   return next(authReq).pipe(
     catchError((error: unknown) => {
@@ -110,6 +129,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           isRefreshing ? failRefresh(refreshError) : throwError(() => refreshError),
         ),
       );
+    }),
+    // Finished, failed or cancelled, including any refresh and replay above: the call counted as activity until now.
+    finalize(() => {
+      if (!signedIn) return;
+      callsInFlight = Math.max(0, callsInFlight - 1);
+      if (storage.getAccessToken()) storage.touchActivity();
     }),
   );
 };
