@@ -22,7 +22,20 @@ const UI_STRINGS: Record<string, Record<string, string>> = {
 const DISPOSITION_LABELS: Record<string, string> = {
   WrongContact: 'Wrong Contact',
   TrainingNotConfirmed: 'Training Not Confirmed',
+  Completed: 'Completed',
 };
+
+/**
+ * Endings that close the interaction without a survey answer (the API's
+ * ResponseDisposition.Terminal). Only these skip the consent line. A form can
+ * also end early on "Completed" (an "Others" answer that stops the survey); the
+ * candidate has still answered, so consent is needed, as the API requires.
+ */
+const TERMINAL_DISPOSITIONS = ['wrongcontact', 'trainingnotconfirmed'];
+
+function isTerminal(code: string | null): boolean {
+  return !!code && TERMINAL_DISPOSITIONS.includes(code.toLowerCase());
+}
 
 /** Display names for the language selector; falls back to the raw code. */
 const LANGUAGE_NAMES: Record<string, string> = {
@@ -95,7 +108,7 @@ export class FormRenderPage {
    */
   protected readonly consentChecked = signal(false);
   protected readonly hasOwnConsent = signal(false);
-  protected readonly needsConsentLine = computed(() => !this.hasOwnConsent() && !this.steps().disposition);
+  protected readonly needsConsentLine = computed(() => !this.hasOwnConsent() && !isTerminal(this.steps().disposition));
 
   /** Link to the full notice, for this form and language. */
   protected readonly noticeLink = computed(() => {
@@ -260,7 +273,7 @@ export class FormRenderPage {
 
     // Agreement: the template's own Consent box if it has one, otherwise the line this page adds. A wrong-contact
     // style ending needs none.
-    const endsEarly = !!this.steps().disposition;
+    const endsEarly = isTerminal(this.steps().disposition);
     const consentGiven = this.hasOwnConsent() ? !!values['Consent'] : this.consentChecked();
     if (!consentGiven && !endsEarly) {
       this.validationErrors.set([this.t('consentNeeded')]);

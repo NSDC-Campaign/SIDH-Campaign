@@ -308,7 +308,16 @@ function isCollapsed(el: HTMLElement, stopAt: HTMLElement): boolean {
   return false;
 }
 
-/** Serializes every named control into a flat name → value map. */
+/**
+ * Serializes every named control into a flat name → value map.
+ *
+ * A control hidden by the engine (d-none on it or an ancestor, from data-show,
+ * data-branch or a step that is no longer in play) is sent as an empty value.
+ * Otherwise an answer given and then abandoned would still be submitted: pick
+ * "Others", type a reason, switch to "Wage Employment", and the reason would be
+ * stored against a candidate who never gave it. The key is kept, so every
+ * response from a form has the same set of fields.
+ */
 export function serialize(host: HTMLElement): Record<string, string> {
   const values: Record<string, string> = {};
   const checkboxSeen = new Set<string>();
@@ -316,6 +325,14 @@ export function serialize(host: HTMLElement): Record<string, string> {
   host.querySelectorAll<HTMLElement>('input[name], select[name], textarea[name]').forEach((node) => {
     const name = node.getAttribute('name');
     if (!name) return;
+
+    if (isCollapsed(node, host)) {
+      if (!(name in values)) values[name] = '';
+      if (node.tagName.toLowerCase() === 'input' && (node as HTMLInputElement).type.toLowerCase() === 'checkbox') {
+        checkboxSeen.add(name);
+      }
+      return;
+    }
 
     if (node.tagName.toLowerCase() === 'input') {
       const input = node as HTMLInputElement;
