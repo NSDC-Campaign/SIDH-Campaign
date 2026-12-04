@@ -13,6 +13,8 @@ export interface SmsTemplateLanguage {
   language: string;
   templateContent: string;
   isActive: boolean;
+  /** Name of this language's DLT template in the Tata Tele SMS Template Manager (Tata sends templates by name). */
+  providerTemplateName?: string | null;
 }
 
 export interface SmsTemplate {
@@ -37,6 +39,8 @@ export interface UpsertTemplateLanguageRequest {
   language: string;
   templateContent: string;
   isActive: boolean;
+  /** Left out keeps the stored name; an empty string clears it. */
+  providerTemplateName?: string | null;
 }
 
 /** Registers a template with MSG91 (addTemplate) to obtain a sendable template id. */

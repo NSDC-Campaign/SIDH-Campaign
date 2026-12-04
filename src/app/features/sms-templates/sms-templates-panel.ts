@@ -34,6 +34,8 @@ export class SmsTemplatesPanel {
   protected newTemplateName = '';
   protected langCode = '';
   protected langContent = '';
+  /** Tata Tele template name of the language being edited. */
+  protected langProviderName = '';
 
   // MSG91 registration inputs (for the selected template).
   protected regLanguage = 'en';
@@ -81,6 +83,7 @@ export class SmsTemplatesPanel {
     this.selected.set(t);
     this.langCode = '';
     this.langContent = '';
+    this.langProviderName = '';
     this.regSenderId = t.senderId ?? '';
     this.regDltTemplateId = t.dltTemplateId ?? '';
     this.regLanguage = t.languages[0]?.language ?? 'en';
@@ -141,13 +144,21 @@ export class SmsTemplatesPanel {
     const t = this.selected();
     if (!t || !this.langCode.trim() || !this.langContent.trim()) return;
     this.busy.set(true);
-    this.api.upsertLanguage(t.templateId, { language: this.langCode.trim(), templateContent: this.langContent, isActive: true }).subscribe({
+    this.api
+      .upsertLanguage(t.templateId, {
+        language: this.langCode.trim(),
+        templateContent: this.langContent,
+        isActive: true,
+        providerTemplateName: this.langProviderName.trim(),
+      })
+      .subscribe({
       next: (r) => {
         this.busy.set(false);
         if (r.success) {
           if (r.data) this.selected.set(r.data);
           this.langCode = '';
           this.langContent = '';
+          this.langProviderName = '';
           this.flash('Language saved.');
           this.load();
         } else {
@@ -164,6 +175,7 @@ export class SmsTemplatesPanel {
   protected editLanguage(l: SmsTemplateLanguage): void {
     this.langCode = l.language;
     this.langContent = l.templateContent;
+    this.langProviderName = l.providerTemplateName ?? '';
   }
 
   protected removeLanguage(l: SmsTemplateLanguage): void {

@@ -409,11 +409,12 @@
             </div>
           }
         } @else if (dashboard()?.channel === 'WhatsApp') {
-          <!-- The approved template and its language are configured on the server;
-               each candidate gets the template with their own form link in its button. -->
+          <!-- The approved template is configured on the server; each candidate gets it in their state's
+               language (English where that language is not approved) with their own form link in its button. -->
           <div class="alert alert-info py-2 mb-0 small">
             <i class="bi bi-whatsapp me-1"></i>
-            Each selected candidate receives the approved WhatsApp template with their unique form link.
+            Each selected candidate receives the approved WhatsApp template with their unique form link,
+            in their state's language (English where that language is not approved).
             Candidates outside the target states are skipped.
           </div>
         } @else if (dashboard()?.channel === 'AgentAssisted') {

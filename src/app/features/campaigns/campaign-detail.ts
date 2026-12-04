@@ -108,8 +108,8 @@ export class CampaignDetailPage {
   protected readonly uploadsLoading = signal(false);
 
   /**
-   * WhatsApp campaigns are sent by this app through Ozonetel's WhatsApp API, one
-   * message per candidate. They are never uploaded to an Ozonetel campaign, so
+   * WhatsApp campaigns are sent by this app through the WhatsApp gateway (Tata Tele), one
+   * message per candidate. They are never uploaded to a dialer campaign, so
    * the push button, its warning and the upload history do not apply.
    */
   protected readonly isWhatsApp = computed<boolean>(() => this.dashboard()?.channel === 'WhatsApp');
@@ -654,7 +654,7 @@ export class CampaignDetailPage {
     this.resetProgress();
     this.executeOpen.set(true);
     // WhatsApp needs no template choice here: the server sends the gateway's
-    // configured template (Ozonetel offers exactly one) with each candidate's link.
+    // configured template (the gateway offers exactly one) with each candidate's link.
 
     if (this.usesAudience()) {
       // Same review step as the Ozonetel push: resolve the audience up front so

@@ -141,7 +141,14 @@
             @for (l of t.languages; track l.templateLanguageId) {
               <div class="border rounded p-2 mb-2 d-flex align-items-start gap-2">
                 <span class="badge text-bg-light text-uppercase">{{ l.language }}</span>
-                <div class="flex-grow-1 small">{{ l.templateContent }}</div>
+                <div class="flex-grow-1 small">
+                  <div>{{ l.templateContent }}</div>
+                  @if (l.providerTemplateName) {
+                    <div class="text-muted mt-1">Tata Tele template: <span class="font-monospace">{{ l.providerTemplateName }}</span></div>
+                  } @else {
+                    <div class="text-warning-emphasis mt-1"><i class="bi bi-exclamation-triangle me-1"></i>No Tata Tele template name</div>
+                  }
+                </div>
                 <button class="btn btn-outline-secondary btn-sm" (click)="editLanguage(l)" title="Edit"><i class="bi bi-pencil"></i></button>
                 <button class="btn btn-outline-danger btn-sm" (click)="removeLanguage(l)" [disabled]="busy()" title="Remove"><i class="bi bi-trash"></i></button>
               </div>
@@ -173,6 +180,17 @@
                 </label>
                 <textarea id="lcontent" rows="3" class="form-control" [(ngModel)]="langContent"
                   placeholder="Hi {{ '{{CandidateName}}' }}, ... {{ '{{FormLink}}' }}"></textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="lprovider">Tata Tele template name</label>
+                <input id="lprovider" type="text" class="form-control" maxlength="100" [(ngModel)]="langProviderName"
+                  placeholder="As shown in the Tata SMS Template Manager" />
+              </div>
+              <div class="col-md-6 d-flex align-items-end">
+                <p class="small text-muted mb-0">
+                  Each language is a separate DLT template. Keep the variables in the same order as in the DLT-approved text:
+                  the first variable fills the template's first value, the second the next, and so on.
+                </p>
               </div>
               <div class="col-12">
                 <button class="btn btn-success" (click)="saveLanguage()" [disabled]="busy()">
