@@ -162,7 +162,7 @@
             <div class="row g-2">
               <div class="col-md-3">
                 <label class="form-label" for="lcode">Language code</label>
-                <select id="lcode" class="form-select" [(ngModel)]="langCode">
+                <select id="lcode" class="form-select" [ngModel]="langCode" (ngModelChange)="onLangCodeChange($event)">
                   <option value="">Select…</option>
                   @for (code of languageOptions(); track code) {
                     <option [value]="code">{{ code }}</option>

@@ -143,12 +143,15 @@ export class SmsTemplatesPanel {
   protected saveLanguage(): void {
     const t = this.selected();
     if (!t || !this.langCode.trim() || !this.langContent.trim()) return;
+    const code = this.langCode.trim();
+    // Keep an existing language's active flag; only brand-new languages start active.
+    const existing = this.findLanguage(t, code);
     this.busy.set(true);
     this.api
       .upsertLanguage(t.templateId, {
-        language: this.langCode.trim(),
+        language: code,
         templateContent: this.langContent,
-        isActive: true,
+        isActive: existing?.isActive ?? true,
         providerTemplateName: this.langProviderName.trim(),
       })
       .subscribe({
@@ -176,6 +179,22 @@ export class SmsTemplatesPanel {
     this.langCode = l.language;
     this.langContent = l.templateContent;
     this.langProviderName = l.providerTemplateName ?? '';
+  }
+
+  /**
+   * Picking a language code loads that language's stored Tata Tele template
+   * name (or clears the field for a new language), so a save never wipes an
+   * existing name or copies one language's name onto another.
+   */
+  protected onLangCodeChange(code: string): void {
+    this.langCode = code;
+    const t = this.selected();
+    this.langProviderName = (t && this.findLanguage(t, code)?.providerTemplateName) ?? '';
+  }
+
+  private findLanguage(t: SmsTemplate, code: string): SmsTemplateLanguage | undefined {
+    const c = code.trim();
+    return t.languages.find((l) => l.language === c);
   }
 
   protected removeLanguage(l: SmsTemplateLanguage): void {
