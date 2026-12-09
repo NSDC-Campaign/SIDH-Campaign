@@ -56,6 +56,8 @@ export interface CampaignDetail extends CampaignSummary {
   smsTemplateId: number | null;
   smsTemplateName: string | null;
   stateIds: number[];
+  /** Target languages ("hi", "bn"); empty = any language. */
+  languageCodes: string[];
   /** Ozonetel-side outbound campaign that receives this campaign's bulk data. */
   ozonetelCampaignName: string | null;
   /** Head of the follow-up series this campaign belongs to. */
@@ -78,6 +80,8 @@ export interface CreateCampaignRequest {
   formId?: number | null;
   smsTemplateId?: number | null;
   stateIds?: number[] | null;
+  /** Target languages ("hi", "bn"): only candidates whose language (preferred, else their state's) is one of these. */
+  languageCodes?: string[] | null;
   /** Name of the pre-created outbound campaign in the Ozonetel portal. */
   ozonetelCampaignName?: string | null;
   /**

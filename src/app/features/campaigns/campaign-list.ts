@@ -10,7 +10,7 @@ import { FormsAdminService } from '../../core/services/forms-admin.service';
 import { StatesService } from '../../core/services/states.service';
 import { SmsTemplateService } from '../../core/services/sms-template.service';
 import { FormMetadata } from '../../core/models/admin-form.models';
-import { StateOption, SmsTemplate } from '../../core/models/sms-template.models';
+import { LanguageOption, StateOption, SmsTemplate } from '../../core/models/sms-template.models';
 import { PagedResult } from '../../core/models/paged-result';
 import {
   CAMPAIGN_CHANNELS,
@@ -69,6 +69,7 @@ export class CampaignList {
   protected readonly statuses = CAMPAIGN_STATUSES;
   protected readonly forms = signal<FormMetadata[]>([]);
   protected readonly states = signal<StateOption[]>([]);
+  protected readonly languages = signal<LanguageOption[]>([]);
   protected readonly templates = signal<SmsTemplate[]>([]);
 
   protected readonly query: CampaignQuery = {
@@ -97,6 +98,7 @@ export class CampaignList {
     formId: [null as number | null, [Validators.required]],
     smsTemplateId: [null as number | null],
     stateIds: [[] as number[]],
+    languageCodes: [[] as string[]],
     ozonetelCampaignName: ['', [Validators.maxLength(200)]],
     // Follow-up: blank source = a standalone campaign, and the audience controls
     // below are meaningless without one.
@@ -198,10 +200,73 @@ export class CampaignList {
   /** Whether the audience rule can still be changed (frozen after the first push). */
   protected readonly audienceLocked = signal(false);
 
-  /** The source campaign's own row, for the "follows up X (SMS)" hint. */
-  protected readonly selectedSource = computed(() =>
-    this.sourceCampaigns().find((c) => c.campaignId === this.sourceCampaignId()) ?? null,
-  );
+  /** The campaign picked last (from a search, or the one being edited follows), when it is not in the loaded list. */
+  private readonly pickedSource = signal<CampaignSummary | null>(null);
+
+  /** The source campaign's own row, for the picker and the "follows up X (SMS)" hint. */
+  protected readonly selectedSource = computed(() => {
+    const id = this.sourceCampaignId();
+    if (id == null) return null;
+    const picked = this.pickedSource();
+    return this.sourceCampaigns().find((c) => c.campaignId === id) ?? (picked?.campaignId === id ? picked : null);
+  });
+
+  // --- Searchable follow-up picker -----------------------------------------
+  protected readonly sourceOpen = signal(false);
+  protected readonly sourceSearch = signal('');
+  protected readonly sourceSearching = signal(false);
+  /** Server matches for the search term; null = no search, show the newest campaigns. */
+  private readonly sourceMatches = signal<CampaignSummary[] | null>(null);
+  private sourceSearchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** What the picker lists: the search's matches (the loaded ones at once, then every match from the server). */
+  protected readonly sourceOptions = computed(() => {
+    const editing = this.editingId();
+    const term = this.sourceSearch().trim().toLowerCase();
+    const list = !term
+      ? this.sourceCampaigns()
+      : (this.sourceMatches() ?? this.sourceCampaigns().filter((c) => c.campaignName.toLowerCase().includes(term)));
+    return list.filter((c) => c.campaignId !== editing);
+  });
+
+  protected openSourcePicker(): void {
+    if (this.audienceLocked()) return;
+    this.sourceSearch.set('');
+    this.sourceMatches.set(null);
+    this.sourceOpen.set(true);
+    setTimeout(() => document.getElementById('csource-search')?.focus());
+  }
+
+  protected onSourceSearch(term: string): void {
+    this.sourceSearch.set(term);
+    this.sourceMatches.set(null);
+    if (this.sourceSearchTimer) clearTimeout(this.sourceSearchTimer);
+    const wanted = term.trim();
+    if (!wanted) {
+      this.sourceSearching.set(false);
+      return;
+    }
+    this.sourceSearching.set(true);
+    this.sourceSearchTimer = setTimeout(() => {
+      this.api
+        .getCampaigns({ page: 1, pageSize: 50, search: wanted, sortBy: 'createdDate', sortDescending: true })
+        .subscribe({
+          next: (res) => {
+            if (this.sourceSearch().trim() !== wanted) return;
+            this.sourceMatches.set(res.data?.items ?? []);
+            this.sourceSearching.set(false);
+          },
+          error: () => this.sourceSearching.set(false),
+        });
+    }, 300);
+  }
+
+  protected pickSource(c: CampaignSummary | null): void {
+    this.pickedSource.set(c);
+    this.form.controls.sourceCampaignId.setValue(c?.campaignId ?? null);
+    this.form.controls.sourceCampaignId.markAsDirty();
+    this.sourceOpen.set(false);
+  }
 
   // --- Target-states searchable multi-select ------------------------------
   protected readonly stateSearch = signal('');
@@ -218,7 +283,9 @@ export class CampaignList {
     if (!term) return all;
     return all.filter(
       (s) =>
-        s.stateName.toLowerCase().includes(term) || (s.languageCode ?? '').toLowerCase().includes(term),
+        s.stateName.toLowerCase().includes(term)
+        || (s.languageCode ?? '').toLowerCase().includes(term)
+        || this.languageName(s.languageCode).toLowerCase().includes(term),
     );
   });
 
@@ -240,6 +307,35 @@ export class CampaignList {
     return this.states().find((s) => s.stateId === id)?.stateName ?? String(id);
   }
 
+  // --- Target languages ---------------------------------------------------
+  /** Selected language codes, mirrored from the form control so the UI reacts to changes. */
+  /** Candidates are chosen by state or by language; only the chosen list is saved. */
+  protected readonly targetBy = signal<'state' | 'language'>('state');
+
+  protected readonly selectedLanguageCodes = toSignal(this.form.controls.languageCodes.valueChanges, {
+    initialValue: this.form.controls.languageCodes.value,
+  });
+
+  protected isLanguageSelected(code: string): boolean {
+    return (this.selectedLanguageCodes() ?? []).includes(code);
+  }
+
+  protected toggleLanguage(code: string): void {
+    const current = this.form.controls.languageCodes.value ?? [];
+    const next = current.includes(code) ? current.filter((c) => c !== code) : [...current, code];
+    this.form.controls.languageCodes.setValue(next);
+  }
+
+  protected clearLanguages(): void {
+    this.form.controls.languageCodes.setValue([]);
+  }
+
+  /** "Hindi" for "hi"; the code itself when the list has no name for it. */
+  protected languageName(code: string | null | undefined): string {
+    if (!code) return '';
+    return this.languages().find((l) => l.code === code.toLowerCase())?.name ?? code;
+  }
+
   constructor() {
     afterNextRender(() => {
       this.load();
@@ -250,6 +346,10 @@ export class CampaignList {
       this.statesApi.getStates().subscribe({
         next: (res) => this.states.set(res.data ?? []),
         error: () => this.states.set([]),
+      });
+      this.statesApi.getLanguages().subscribe({
+        next: (res) => this.languages.set(res.data ?? []),
+        error: () => this.languages.set([]),
       });
       this.templatesApi.getTemplates().subscribe({
         next: (res) => this.templates.set((res.data ?? []).filter((t) => t.isActive)),
@@ -267,12 +367,6 @@ export class CampaignList {
         next: (res) => this.sourceCampaigns.set(res.data?.items ?? []),
         error: () => this.sourceCampaigns.set([]),
       });
-  }
-
-  /** The dropdown never offers the campaign being edited — it cannot follow itself. */
-  protected availableSources(): CampaignSummary[] {
-    const editing = this.editingId();
-    return this.sourceCampaigns().filter((c) => c.campaignId !== editing);
   }
 
   protected load(): void {
@@ -314,6 +408,9 @@ export class CampaignList {
 
   // --- Create / edit ------------------------------------------------------
   protected openCreate(): void {
+    this.sourceOpen.set(false);
+    this.pickedSource.set(null);
+    this.targetBy.set('state');
     this.editingId.set(null);
     this.legacyChannel.set(null);
     this.audienceLocked.set(false);
@@ -324,6 +421,7 @@ export class CampaignList {
       formId: null,
       smsTemplateId: null,
       stateIds: [],
+      languageCodes: [],
       ozonetelCampaignName: '',
       sourceCampaignId: null,
       audienceMode: 'NonResponders',
@@ -339,6 +437,14 @@ export class CampaignList {
   }
 
   protected openEdit(c: CampaignSummary): void {
+    this.sourceOpen.set(false);
+    // The campaign it follows may be older than the newest 100 loaded: keep its name for the picker.
+    this.pickedSource.set(
+      c.sourceCampaignId != null
+        ? ({ campaignId: c.sourceCampaignId, campaignName: c.sourceCampaignName ?? `Campaign #${c.sourceCampaignId}`, channel: '' } as CampaignSummary)
+        : null,
+    );
+    this.targetBy.set('state');
     this.editingId.set(c.campaignId);
     this.legacyChannel.set(c.channel);
     this.stateSearch.set('');
@@ -349,6 +455,7 @@ export class CampaignList {
       formId: c.formId,
       smsTemplateId: null,
       stateIds: [],
+      languageCodes: [],
       ozonetelCampaignName: '',
       sourceCampaignId: c.sourceCampaignId ?? null,
       audienceMode: c.audienceMode ?? 'NonResponders',
@@ -366,6 +473,7 @@ export class CampaignList {
         this.form.patchValue({
           smsTemplateId: res.data.smsTemplateId,
           stateIds: res.data.stateIds ?? [],
+          languageCodes: res.data.languageCodes ?? [],
           ozonetelCampaignName: res.data.ozonetelCampaignName ?? '',
           sourceCampaignId: res.data.sourceCampaignId ?? null,
           audienceMode: res.data.audienceMode ?? 'NonResponders',
@@ -374,6 +482,10 @@ export class CampaignList {
           messageClass: res.data.messageClass ?? 'Service',
           purpose: res.data.purpose ?? '',
         });
+        // A campaign saved with languages (and no states) opens on its language list.
+        if ((res.data.languageCodes ?? []).length > 0 && (res.data.stateIds ?? []).length === 0) {
+          this.targetBy.set('language');
+        }
 
         // Once the campaign has pushed, its recipient list was built from this
         // rule and the series funnel is read back through it — so it is frozen.
@@ -418,6 +530,12 @@ export class CampaignList {
       value.sourceCampaignId = null;
       value.audienceMode = 'All';
       value.includeNewCandidates = false;
+    }
+    // Only the list on screen applies; the other is saved empty (picks made there before switching are dropped).
+    if (this.targetBy() === 'state') {
+      value.languageCodes = [];
+    } else {
+      value.stateIds = [];
     }
     const id = this.editingId();
     const request$ = id == null ? this.api.create(value) : this.api.update(id, value);

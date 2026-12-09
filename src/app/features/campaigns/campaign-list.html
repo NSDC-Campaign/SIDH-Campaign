@@ -126,12 +126,37 @@
                 <div class="row g-3 align-items-start">
                   <div class="col-md-5">
                     <label class="form-label" for="csource">Follow-up of campaign</label>
-                    <select id="csource" class="form-select" formControlName="sourceCampaignId">
-                      <option [ngValue]="null">— None (standalone campaign) —</option>
-                      @for (c of availableSources(); track c.campaignId) {
-                        <option [ngValue]="c.campaignId">{{ c.campaignName }} ({{ c.channel }})</option>
+                    <!-- Searchable: typing searches every campaign by name, not only the 100 newest listed. -->
+                    <div class="position-relative">
+                      <button type="button" id="csource" class="form-select text-start text-truncate" [disabled]="audienceLocked()"
+                        (click)="openSourcePicker()" aria-haspopup="listbox" [attr.aria-expanded]="sourceOpen()">
+                        @if (selectedSource(); as s) {
+                          {{ s.campaignName }} @if (s.channel) { <span class="text-muted">({{ s.channel }})</span> }
+                        } @else {
+                          — None (standalone campaign) —
+                        }
+                      </button>
+                      @if (sourceOpen()) {
+                        <div class="position-fixed top-0 start-0 w-100 h-100" style="z-index: 1040" (click)="sourceOpen.set(false)"></div>
+                        <div class="card shadow position-absolute w-100 mt-1 p-2" style="z-index: 1050">
+                          <input id="csource-search" type="text" class="form-control form-control-sm mb-2" placeholder="Search campaigns…"
+                            [ngModel]="sourceSearch()" (ngModelChange)="onSourceSearch($event)" [ngModelOptions]="{ standalone: true }"
+                            (keydown.escape)="sourceOpen.set(false)" />
+                          <div class="state-options" style="max-height: 240px" role="listbox">
+                            <button type="button" class="dropdown-item rounded px-2 py-1" [class.active]="sourceCampaignId() == null"
+                              (click)="pickSource(null)">— None (standalone campaign) —</button>
+                            @for (c of sourceOptions(); track c.campaignId) {
+                              <button type="button" class="dropdown-item rounded px-2 py-1 text-wrap" [class.active]="c.campaignId === sourceCampaignId()"
+                                (click)="pickSource(c)">{{ c.campaignName }} <span class="small opacity-75">({{ c.channel }})</span></button>
+                            } @empty {
+                              <div class="text-muted small px-2 py-2">
+                                @if (sourceSearching()) { Searching… } @else { No campaigns match “{{ sourceSearch() }}”. }
+                              </div>
+                            }
+                          </div>
+                        </div>
                       }
-                    </select>
+                    </div>
                     <div class="form-text">
                       Picking any campaign of a series is equivalent — the audience is worked out across
                       the whole series, so nobody who has already replied is contacted again.
@@ -172,7 +197,21 @@
             </div>
 
             <div class="col-md-6">
-              <label class="form-label">Target states</label>
+              <!-- Candidates are chosen by state OR by language: only the chosen list is shown and saved. -->
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <label class="form-label mb-0">Target candidates</label>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Choose candidates by">
+                  <button type="button" class="btn" [class.btn-primary]="targetBy() === 'state'"
+                    [class.btn-outline-primary]="targetBy() !== 'state'" (click)="targetBy.set('state')">
+                    <i class="bi bi-geo-alt me-1"></i>By state
+                  </button>
+                  <button type="button" class="btn" [class.btn-primary]="targetBy() === 'language'"
+                    [class.btn-outline-primary]="targetBy() !== 'language'" (click)="targetBy.set('language')">
+                    <i class="bi bi-translate me-1"></i>By language
+                  </button>
+                </div>
+              </div>
+              @if (targetBy() === 'state') {
               <div class="border rounded p-2 state-picker">
                 <!-- Selected chips -->
                 @if ((selectedStateIds() ?? []).length > 0) {
@@ -196,7 +235,7 @@
                     <label class="d-flex align-items-center gap-2 py-1 px-1 rounded state-option">
                       <input type="checkbox" class="form-check-input mt-0" [checked]="isStateSelected(s.stateId)"
                         (change)="toggleState(s.stateId)" />
-                      <span>{{ s.stateName }}@if (s.languageCode) { <span class="text-muted small">· {{ s.languageCode }}</span> }</span>
+                      <span>{{ s.stateName }}@if (s.languageCode) { <span class="text-muted small">· {{ languageName(s.languageCode) }}</span> }</span>
                     </label>
                   } @empty {
                     <div class="text-muted small px-1 py-2">No states match “{{ stateSearch() }}”.</div>
@@ -204,6 +243,39 @@
                 </div>
               </div>
               <div class="form-text">Only candidates in these states receive messages (leave empty for all).</div>
+              } @else {
+              <div class="border rounded p-2 state-picker">
+                @if (selectedLanguageCodes().length > 0) {
+                  <div class="d-flex flex-wrap gap-1 mb-2">
+                    @for (code of selectedLanguageCodes(); track code) {
+                      <span class="badge text-bg-primary d-inline-flex align-items-center gap-1">
+                        {{ languageName(code) }}
+                        <button type="button" class="btn-close btn-close-white" style="font-size:.6rem"
+                          (click)="toggleLanguage(code)" aria-label="Remove"></button>
+                      </span>
+                    }
+                    <button type="button" class="btn btn-link btn-sm text-muted p-0 ms-1" (click)="clearLanguages()">Clear all</button>
+                  </div>
+                }
+                <div class="state-options">
+                  @for (l of languages(); track l.code) {
+                    <label class="d-flex align-items-start gap-2 py-1 px-1 rounded state-option">
+                      <input type="checkbox" class="form-check-input mt-1" [checked]="isLanguageSelected(l.code)"
+                        (change)="toggleLanguage(l.code)" />
+                      <span>{{ l.name }}
+                        @if (l.states.length > 0) { <span class="text-muted small d-block">{{ l.states.join(', ') }}</span> }
+                      </span>
+                    </label>
+                  } @empty {
+                    <div class="text-muted small px-1 py-2">No languages are set up.</div>
+                  }
+                </div>
+              </div>
+              <div class="form-text">
+                Only candidates who speak these languages receive messages, in any state (leave empty for all). A candidate's
+                language is their preferred language from the candidate data, otherwise their state's language.
+              </div>
+              }
             </div>
 
             <div class="col-12 d-flex gap-2">

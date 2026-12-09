@@ -479,7 +479,7 @@
               <i class="bi bi-translate me-1"></i>
               Each candidate receives the template
               @if (detail()?.smsTemplateName) { <strong>“{{ detail()?.smsTemplateName }}”</strong> }@else { <strong>SMS template</strong> },
-              personalized in their state's language. Candidates outside the target states are skipped.
+              personalized in their own language (their preferred language, otherwise their state's; English when the template has no version in it). Candidates outside the target states or languages are skipped.
             </div>
           }
         } @else if (dashboard()?.channel === 'WhatsApp') {
@@ -488,8 +488,8 @@
           <div class="alert alert-info py-2 mb-0 small">
             <i class="bi bi-whatsapp me-1"></i>
             Each selected candidate receives the approved WhatsApp template with their unique form link,
-            in their state's language (English where that language is not approved).
-            Candidates outside the target states are skipped.
+            in their own language (their preferred language, otherwise their state's; English where that language is not approved).
+            Candidates outside the target states or languages are skipped.
           </div>
         } @else if (dashboard()?.channel === 'AgentAssisted') {
           <div class="alert alert-warning py-2 mb-0 small">

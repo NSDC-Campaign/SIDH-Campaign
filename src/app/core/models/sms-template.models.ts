@@ -7,6 +7,13 @@ export interface StateOption {
   isActive: boolean;
 }
 
+/** A language a campaign can target, with the states whose language it is. */
+export interface LanguageOption {
+  code: string;
+  name: string;
+  states: string[];
+}
+
 export interface SmsTemplateLanguage {
   templateLanguageId: number;
   templateId: number;
