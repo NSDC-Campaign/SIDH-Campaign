@@ -1,4 +1,4 @@
-import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -16,6 +16,7 @@ import {
   CampaignDetail,
   CampaignExecutionResult,
   CampaignRecipient,
+  CampaignRun,
   CampaignPushPreview,
   CampaignRecipientQuery,
   GeneratedFormLink,
@@ -82,6 +83,13 @@ export class CampaignDetailPage {
   protected execTemplate = '';
   protected execParams = '';
 
+  // Background sending (SMS): the server sends the whole audience in batches; the page only shows progress, so it
+  // can be closed and opened again at any time.
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly run = signal<CampaignRun | null>(null);
+  protected readonly runBusy = signal(false);
+  private runTimer: ReturnType<typeof setInterval> | null = null;
+
   // Push to Ozonetel: uploads phone + both personalized form URLs for every
   // candidate in the campaign's target states (optionally narrowed by the
   // picker). Ozonetel then runs the SMS / WhatsApp / IVRS / calling campaign.
@@ -114,10 +122,13 @@ export class CampaignDetailPage {
    */
   protected readonly isWhatsApp = computed<boolean>(() => this.dashboard()?.channel === 'WhatsApp');
 
+  /** SMS campaigns are sent by this app through the SMS gateway (Tata Tele) in the background, not through a dialer. */
+  protected readonly isSms = computed<boolean>(() => this.dashboard()?.channel === 'SMS');
+
   /** True when the campaign has no dialer campaign ID (stored as ozonetelCampaignName) — a push would be rejected. */
   protected readonly needsOzonetelName = computed<boolean>(() => {
     const detail = this.detail();
-    return detail != null && !detail.ozonetelCampaignName && !this.isWhatsApp();
+    return detail != null && !detail.ozonetelCampaignName && !this.isWhatsApp() && !this.isSms();
   });
 
   // Target states, resolved from the campaign's stored state ids. The candidate
@@ -240,10 +251,9 @@ export class CampaignDetailPage {
   /**
    * Whether the execute dialog runs through the shared audience review (follow-up
    * rule, already-sent hold-back, earlier non-responders) like the Ozonetel push
-   * does. WhatsApp today; SMS joins once its send path moves onto the audience
-   * service — this is the one switch to flip on the client.
+   * does. WhatsApp and SMS (SMS is then sent in the background by the server).
    */
-  protected readonly usesAudience = computed<boolean>(() => this.dashboard()?.channel === 'WhatsApp');
+  protected readonly usesAudience = computed<boolean>(() => this.isWhatsApp() || this.isSms());
 
   /** The manual narrowing of whichever dialog is open — push or send. "Select all" narrows nothing. */
   private currentSelection(): string[] {
@@ -270,7 +280,7 @@ export class CampaignDetailPage {
     const selected = this.currentSelection();
     // The push dialog asks for counts and the first names of each group only: with 1.2 lakh candidates the full
     // lists are tens of MB. The WhatsApp send still needs the full included list, so it asks for everything.
-    const summary = !this.executeOpen();
+    const summary = !this.executeOpen() || !this.isWhatsApp();
     this.previewLoading.set(true);
     this.api.getAudiencePreview(this.campaignId, { referenceIds: selected, summary }).subscribe({
       next: (res) => {
@@ -597,6 +607,7 @@ export class CampaignDetailPage {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.stopRunPolling());
     afterNextRender(() => {
       this.loadDashboard();
       this.loadDetail();
@@ -604,6 +615,7 @@ export class CampaignDetailPage {
       this.loadUploads();
       this.loadStates();
       this.loadCampaignAnalytics();
+      this.loadRun();
       // Only the number for the header button: the server asks SIDH for the total in the campaign's states, so no
       // candidate list is downloaded just to count it.
       this.api.getCandidateCount(this.campaignId).subscribe({
@@ -692,6 +704,12 @@ export class CampaignDetailPage {
   protected async confirmExecute(): Promise<void> {
     const channel = this.dashboard()?.channel ?? '';
 
+    // SMS: one call starts the background send of the whole audience; the server applies the same rules as the review.
+    if (this.isSms()) {
+      this.startSmsRun();
+      return;
+    }
+
     // Audience-reviewed channels send exactly what the review showed: the default
     // set plus every ticked hold-back. The ticks travel with each batch so the
     // server, which re-applies the same rules, lets them through.
@@ -770,6 +788,104 @@ export class CampaignDetailPage {
       this.execError.set(err?.error?.message || 'Execution failed.');
     } finally {
       this.executing.set(false);
+    }
+  }
+
+  // --- Background sending (SMS) ---------------------------------------------
+
+  /**
+   * Starts the background send with the dialog's choices: the ticked candidates, or everyone when none are ticked
+   * (or "Select all"), plus the held-back candidates ticked back in.
+   */
+  private startSmsRun(): void {
+    const ticked = this.selectedRefs();
+    const all = this.selectedAll() || ticked.length === 0;
+    const includeAllPending = this.includeAllPending();
+    this.execError.set(null);
+    this.executing.set(true);
+    this.api.startRun(this.campaignId, {
+      selectAll: all,
+      referenceIds: all ? [] : ticked,
+      includePendingReferenceIds: includeAllPending ? [] : [...this.includedPendingRefs()],
+      includeAllPending,
+      includeAlreadyPushedReferenceIds: [...this.repushRefs()],
+      includeWrongNumberReferenceIds: [...this.wrongNumberRefs()],
+    }).subscribe({
+      next: (res) => {
+        this.executing.set(false);
+        if (res.success && res.data) {
+          this.run.set(res.data);
+          this.executeOpen.set(false);
+          this.flash(res.message || 'Sending started.');
+          this.pollRun();
+        } else {
+          this.execError.set(res.message || 'Sending could not be started.');
+        }
+      },
+      error: (err) => {
+        this.executing.set(false);
+        this.execError.set(err?.error?.message || 'Sending could not be started.');
+      },
+    });
+  }
+
+  protected loadRun(): void {
+    this.api.getCurrentRun(this.campaignId).subscribe({
+      next: (res) => {
+        const wasActive = this.run()?.isActive ?? false;
+        this.run.set(res.data ?? null);
+        if (res.data?.isActive) {
+          this.pollRun();
+        } else {
+          this.stopRunPolling();
+          // Just finished: the recipient figures on the page have changed.
+          if (wasActive) this.refreshPage();
+        }
+      },
+      error: () => this.stopRunPolling(),
+    });
+  }
+
+  /** Refreshes the progress every 4 seconds while a send is active. */
+  private pollRun(): void {
+    if (this.runTimer) return;
+    this.runTimer = setInterval(() => this.loadRun(), 4000);
+  }
+
+  private stopRunPolling(): void {
+    if (this.runTimer) {
+      clearInterval(this.runTimer);
+      this.runTimer = null;
+    }
+  }
+
+  protected changeRun(action: 'pause' | 'resume' | 'stop'): void {
+    const r = this.run();
+    if (!r) return;
+    if (action === 'stop' && !confirm('Stop sending this campaign? Those already sent will not be sent again if you start a new send.')) return;
+    this.runBusy.set(true);
+    this.api.changeRun(this.campaignId, r.runId, action).subscribe({
+      next: (res) => {
+        this.runBusy.set(false);
+        if (res.data) this.run.set(res.data);
+        this.flash(res.message || 'Done.', !res.success);
+        if (res.data?.isActive) this.pollRun();
+      },
+      error: (err) => {
+        this.runBusy.set(false);
+        this.flash(err?.error?.message || 'That did not work. Please try again.', true);
+      },
+    });
+  }
+
+  /** Bootstrap colour for the send's status. */
+  protected runClass(status: string): string {
+    switch (status) {
+      case 'Running': return 'text-bg-primary';
+      case 'Paused': return 'text-bg-warning';
+      case 'Halted': return 'text-bg-danger';
+      case 'Completed': return 'text-bg-success';
+      default: return 'text-bg-secondary';
     }
   }
 

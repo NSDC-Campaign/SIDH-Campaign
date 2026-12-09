@@ -32,6 +32,14 @@
             <i class="bi bi-whatsapp me-1"></i>Send WhatsApp
             @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1" title="Candidates in this campaign's states. The exact number to contact, after the campaign's rules, is shown when you open it.">{{ candidateCount() | number }}</span> }
           </button>
+        } @else if (isSms()) {
+          <!-- SMS is sent by this app through the SMS gateway (Tata Tele) in the background: one click sends the whole
+               audience in batches, with progress, Pause and Stop below. -->
+          <button class="btn btn-primary btn-sm" (click)="openExecute()" [disabled]="run()?.isActive"
+            [title]="run()?.isActive ? 'This campaign is being sent. Use Pause, Resume or Stop below.' : 'Send the SMS template with each candidate\'s form link'">
+            <i class="bi bi-chat-dots-fill me-1"></i>Send SMS
+            @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1" title="Candidates in this campaign's states. The exact number to contact, after the campaign's rules, is shown when you open it.">{{ candidateCount() | number }}</span> }
+          </button>
         } @else {
           <button class="btn btn-primary btn-sm" (click)="openOzonetel()" [disabled]="needsOzonetelName()"
             [title]="needsOzonetelName() ? 'Set the dialer campaign ID first (Edit campaign)' : 'Upload candidates to the dialer'">
@@ -74,6 +82,72 @@
       <div class="alert alert-success d-flex align-items-center" role="alert">
         <i class="bi bi-check-circle-fill me-2"></i>
         <span>Executed {{ r.channel }} campaign — <strong>{{ r.sent }}</strong> sent, <strong>{{ r.failed }}</strong> failed of {{ r.totalCandidates }} candidate(s).</span>
+      </div>
+    }
+
+    <!-- Background send (SMS): progress of the newest send, refreshed every few seconds while it runs. -->
+    @if (run(); as r) {
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="fw-semibold">
+            <i class="bi bi-send me-1"></i>SMS sending
+            <span class="badge ms-1" [class]="runClass(r.status)">{{ r.status }}</span>
+          </span>
+          <span class="small text-muted">Started {{ r.createdDate | date: 'd MMM, h:mm a' }}
+            @if (r.finishedDate) { · finished {{ r.finishedDate | date: 'd MMM, h:mm a' }} }
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-semibold">
+              @if (r.status === 'Running') { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
+              {{ r.done | number }} of {{ r.total | number }} done
+            </span>
+            <span class="text-muted">{{ r.remaining | number }} left</span>
+          </div>
+          <div class="progress" style="height: 14px" role="progressbar" [attr.aria-valuenow]="r.percent" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar fw-semibold"
+              [class.bg-success]="r.status === 'Completed'"
+              [class.bg-warning]="r.status === 'Paused'"
+              [class.bg-danger]="r.status === 'Halted'"
+              [class.progress-bar-striped]="r.status === 'Running'"
+              [class.progress-bar-animated]="r.status === 'Running'"
+              [style.width.%]="r.percent">{{ r.percent }}%</div>
+          </div>
+          <div class="d-flex flex-wrap gap-3 small mt-2">
+            <span class="text-success" title="Accepted by the SMS gateway"><i class="bi bi-check2-circle me-1"></i>Sent: <strong>{{ r.sent | number }}</strong></span>
+            <span class="text-danger" title="Refused or failed at the SMS gateway"><i class="bi bi-x-circle me-1"></i>Failed: <strong>{{ r.failed | number }}</strong></span>
+            <span class="text-muted" title="No valid number, no template in their language or English, or blocked at send time"><i class="bi bi-slash-circle me-1"></i>Not sent: <strong>{{ r.notSent | number }}</strong></span>
+            @if (r.excludedAlreadySent > 0) { <span class="text-muted">{{ r.excludedAlreadySent | number }} already sent earlier (held back)</span> }
+            @if (r.excludedOptedOut > 0) { <span class="text-muted">{{ r.excludedOptedOut | number }} opted out</span> }
+            @if (r.excludedWrongNumber > 0) { <span class="text-muted">{{ r.excludedWrongNumber | number }} wrong number</span> }
+          </div>
+          @if (r.status === 'Halted' && r.stoppedReason) {
+            <div class="alert alert-danger py-2 small mt-3 mb-0">
+              <i class="bi bi-exclamation-octagon-fill me-1"></i>Sending stopped by itself: {{ r.stoppedReason }}
+              Fix the cause, then press Resume to carry on with those not yet sent.
+            </div>
+          }
+          @if (r.lastError && r.isActive) {
+            <div class="alert alert-warning py-2 small mt-3 mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ r.lastError }}</div>
+          }
+          @if (r.status === 'Running') {
+            <div class="small text-muted mt-2">Sending carries on in the background. You can close this page and come back later.</div>
+          }
+          @if (access.can('CampaignOperations') && (r.canPause || r.canResume || r.canStop)) {
+            <div class="d-flex gap-2 mt-3">
+              @if (r.canPause) {
+                <button class="btn btn-outline-warning btn-sm" [disabled]="runBusy()" (click)="changeRun('pause')"><i class="bi bi-pause-fill me-1"></i>Pause</button>
+              }
+              @if (r.canResume) {
+                <button class="btn btn-outline-primary btn-sm" [disabled]="runBusy()" (click)="changeRun('resume')"><i class="bi bi-play-fill me-1"></i>Resume</button>
+              }
+              @if (r.canStop) {
+                <button class="btn btn-outline-danger btn-sm" [disabled]="runBusy()" (click)="changeRun('stop')"><i class="bi bi-stop-fill me-1"></i>Stop</button>
+              }
+            </div>
+          }
+        </div>
       </div>
     }
 
@@ -429,7 +503,7 @@
         }
 
         <!-- Live progress -->
-        @if (executing() || execDone()) {
+        @if ((executing() || execDone()) && !isSms()) {
           <div>
             <div class="d-flex justify-content-between align-items-center small mb-1">
               <span class="fw-semibold">
@@ -493,6 +567,8 @@
               (click)="confirmExecute()">
               @if (executing()) {
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…
+              } @else if (isSms()) {
+                <i class="bi bi-send me-1"></i>Start sending to {{ sendCount() | number }}
               } @else if (usesAudience()) {
                 <i class="bi bi-send me-1"></i>Send to {{ sendCount() }}
               } @else {

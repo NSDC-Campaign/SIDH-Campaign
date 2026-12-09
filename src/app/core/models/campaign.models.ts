@@ -158,6 +158,37 @@ export interface CampaignExecutionResult {
   excludedWrongNumber?: number;
 }
 
+/** A background send (SMS) and its progress. Counts only. */
+export interface CampaignRun {
+  runId: number;
+  campaignId: number;
+  channel: string;
+  /** Running, Paused, Halted (stopped by itself, can be resumed), Completed or Stopped. */
+  status: string;
+  total: number;
+  sent: number;
+  failed: number;
+  /** Not tried: no valid number, no template in their language or English, or blocked at send time. */
+  notSent: number;
+  done: number;
+  remaining: number;
+  percent: number;
+  excludedAlreadySent: number;
+  excludedPending: number;
+  excludedOptedOut: number;
+  excludedWrongNumber: number;
+  excludedResponded: number;
+  stoppedReason?: string | null;
+  lastError?: string | null;
+  createdDate: string;
+  updatedDate: string;
+  finishedDate?: string | null;
+  isActive: boolean;
+  canPause: boolean;
+  canResume: boolean;
+  canStop: boolean;
+}
+
 export interface CampaignQuery {
   page: number;
   pageSize: number;

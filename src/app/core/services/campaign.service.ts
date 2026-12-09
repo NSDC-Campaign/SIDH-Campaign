@@ -10,6 +10,7 @@ import {
   CampaignDetail,
   CampaignExecutionResult,
   CampaignHistoryEntry,
+  CampaignRun,
   CampaignQuery,
   CampaignRecipient,
   CampaignRecipientQuery,
@@ -71,6 +72,20 @@ export class CampaignService {
 
   execute(id: number, request: ExecuteCampaignRequest): Observable<ApiResponse<CampaignExecutionResult>> {
     return this.http.post<ApiResponse<CampaignExecutionResult>>(`${this.baseUrl}/${id}/execute`, request);
+  }
+
+  /** Background sending (SMS): the server sends to the whole audience in batches; this returns at once. */
+  startRun(id: number, request: ExecuteCampaignRequest): Observable<ApiResponse<CampaignRun>> {
+    return this.http.post<ApiResponse<CampaignRun>>(`${this.baseUrl}/${id}/runs`, request);
+  }
+
+  /** The campaign's newest background send and its progress (data is null when it has none). */
+  getCurrentRun(id: number): Observable<ApiResponse<CampaignRun | null>> {
+    return this.http.get<ApiResponse<CampaignRun | null>>(`${this.baseUrl}/${id}/runs/current`);
+  }
+
+  changeRun(id: number, runId: number, action: 'pause' | 'resume' | 'stop'): Observable<ApiResponse<CampaignRun>> {
+    return this.http.post<ApiResponse<CampaignRun>>(`${this.baseUrl}/${id}/runs/${runId}/${action}`, {});
   }
 
   /** Generates encoded per-candidate form links without sending anything. */
