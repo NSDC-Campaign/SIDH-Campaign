@@ -38,7 +38,7 @@ export class Dashboard {
 
   protected readonly summary = signal<DashboardSummary | null>(null);
   // SMS / WhatsApp / IVRS statistics are no longer surfaced — those channels run
-  // on the Ozonetel portal. The backend endpoints remain available if needed.
+  // outside this app when this was written. The backend endpoints remain available if needed.
   protected readonly form = signal<FormStatistics | null>(null);
 
   // --- State-scoped insights (comparison level) ----------------------------

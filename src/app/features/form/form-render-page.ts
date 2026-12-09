@@ -72,7 +72,7 @@ export class FormRenderPage {
 
   private readonly token = this.route.snapshot.paramMap.get('token') ?? '';
 
-  // Agent-assisted filling (Ozonetel screen-pop): the agent link variant carries
+  // Agent-assisted filling (the dialer's agent screen): the agent link variant carries
   // ?src=agent plus optional agentId/callId — passed through on submit so the
   // response records who filled the form. Absent for candidate links.
   private readonly source = this.route.snapshot.queryParamMap.get('src');

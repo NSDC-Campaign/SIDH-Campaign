@@ -86,7 +86,7 @@
               <label class="form-label" for="cdialer">Smartflo dialer campaign</label>
               @if (dialerOptions(); as options) {
                 <div class="input-group">
-                  <select id="cdialer" class="form-select" formControlName="ozonetelCampaignName">
+                  <select id="cdialer" class="form-select" formControlName="dialerCampaignName">
                     <option value="">Choose a dialer campaign…</option>
                     @if (dialerMissing()) {
                       <option [value]="dialerValue()">ID {{ dialerValue() }} (not found in Smartflo)</option>
@@ -102,7 +102,7 @@
                   </button>
                 </div>
               } @else {
-                <input id="cdialer" type="text" class="form-control" formControlName="ozonetelCampaignName"
+                <input id="cdialer" type="text" class="form-control" formControlName="dialerCampaignName"
                   placeholder="Dialer campaign ID, e.g. 10452" />
                 @if (dialerLoading()) {
                   <div class="form-text">Loading dialer campaigns from Smartflo…</div>

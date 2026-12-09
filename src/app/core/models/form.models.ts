@@ -27,9 +27,9 @@ export interface SubmitFormRequest {
   values: Record<string, string>;
   /** "agent" when the agent link variant (?src=agent) was used; omitted for candidates. */
   source?: string | null;
-  /** Ozonetel agent identifier, when the agent link carried one. */
+  /** The dialer's agent identifier, when the agent link carried one. */
   agentId?: string | null;
-  /** Ozonetel call id (UCID), when the agent link carried one. */
+  /** The dialer's call id, when the agent link carried one. */
   callId?: string | null;
   /** Language the form was actually filled in — the switcher may change it mid-form. */
   language?: string | null;

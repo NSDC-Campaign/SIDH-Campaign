@@ -20,8 +20,8 @@ import {
   CampaignPushPreview,
   CampaignRecipientQuery,
   GeneratedFormLink,
-  OzonetelPushResult,
-  OzonetelUpload,
+  DialerPushResult,
+  DialerUpload,
 } from '../../core/models/campaign.models';
 import { WhatsAppTemplate } from '../../core/models/whatsapp.models';
 import { ChartPoint } from '../../core/models/dashboard.models';
@@ -29,6 +29,7 @@ import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 import { PolarChart, PolarPoint } from '../../shared/charts/polar-chart/polar-chart';
 import { StatCard } from '../../shared/charts/stat-card/stat-card';
 import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
+import { deviceIcon, devicePoints } from '../../shared/charts/device-groups';
 import { BarChart } from '../../shared/charts/bar-chart/bar-chart';
 import { LineChart } from '../../shared/charts/line-chart/line-chart';
 import { CandidatePicker } from '../../shared/candidate-picker/candidate-picker';
@@ -90,12 +91,12 @@ export class CampaignDetailPage {
   protected readonly runBusy = signal(false);
   private runTimer: ReturnType<typeof setInterval> | null = null;
 
-  // Push to Ozonetel: uploads phone + both personalized form URLs for every
+  // Push to the dialer: uploads phone + both personalized form URLs for every
   // candidate in the campaign's target states (optionally narrowed by the
-  // picker). Ozonetel then runs the SMS / WhatsApp / IVRS / calling campaign.
-  protected readonly ozonetelOpen = signal(false);
+  // picker). The dialer's agents then call the candidates.
+  protected readonly pushOpen = signal(false);
   protected readonly pushing = signal(false);
-  protected readonly pushResult = signal<OzonetelPushResult | null>(null);
+  protected readonly pushResult = signal<DialerPushResult | null>(null);
   protected readonly pushError = signal<string | null>(null);
 
   /** The dialer's reasons for the batches it refused in the last push, each once. */
@@ -106,13 +107,13 @@ export class CampaignDetailPage {
         .map((u) => u.errorMessage as string),
     ),
   ]);
-  protected readonly ozonetelPickerOpen = signal(false);
-  protected readonly ozonetelSelectedRefs = signal<string[]>([]);
+  protected readonly pushPickerOpen = signal(false);
+  protected readonly pushSelectedRefs = signal<string[]>([]);
   /** "Select all" in the push dialog's picker: the whole audience, pushed in chunks. */
-  protected readonly ozonetelAllSelected = signal(false);
+  protected readonly pushAllSelected = signal(false);
   /** Progress of a push in chunks: candidates pushed so far, of how many. */
   protected readonly pushProgress = signal<{ done: number; total: number } | null>(null);
-  protected readonly uploads = signal<OzonetelUpload[]>([]);
+  protected readonly uploads = signal<DialerUpload[]>([]);
   protected readonly uploadsLoading = signal(false);
 
   /**
@@ -125,10 +126,10 @@ export class CampaignDetailPage {
   /** SMS campaigns are sent by this app through the SMS gateway (Tata Tele) in the background, not through a dialer. */
   protected readonly isSms = computed<boolean>(() => this.dashboard()?.channel === 'SMS');
 
-  /** True when the campaign has no dialer campaign ID (stored as ozonetelCampaignName) — a push would be rejected. */
-  protected readonly needsOzonetelName = computed<boolean>(() => {
+  /** True when the campaign has no dialer campaign ID (stored as dialerCampaignName) — a push would be rejected. */
+  protected readonly needsDialerCampaign = computed<boolean>(() => {
     const detail = this.detail();
-    return detail != null && !detail.ozonetelCampaignName && !this.isWhatsApp() && !this.isSms();
+    return detail != null && !detail.dialerCampaignName && !this.isWhatsApp() && !this.isSms();
   });
 
   // Target states, resolved from the campaign's stored state ids. The candidate
@@ -189,6 +190,12 @@ export class CampaignDetailPage {
     (this.campaignInsights()?.responsesByCampaign ?? []).map((p) => ({ label: p.label, value: p.value, id: p.campaignId })),
   );
 
+  protected readonly deviceIcon = deviceIcon;
+
+  /** Device used: candidates who opened the link, and candidates who filled the form themselves. */
+  protected readonly opensByDevice = computed(() => devicePoints(this.campaignInsights()?.opensByDevice));
+  protected readonly filledByDevice = computed(() => devicePoints(this.campaignInsights()?.responsesByDevice));
+
   /** Responses by state within this campaign, as plain chart points. */
   protected readonly campaignStateChart = computed(() =>
     (this.campaignInsights()?.responsesByState ?? []).map((s) => ({ label: s.label, value: s.value })),
@@ -215,23 +222,23 @@ export class CampaignDetailPage {
   /** Candidates whose number is flagged as wrong, ticked to send to anyway. */
   protected readonly wrongNumberRefs = signal<string[]>([]);
 
-  protected openOzonetel(): void {
+  protected openPush(): void {
     this.pushError.set(null);
     this.pushResult.set(null);
     this.pushProgress.set(null);
-    this.ozonetelSelectedRefs.set([]);
-    this.ozonetelAllSelected.set(false);
+    this.pushSelectedRefs.set([]);
+    this.pushAllSelected.set(false);
     this.includedPendingRefs.set([]);
     this.includeAllPending.set(false);
     this.repushRefs.set([]);
     this.wrongNumberRefs.set([]);
-    this.ozonetelPickerOpen.set(true);
-    this.ozonetelOpen.set(true);
+    this.pushPickerOpen.set(true);
+    this.pushOpen.set(true);
     this.loadPreview();
   }
 
-  protected closeOzonetel(): void {
-    this.ozonetelOpen.set(false);
+  protected closePush(): void {
+    this.pushOpen.set(false);
     // Something was pushed: the counts, charts and lists on the page are out of date.
     if (this.pushResult()) this.refreshPage();
   }
@@ -250,7 +257,7 @@ export class CampaignDetailPage {
 
   /**
    * Whether the execute dialog runs through the shared audience review (follow-up
-   * rule, already-sent hold-back, earlier non-responders) like the Ozonetel push
+   * rule, already-sent hold-back, earlier non-responders) like the dialer push
    * does. WhatsApp and SMS (SMS is then sent in the background by the server).
    */
   protected readonly usesAudience = computed<boolean>(() => this.isWhatsApp() || this.isSms());
@@ -258,17 +265,17 @@ export class CampaignDetailPage {
   /** The manual narrowing of whichever dialog is open — push or send. "Select all" narrows nothing. */
   private currentSelection(): string[] {
     if (this.executeOpen()) return this.selectedAll() ? [] : this.selectedRefs();
-    return this.ozonetelAllSelected() ? [] : this.ozonetelSelectedRefs();
+    return this.pushAllSelected() ? [] : this.pushSelectedRefs();
   }
 
   /** The picker changed (ticks or "Select all"): resolve the review again. */
   protected onPushSelection(refs: string[]): void {
-    this.ozonetelSelectedRefs.set(refs);
+    this.pushSelectedRefs.set(refs);
     this.loadPreview();
   }
 
   protected onPushSelectAll(all: boolean): void {
-    this.ozonetelAllSelected.set(all);
+    this.pushAllSelected.set(all);
     this.loadPreview();
   }
 
@@ -309,7 +316,7 @@ export class CampaignDetailPage {
   }
 
   /** Whether anything is chosen in the push dialog: ticked candidates, or "Select all". */
-  protected readonly pushHasSelection = computed(() => this.ozonetelAllSelected() || this.ozonetelSelectedRefs().length > 0);
+  protected readonly pushHasSelection = computed(() => this.pushAllSelected() || this.pushSelectedRefs().length > 0);
 
   /**
    * Candidates that will actually be pushed: of the selection, those included by default, plus any held-back ones
@@ -348,8 +355,8 @@ export class CampaignDetailPage {
     if (!this.pushHasSelection() || this.pushing()) return;
 
     const total = this.pushCount();
-    const selectAll = this.ozonetelAllSelected();
-    const ticks = [...this.ozonetelSelectedRefs()];
+    const selectAll = this.pushAllSelected();
+    const ticks = [...this.pushSelectedRefs()];
     const includePending = [...this.includedPendingRefs()];
     const includeAllPending = this.includeAllPending();
     const includeResend = [...this.repushRefs()];
@@ -361,7 +368,7 @@ export class CampaignDetailPage {
     this.pushResult.set(null);
     this.pushProgress.set({ done: 0, total });
 
-    let summary: OzonetelPushResult | null = null;
+    let summary: DialerPushResult | null = null;
     // A safety stop well above what the selection needs, in case the dialer keeps refusing the same rows. Worked out
     // again once the server says its chunk size.
     let maxCalls = Math.ceil(Math.max(total, 1) / chunk) + 3;
@@ -371,7 +378,7 @@ export class CampaignDetailPage {
         const referenceIds = selectAll ? [] : ticks.slice(call * chunk, (call + 1) * chunk);
         if (!selectAll && referenceIds.length === 0) break;
 
-        const res = await firstValueFrom(this.api.pushToOzonetel(this.campaignId, {
+        const res = await firstValueFrom(this.api.pushToDialer(this.campaignId, {
           referenceIds,
           selectAll,
           includePendingReferenceIds: includePending,
@@ -387,14 +394,14 @@ export class CampaignDetailPage {
           break;
         }
 
-        const d: OzonetelPushResult = res.data;
+        const d: DialerPushResult = res.data;
         if (selectAll && d.chunkSize && d.chunkSize !== chunk) {
           chunk = d.chunkSize;
           this.pushChunkSize.set(chunk);
           maxCalls = Math.ceil(Math.max(total, 1) / chunk) + 3;
         }
-        const prev: OzonetelPushResult | null = summary;
-        const next: OzonetelPushResult = prev === null
+        const prev: DialerPushResult | null = summary;
+        const next: DialerPushResult = prev === null
           ? d
           : {
               ...prev,
@@ -437,7 +444,7 @@ export class CampaignDetailPage {
 
     if (summary) {
       this.pushResult.set(summary);
-      this.ozonetelPickerOpen.set(false);
+      this.pushPickerOpen.set(false);
       this.loadUploads();
       this.loadRecipients();
     }
@@ -450,7 +457,7 @@ export class CampaignDetailPage {
       return;
     }
     this.uploadsLoading.set(true);
-    this.api.getOzonetelUploads(this.campaignId).subscribe({
+    this.api.getDialerUploads(this.campaignId).subscribe({
       next: (res) => {
         this.uploads.set(res.data ?? []);
         this.uploadsLoading.set(false);
@@ -466,7 +473,7 @@ export class CampaignDetailPage {
     return 'text-bg-secondary';
   }
 
-  // Form links (Ozonetel demo): generate encoded per-candidate URLs without
+  // Form links: generate encoded per-candidate URLs without
   // sending anything, for hand-off to an external campaign operator.
   protected readonly linksOpen = signal(false);
   protected readonly generatingLinks = signal(false);
@@ -669,7 +676,7 @@ export class CampaignDetailPage {
     // configured template (the gateway offers exactly one) with each candidate's link.
 
     if (this.usesAudience()) {
-      // Same review step as the Ozonetel push: resolve the audience up front so
+      // Same review step as the dialer push: resolve the audience up front so
       // the operator sees who is included, who is held back, and can tick.
       this.preview.set(null);
       this.includedPendingRefs.set([]);

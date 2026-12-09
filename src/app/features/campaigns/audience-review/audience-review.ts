@@ -37,7 +37,7 @@ export class AudienceReview {
 
   /**
    * The channel's own words for contacting someone, so the copy reads naturally:
-   * "push" / "pushed to Ozonetel" for a push, "send" / "sent" for WhatsApp or SMS.
+   * "push" / "pushed to the dialer" for a push, "send" / "sent" for WhatsApp or SMS.
    */
   readonly verb = input('send');
   readonly pastVerb = input('sent');

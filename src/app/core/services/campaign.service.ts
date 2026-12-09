@@ -25,9 +25,9 @@ import {
   CampaignCandidatePage,
   GeneratedFormLink,
   GenerateFormLinksRequest,
-  OzonetelPushRequest,
-  OzonetelPushResult,
-  OzonetelUpload,
+  DialerPushRequest,
+  DialerPushResult,
+  DialerUpload,
 } from '../models/campaign.models';
 
 @Injectable({ providedIn: 'root' })
@@ -94,7 +94,7 @@ export class CampaignService {
   }
 
   /** What a push would send, including earlier-campaign non-responders held back for review. */
-  getPushPreview(id: number, request: OzonetelPushRequest): Observable<ApiResponse<CampaignPushPreview>> {
+  getPushPreview(id: number, request: DialerPushRequest): Observable<ApiResponse<CampaignPushPreview>> {
     return this.http.post<ApiResponse<CampaignPushPreview>>(`${this.baseUrl}/${id}/push-preview`, request);
   }
 
@@ -123,14 +123,14 @@ export class CampaignService {
     return this.http.get<ApiResponse<CampaignCandidatePage>>(`${this.baseUrl}/${id}/candidates`, { params });
   }
 
-  /** Pushes the campaign's candidates (phone + form URLs) to its Ozonetel outbound campaign. */
-  pushToOzonetel(id: number, request: OzonetelPushRequest): Observable<ApiResponse<OzonetelPushResult>> {
-    return this.http.post<ApiResponse<OzonetelPushResult>>(`${this.baseUrl}/${id}/push-to-dialer`, request);
+  /** Pushes the campaign's candidates (phone + form URLs) to its campaign in the dialer. */
+  pushToDialer(id: number, request: DialerPushRequest): Observable<ApiResponse<DialerPushResult>> {
+    return this.http.post<ApiResponse<DialerPushResult>>(`${this.baseUrl}/${id}/push-to-dialer`, request);
   }
 
   /** Bulk-upload history for a campaign, newest first. */
-  getOzonetelUploads(id: number): Observable<ApiResponse<OzonetelUpload[]>> {
-    return this.http.get<ApiResponse<OzonetelUpload[]>>(`${this.baseUrl}/${id}/dialer-uploads`);
+  getDialerUploads(id: number): Observable<ApiResponse<DialerUpload[]>> {
+    return this.http.get<ApiResponse<DialerUpload[]>>(`${this.baseUrl}/${id}/dialer-uploads`);
   }
 
   getDashboard(id: number): Observable<ApiResponse<CampaignDashboard>> {

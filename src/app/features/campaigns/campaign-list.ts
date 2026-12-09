@@ -99,7 +99,7 @@ export class CampaignList {
     smsTemplateId: [null as number | null],
     stateIds: [[] as number[]],
     languageCodes: [[] as string[]],
-    ozonetelCampaignName: ['', [Validators.maxLength(200)]],
+    dialerCampaignName: ['', [Validators.maxLength(200)]],
     // Follow-up: blank source = a standalone campaign, and the audience controls
     // below are meaningless without one.
     sourceCampaignId: [null as number | null],
@@ -146,8 +146,8 @@ export class CampaignList {
   protected readonly dialerLoading = signal(false);
 
   /** The chosen dialer campaign ID, tracked so a saved ID missing from the list can still be shown. */
-  protected readonly dialerValue = toSignal(this.form.controls.ozonetelCampaignName.valueChanges, {
-    initialValue: this.form.controls.ozonetelCampaignName.value,
+  protected readonly dialerValue = toSignal(this.form.controls.dialerCampaignName.valueChanges, {
+    initialValue: this.form.controls.dialerCampaignName.value,
   });
 
   /** The options for the dropdown, or null to fall back to typing the ID (Smartflo not set up, not answering, or no campaigns). */
@@ -422,7 +422,7 @@ export class CampaignList {
       smsTemplateId: null,
       stateIds: [],
       languageCodes: [],
-      ozonetelCampaignName: '',
+      dialerCampaignName: '',
       sourceCampaignId: null,
       audienceMode: 'NonResponders',
       includeNewCandidates: true,
@@ -456,7 +456,7 @@ export class CampaignList {
       smsTemplateId: null,
       stateIds: [],
       languageCodes: [],
-      ozonetelCampaignName: '',
+      dialerCampaignName: '',
       sourceCampaignId: c.sourceCampaignId ?? null,
       audienceMode: c.audienceMode ?? 'NonResponders',
       includeNewCandidates: true,
@@ -465,7 +465,7 @@ export class CampaignList {
       purpose: c.purpose ?? '',
     });
     this.formOpen.set(true);
-    // Load full detail for the template, targeted states, Ozonetel campaign name
+    // Load full detail for the template, targeted states, dialer campaign ID
     // and the follow-up rule.
     this.api.getCampaign(c.campaignId).subscribe({
       next: (res) => {
@@ -474,7 +474,7 @@ export class CampaignList {
           smsTemplateId: res.data.smsTemplateId,
           stateIds: res.data.stateIds ?? [],
           languageCodes: res.data.languageCodes ?? [],
-          ozonetelCampaignName: res.data.ozonetelCampaignName ?? '',
+          dialerCampaignName: res.data.dialerCampaignName ?? '',
           sourceCampaignId: res.data.sourceCampaignId ?? null,
           audienceMode: res.data.audienceMode ?? 'NonResponders',
           includeNewCandidates: res.data.includeNewCandidates,

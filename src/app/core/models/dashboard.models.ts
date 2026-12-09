@@ -131,11 +131,11 @@ export interface CampaignCompletionItem {
   rate: number;
 }
 
-/** One Ozonetel bulk push and how it fared. */
+/** One dialer push and how it fared. */
 export interface UploadHealthItem {
   uploadId: number;
   campaignName: string;
-  ozonetelCampaignName: string;
+  dialerCampaignName: string;
   status: string;
   totalRows: number;
   numbersProcessed: number | null;
@@ -151,6 +151,10 @@ export interface FormInsights {
   responsesByState: StateChartPoint[];
   responsesByLanguage: ChartPoint[];
   responsesBySource: ChartPoint[];
+  /** Forms the candidates filled themselves, by device (Android, iPhone / iPad, Keypad phone, Computer, Unknown). */
+  responsesByDevice: ChartPoint[];
+  /** Candidates who opened their form link, by device; counts phones that could not fill the form too. */
+  opensByDevice: ChartPoint[];
   /** Forms filled per campaign — always across all campaigns (state-scoped only). */
   responsesByCampaign: CampaignChartPoint[];
   campaignsByStatus: ChartPoint[];

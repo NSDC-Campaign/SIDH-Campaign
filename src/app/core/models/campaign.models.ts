@@ -58,8 +58,8 @@ export interface CampaignDetail extends CampaignSummary {
   stateIds: number[];
   /** Target languages ("hi", "bn"); empty = any language. */
   languageCodes: string[];
-  /** Ozonetel-side outbound campaign that receives this campaign's bulk data. */
-  ozonetelCampaignName: string | null;
+  /** The dialer-side campaign (Smartflo dialer campaign ID) that receives this campaign's candidates. */
+  dialerCampaignName: string | null;
   /** Head of the follow-up series this campaign belongs to. */
   rootCampaignId: number | null;
   /** Whether candidates new to SIDH since the series began are swept in. */
@@ -82,8 +82,8 @@ export interface CreateCampaignRequest {
   stateIds?: number[] | null;
   /** Target languages ("hi", "bn"): only candidates whose language (preferred, else their state's) is one of these. */
   languageCodes?: string[] | null;
-  /** Name of the pre-created outbound campaign in the Ozonetel portal. */
-  ozonetelCampaignName?: string | null;
+  /** The dialer-side campaign (Smartflo dialer campaign ID). */
+  dialerCampaignName?: string | null;
   /**
    * The campaign this one follows up. Any campaign of a series is equivalent —
    * the audience is resolved across the whole series.
@@ -107,7 +107,7 @@ export interface ScheduleCampaignRequest {
 
 /**
  * The audience controls shared by every way of contacting a campaign's
- * candidates (Ozonetel push, WhatsApp send, later SMS). The server resolves one
+ * candidates (dialer push, WhatsApp send, SMS). The server resolves one
  * audience from one set of rules whichever channel carries the message.
  */
 export interface CampaignAudienceRequest {
@@ -213,12 +213,18 @@ export interface CampaignRecipient {
   deliveryStatus: string | null;
   formSubmitted: boolean;
   /**
-   * The candidate's personal form link, rebuilt from the code actually handed to
-   * Ozonetel. Null when none was recorded — recipients pushed before this was
+   * The candidate's personal form link, rebuilt from the code actually handed out
+   * (dialer or message). Null when none was recorded — recipients pushed before this was
    * captured cannot have theirs recovered, because a new random nonce is drawn
    * every time a link is minted.
    */
   formUrl: string | null;
+  /** Devices the candidate opened their link on, e.g. "Keypad phone" or "Android, Computer"; null if not opened. */
+  openedOn: string | null;
+  /** How many times the candidate opened their link. */
+  openCount: number;
+  /** Device the latest form was filled on, or "Agent"; null when no form was filled. */
+  filledOn: string | null;
 }
 
 export interface CampaignRecipientQuery {
@@ -278,7 +284,7 @@ export interface GeneratedFormLink {
   name: string | null;
   /** Bare link for the candidate — submissions record SubmittedBy=Candidate. */
   candidateUrl: string;
-  /** Same link with agent markers — submissions record SubmittedBy=OzonetelAgent. */
+  /** Same link with agent markers — submissions record SubmittedBy=Agent. */
   agentUrl: string;
 }
 
@@ -290,12 +296,12 @@ export interface GenerateFormLinksRequest {
 
 /** POST /api/campaigns/{id}/push-to-dialer */
 /** A push carries exactly the shared audience controls. */
-export type OzonetelPushRequest = CampaignAudienceRequest;
+export type DialerPushRequest = CampaignAudienceRequest;
 
-/** Outcome of a push to Ozonetel. */
-export interface OzonetelPushResult {
+/** Outcome of a push to the dialer. */
+export interface DialerPushResult {
   campaignId: number;
-  ozonetelCampaignName: string;
+  dialerCampaignName: string;
   totalCandidates: number;
   queuedRows: number;
   failedRows: number;
@@ -311,7 +317,7 @@ export interface OzonetelPushResult {
   excludedOptedOut?: number;
   /** Left out because their number is flagged as wrong (Numbers to fix). */
   excludedWrongNumber?: number;
-  uploads: OzonetelUpload[];
+  uploads: DialerUpload[];
   /** What happened on the dialer side, e.g. whether the lead list was attached to the dialer campaign. */
   providerNote?: string | null;
   /** With "Select all": candidates with a number still to push after this call. */
@@ -334,16 +340,16 @@ export interface DialerCampaignList {
 }
 
 /** One recorded bulk push, as shown in a campaign's upload history. */
-export interface OzonetelUpload {
+export interface DialerUpload {
   uploadId: number;
-  ozonetelCampaignName: string;
+  dialerCampaignName: string;
   transactionId: string | null;
-  /** Queued (awaiting Ozonetel's callback), Completed, or Failed. */
+  /** Completed or Failed ("Queued" only on old rows from the earlier dialer). */
   status: string;
   totalRows: number;
   numbersProcessed: number | null;
   numbersNotProcessed: number | null;
-  /** Ozonetel's failed-rows file (pre-signed, expires ~24h). */
+  /** Link to the dialer's failed-rows file, when it gives one. */
   failedFilePath: string | null;
   errorMessage: string | null;
   createdDate: string;
@@ -361,7 +367,7 @@ export interface PushCandidatePreview {
   pendingCampaignId: number | null;
   pendingCampaignName: string | null;
   pendingSentDate: string | null;
-  /** When THIS campaign last pushed the candidate to Ozonetel. */
+  /** When THIS campaign last pushed the candidate to the dialer. */
   pushedDate: string | null;
   /** Set when the candidate's number is flagged: WrongNumber or InvalidNumber. */
   wrongNumberReason?: string | null;
@@ -392,7 +398,7 @@ export interface HeldBackPage {
 /** POST /api/campaigns/{id}/push-preview — what a push would send, before sending. */
 export interface CampaignPushPreview {
   campaignId: number;
-  ozonetelCampaignName: string | null;
+  dialerCampaignName: string | null;
   /** Candidates SIDH holds in the campaign's states, before any rule or narrowing. */
   totalInStates: number;
   /** The audience resolved from those — the universe a manual selection narrows within. */

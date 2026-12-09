@@ -15,6 +15,8 @@ import {
 } from '../../core/models/form-response.models';
 import { HumanizePipe, humanizeValue } from '../../shared/pipes/humanize.pipe';
 import { AddFilter, PickedFilter } from './add-filter';
+import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
+import { deviceIcon, devicePoints } from '../../shared/charts/device-groups';
 
 /**
  * Browse stored form submissions with dynamic, per-form filters. Embedded as the
@@ -28,7 +30,7 @@ import { AddFilter, PickedFilter } from './add-filter';
  */
 @Component({
   selector: 'app-form-responses-panel',
-  imports: [FormsModule, DatePipe, HumanizePipe, AddFilter],
+  imports: [FormsModule, DatePipe, HumanizePipe, AddFilter, DonutChart],
   templateUrl: './form-responses-panel.html',
   styleUrl: './form-responses-panel.scss',
 })
@@ -53,7 +55,7 @@ export class FormResponsesPanel {
   // Dynamic filter state: field name → selected value ('' = any).
   protected readonly filterValues = signal<Record<string, string>>({});
   protected search = '';
-  /** '' = all, 'Candidate' or 'OzonetelAgent' — who filled the form. */
+  /** '' = all, 'Candidate' or 'Agent' — who filled the form. */
   protected submittedBy = '';
   /** '' = all states; otherwise a States.StateId as string (from the select). */
   protected stateId = '';
@@ -81,6 +83,16 @@ export class FormResponsesPanel {
   /** Questions with at least one answer: the only ones a filter can be set on. */
   protected readonly answeredFields = computed(() => this.fields().filter((f) => f.values.length > 0).length);
   protected readonly completionPct = computed(() => Math.round((this.stats()?.completionRate ?? 0) * 100));
+
+  protected readonly deviceIcon = deviceIcon;
+
+  /** Device used: link opens (campaign and date filters) and forms the candidates filled (all filters). */
+  protected readonly openedByDevice = computed(() =>
+    devicePoints(this.stats()?.openedByDevice?.map((d) => ({ label: d.value, value: d.count }))),
+  );
+  protected readonly filledByDevice = computed(() =>
+    devicePoints(this.stats()?.submittedByDevice?.map((d) => ({ label: d.value, value: d.count }))),
+  );
 
   /** The per-field filters in force, in the order they were added; shown as chips. */
   protected readonly activeFilters = computed<FormResponseFilter[]>(() =>

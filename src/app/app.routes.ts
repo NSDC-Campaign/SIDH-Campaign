@@ -79,7 +79,7 @@ export const routes: Routes = [
     loadComponent: () => import('./features/no-access/no-access-page').then((m) => m.NoAccessPage),
     title: 'No access · SIDH',
   },
-  // SMS and WhatsApp campaigns now run on the Ozonetel portal, so these feature
+  // These SMS and WhatsApp feature pages were switched off when those channels ran outside this app, so these
   // routes are disabled here. The features are intentionally kept in the codebase
   // (not deleted) — re-enable by restoring these two route entries.
   // {

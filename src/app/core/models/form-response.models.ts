@@ -26,7 +26,7 @@ export interface FormResponseQueryRequest {
   toDate?: string | null;
   filters?: FormResponseFilter[];
   search?: string | null;
-  /** "Candidate" or "OzonetelAgent" to filter by submission source; omitted = all. */
+  /** "Candidate" or "Agent" to filter by submission source; omitted = all. */
   submittedBy?: string | null;
   /** States.StateId (the unique state key) to filter by candidate state; omitted = all. */
   stateId?: number | null;
@@ -45,12 +45,14 @@ export interface FormResponseRow {
   campaignId: number;
   referenceId: string;
   submittedDate: string;
-  /** "Candidate" or "OzonetelAgent". */
+  /** "Candidate" or "Agent". */
   submittedBy: string;
   /** "Completed", or the closing code the form ended on (e.g. "TrainingNotConfirmed"). */
   disposition: string;
   /** Agent identifier when the submission was agent-assisted. */
   agentId: string | null;
+  /** Device the form was filled on (Android, iPhone / iPad, Keypad phone, Computer, Unknown), or "Agent". */
+  device: string;
   /** Language the form was filled in (e.g. "en", "hi"). */
   language: string | null;
   /** The candidate's state id (unique key) at submission time. */
@@ -80,6 +82,10 @@ export interface FormResponseStats {
   matching: number;
   completionRate: number;
   fields: FieldBreakdown[];
+  /** Matching submissions the candidates filled themselves, by device. */
+  submittedByDevice: FieldValueCount[];
+  /** Candidates who opened this form's link, by device (campaign and date filters only). */
+  openedByDevice: FieldValueCount[];
 }
 
 /** Generic paged envelope returned by the query endpoint. */

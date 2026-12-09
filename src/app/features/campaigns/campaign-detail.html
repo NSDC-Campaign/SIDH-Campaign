@@ -26,8 +26,8 @@
       @if (access.can('CampaignOperations')) {
       <div class="d-flex flex-wrap gap-2">
         @if (isWhatsApp()) {
-          <!-- WhatsApp is sent by this app through Ozonetel's WhatsApp API, one
-               message per candidate — nothing is uploaded to an Ozonetel campaign. -->
+          <!-- WhatsApp is sent by this app through the WhatsApp API, one
+               message per candidate — nothing is uploaded to the dialer. -->
           <button class="btn btn-primary btn-sm" (click)="openExecute()" title="Send the WhatsApp template with each candidate's form link">
             <i class="bi bi-whatsapp me-1"></i>Send WhatsApp
             @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1" title="Candidates in this campaign's states. The exact number to contact, after the campaign's rules, is shown when you open it.">{{ candidateCount() | number }}</span> }
@@ -41,8 +41,8 @@
             @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1" title="Candidates in this campaign's states. The exact number to contact, after the campaign's rules, is shown when you open it.">{{ candidateCount() | number }}</span> }
           </button>
         } @else {
-          <button class="btn btn-primary btn-sm" (click)="openOzonetel()" [disabled]="needsOzonetelName()"
-            [title]="needsOzonetelName() ? 'Set the dialer campaign ID first (Edit campaign)' : 'Upload candidates to the dialer'">
+          <button class="btn btn-primary btn-sm" (click)="openPush()" [disabled]="needsDialerCampaign()"
+            [title]="needsDialerCampaign() ? 'Set the dialer campaign ID first (Edit campaign)' : 'Upload candidates to the dialer'">
             <i class="bi bi-cloud-arrow-up-fill me-1"></i>Push to dialer
             @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1" title="Candidates in this campaign's states. The exact number to contact, after the campaign's rules, is shown when you open it.">{{ candidateCount() | number }}</span> }
           </button>
@@ -54,7 +54,7 @@
       }
     </div>
 
-    @if (needsOzonetelName() && access.can('CampaignOperations')) {
+    @if (needsDialerCampaign() && access.can('CampaignOperations')) {
       <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
         <i class="bi bi-exclamation-triangle-fill"></i>
         <div class="flex-grow-1">
@@ -69,7 +69,7 @@
       <div class="alert alert-success d-flex align-items-center" role="alert">
         <i class="bi bi-check-circle-fill me-2"></i>
         <span>
-          Pushed to dialer campaign <strong>{{ p.ozonetelCampaignName }}</strong> —
+          Pushed to dialer campaign <strong>{{ p.dialerCampaignName }}</strong> —
           <strong>{{ p.queuedRows }}</strong> queued
           @if (p.failedRows > 0) { , <strong>{{ p.failedRows }}</strong> failed }
           @if (p.skippedNoPhone > 0) { , {{ p.skippedNoPhone }} skipped (no number in Wisethink) }
@@ -152,7 +152,7 @@
     }
 
     <!-- KPI cards. Per-channel message counts (SMS / WhatsApp / IVRS) are hidden:
-         those channels run on the Ozonetel portal, so this app never counts them. -->
+         those channels ran outside this app when this was written. -->
     <div class="row g-3 mb-4">
       <div class="col-6 col-lg"><app-stat-card label="Recipients" [value]="d.recipientCount" icon="bi-people" accent="#8b5cf6" /></div>
       <div class="col-6 col-lg"><app-stat-card label="Form responses" [value]="d.formResponseCount" icon="bi-ui-checks" accent="#2563eb" [hint]="d.formSubmissionRate + '% submitted'" /></div>
@@ -265,6 +265,28 @@
           </div>
         </div>
       </div>
+
+      <!-- Device used. Opens are counted as the link loads, so they include keypad phones that cannot fill the form. -->
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">
+              Opened the link
+              <span class="text-muted fw-normal small">· by device</span>
+            </div>
+            <div class="card-body"><app-donut-chart [points]="opensByDevice()" /></div>
+          </div>
+        </div>
+        <div class="col-12 col-lg-6">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold">
+              Filled the form
+              <span class="text-muted fw-normal small">· by device, candidates only</span>
+            </div>
+            <div class="card-body"><app-donut-chart [points]="filledByDevice()" /></div>
+          </div>
+        </div>
+      </div>
     }
 
     <div class="row g-3">
@@ -284,11 +306,11 @@
           <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
               <thead class="table-light">
-                <tr><th>ID</th><th>Reference</th><th>Status</th><th>Form</th><th>Form URL</th></tr>
+                <tr><th>ID</th><th>Reference</th><th>Status</th><th>Form</th><th title="Devices the candidate opened their link on">Opened on</th><th title="Device the form was filled on, or Agent">Filled on</th><th>Form URL</th></tr>
               </thead>
               <tbody>
                 @if (recipientsLoading()) {
-                  <tr><td colspan="5" class="text-center py-3"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
+                  <tr><td colspan="7" class="text-center py-3"><span class="spinner-border spinner-border-sm text-primary"></span></td></tr>
                 } @else {
                   @for (r of recipients()?.items ?? []; track r.campaignRecipientId) {
                     <tr>
@@ -298,6 +320,16 @@
                       <td>
                         @if (r.formSubmitted) { <i class="bi bi-check-circle-fill text-success"></i> }
                         @else { <i class="bi bi-dash-circle text-muted"></i> }
+                      </td>
+                      <td class="small text-nowrap">
+                        @if (r.openedOn) {
+                          <span [title]="r.openCount + (r.openCount === 1 ? ' open' : ' opens')">{{ r.openedOn }}</span>
+                        } @else { <span class="text-muted">—</span> }
+                      </td>
+                      <td class="small text-nowrap">
+                        @if (r.filledOn; as dev) {
+                          <i class="bi me-1" [class]="deviceIcon(dev)"></i>{{ dev }}
+                        } @else { <span class="text-muted">—</span> }
                       </td>
                       <!-- The link this candidate was actually given. Truncated with
                            CSS rather than sliced, so the readable domain shows and the
@@ -322,7 +354,7 @@
                       </td>
                     </tr>
                   } @empty {
-                    <tr><td colspan="5" class="text-center text-muted py-3">No recipients</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted py-3">No recipients</td></tr>
                   }
                 }
               </tbody>
@@ -361,7 +393,7 @@
       </div>
     </div>
 
-    <!-- Ozonetel upload history (not applicable to WhatsApp: nothing is uploaded) -->
+    <!-- Dialer upload history (not applicable to WhatsApp: nothing is uploaded) -->
     @if (!isWhatsApp()) {
     <div class="card shadow-sm mt-4">
       <div class="card-header bg-white d-flex justify-content-between align-items-center">
@@ -390,7 +422,7 @@
               @for (u of uploads(); track u.uploadId) {
                 <tr>
                   <td class="text-nowrap small">{{ u.createdDate | date: 'short' }}</td>
-                  <td class="small">{{ u.ozonetelCampaignName }}</td>
+                  <td class="small">{{ u.dialerCampaignName }}</td>
                   <td>
                     <span class="badge" [class]="uploadStatusClass(u.status)">{{ u.status }}</span>
                     @if (u.errorMessage) { <div class="small text-danger">{{ u.errorMessage }}</div> }
@@ -437,7 +469,7 @@
         <!-- Candidate selection -->
         @if (usesAudience()) {
           <!-- Audience-reviewed send (WhatsApp; SMS later): the same narrowing picker
-               and review step the Ozonetel push uses, so every channel behaves alike. -->
+               and review step the dialer push uses, so every channel behaves alike. -->
           <div class="border rounded p-2 bg-light-subtle mb-3">
             <div class="small fw-semibold mb-2">
               Narrow the selection
@@ -582,7 +614,7 @@
   </div>
 }
 
-<!-- Form links modal (Ozonetel demo: generate URLs without sending) -->
+<!-- Form links modal (generate URLs without sending) -->
 @if (linksOpen()) {
   <div class="modal-backdrop-custom" (click)="!generatingLinks() && closeGenerateLinks()">
     <div class="card shadow modal-card modal-card-lg" (click)="$event.stopPropagation()">
@@ -676,9 +708,9 @@
   </div>
 }
 
-<!-- Push to Ozonetel modal -->
-@if (ozonetelOpen()) {
-  <div class="modal-backdrop-custom" (click)="!pushing() && closeOzonetel()">
+<!-- Push to dialer modal -->
+@if (pushOpen()) {
+  <div class="modal-backdrop-custom" (click)="!pushing() && closePush()">
     <div class="card shadow modal-card modal-card-lg" (click)="$event.stopPropagation()">
       <div class="card-header bg-white fw-semibold">
         <i class="bi bi-cloud-arrow-up-fill text-primary me-1"></i>Push candidates to the dialer
@@ -686,7 +718,7 @@
       <div class="card-body">
         <p class="small text-muted">
           Uploads each candidate's phone number, reference ID and form link codes (one for the agent, one for the
-          candidate) to Smartflo dialer campaign <strong>{{ detail()?.ozonetelCampaignName }}</strong>. Agents call
+          candidate) to Smartflo dialer campaign <strong>{{ detail()?.dialerCampaignName }}</strong>. Agents call
           the candidates from the dialer, and the agent's form opens from the campaign's screen pop-up.
           No message is sent from here.
         </p>
@@ -738,15 +770,15 @@
           </div>
         }
 
-        @if (ozonetelPickerOpen()) {
+        @if (pushPickerOpen()) {
           <div class="border rounded p-2 bg-light-subtle mb-3">
             <div class="small fw-semibold mb-2">
               Choose who to push
               <span class="text-muted">(tick candidates, or "Select all" for everyone in this campaign)</span>
             </div>
             <app-candidate-picker [pageSize]="6" [campaignId]="campaignId"
-              [selected]="ozonetelSelectedRefs()" (selectedChange)="onPushSelection($event)"
-              [allSelected]="ozonetelAllSelected()" (allSelectedChange)="onPushSelectAll($event)" />
+              [selected]="pushSelectedRefs()" (selectedChange)="onPushSelection($event)"
+              [allSelected]="pushAllSelected()" (allSelectedChange)="onPushSelectAll($event)" />
           </div>
 
           <!-- Audience review — the same component the WhatsApp send dialog uses -->
@@ -763,7 +795,7 @@
             <i class="bi bi-info-circle me-1"></i>Tick candidates, or choose "Select all", to push.
           } @else {
             <i class="bi bi-check2-square me-1"></i>Will push <strong>{{ pushCount() | number }}</strong>
-            @if (ozonetelAllSelected()) { <span>(all in this campaign)</span> }
+            @if (pushAllSelected()) { <span>(all in this campaign)</span> }
             @if (pushChunks() > 1) { <span class="text-muted">· in {{ pushChunks() }} chunks of up to {{ pushChunkSize() | number }}</span> }
             @if (pendingIncludedCount() > 0) {
               · <span class="text-success">+{{ pendingIncludedCount() | number }} re-included</span>
@@ -777,12 +809,12 @@
           @if (pushResult()) {
             <!-- The push is done. Offer a deliberate restart rather than leaving a
                  live Push button that would re-resolve and mostly be refused. -->
-            <button class="btn btn-outline-secondary" (click)="openOzonetel()">
+            <button class="btn btn-outline-secondary" (click)="openPush()">
               <i class="bi bi-arrow-repeat me-1"></i>Push again
             </button>
-            <button class="btn btn-primary" (click)="closeOzonetel()">Done</button>
+            <button class="btn btn-primary" (click)="closePush()">Done</button>
           } @else {
-            <button class="btn btn-outline-secondary" [disabled]="pushing()" (click)="closeOzonetel()">Close</button>
+            <button class="btn btn-outline-secondary" [disabled]="pushing()" (click)="closePush()">Close</button>
             <button class="btn btn-primary" [disabled]="pushing() || previewLoading() || pushCount() === 0" (click)="confirmPush()"
               [title]="pushHasSelection() ? '' : 'Tick candidates, or choose Select all'">
               @if (pushing()) {
