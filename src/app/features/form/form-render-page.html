@@ -49,7 +49,8 @@
             </div>
           }
         </div>
-        <div class="card-body">
+        <!-- dir and lang follow the chosen language, so Urdu reads right to left. -->
+        <div class="card-body" [attr.dir]="textDirection()" [attr.lang]="currentLang()">
           <!-- Short privacy notice at the point of collection (NOT-01): who is asking, why, and the way to refuse. -->
           @if (notice(); as n) {
             <div class="border rounded bg-light-subtle p-2 px-3 mb-3 small">

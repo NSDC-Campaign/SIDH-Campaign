@@ -46,3 +46,32 @@ main {
   color: #16a34a;
   font-size: 2rem;
 }
+
+/* Urdu (dir="rtl"). The app uses the left-to-right Bootstrap build, so put the
+   tick boxes, radio buttons and select arrows on the right by hand. ::ng-deep
+   because the form body is injected HTML. */
+.card-body[dir='rtl'] {
+  text-align: right;
+
+  ::ng-deep .form-check {
+    padding-left: 0;
+    padding-right: 1.5em;
+  }
+
+  ::ng-deep .form-check .form-check-input {
+    float: right;
+    margin-left: 0;
+    margin-right: -1.5em;
+  }
+
+  ::ng-deep .form-check-inline {
+    margin-right: 0;
+    margin-left: 1rem;
+  }
+
+  ::ng-deep .form-select {
+    background-position: left 0.75rem center;
+    padding-right: 0.75rem;
+    padding-left: 2.25rem;
+  }
+}

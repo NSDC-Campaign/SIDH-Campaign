@@ -18,6 +18,8 @@ const LANGUAGE_NAMES: Record<string, string> = {
   kn: 'ಕನ್ನಡ',
   ml: 'മലയാളം',
   or: 'ଓଡ଼ିଆ',
+  as: 'অসমীয়া',
+  ur: 'اردو',
 };
 
 /**
