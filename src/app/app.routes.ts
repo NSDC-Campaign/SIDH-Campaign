@@ -73,6 +73,13 @@ export const routes: Routes = [
     title: 'Contact history · SIDH',
   },
   {
+    // The nightly copy of NSDC's certified candidates: counts and recent runs only. "Sync now" needs candidate access (enforced by the API, hidden in the page).
+    path: 'candidate-sync',
+    canActivate: [authGuard, requireAccess('Reporting')],
+    loadComponent: () => import('./features/candidate-sync/candidate-sync-page').then((m) => m.CandidateSyncPage),
+    title: 'Candidate data sync · SIDH',
+  },
+  {
     // Where a signed-in user lands when the role they hold may not use the section they opened.
     path: 'no-access',
     canActivate: [authGuard],
