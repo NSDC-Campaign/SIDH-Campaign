@@ -16,11 +16,17 @@ export class NsdcSyncService {
   }
 
   /**
-   * Queues a sync: of every state, or only of the given states (as offered in stateOptions). When one is already
-   * waiting or running, that one is returned.
+   * Queues a sync: of every state, or only of the given states (as offered in stateOptions); of every certificate, or
+   * only of those issued from fromDate to toDate (yyyy-MM-dd, both or neither). When one is already waiting or running,
+   * that one is returned.
    */
-  runNow(states: string[] = []): Observable<ApiResponse<{ runId: number; queued: boolean }>> {
-    return this.http.post<ApiResponse<{ runId: number; queued: boolean }>>(`${this.baseUrl}/run`, { states });
+  runNow(
+    states: string[] = [],
+    fromDate: string | null = null,
+    toDate: string | null = null,
+  ): Observable<ApiResponse<{ runId: number; queued: boolean }>> {
+    const body = fromDate && toDate ? { states, fromDate, toDate } : { states };
+    return this.http.post<ApiResponse<{ runId: number; queued: boolean }>>(`${this.baseUrl}/run`, body);
   }
 
   /** Turns the automatic (quarterly) sync on or off. Turning it off does not stop a sync that is already running. */

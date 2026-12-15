@@ -23,6 +23,14 @@ export interface NsdcSyncStatus {
   perState: NsdcStateRow[];
   /** NSDC calls made at the same time. */
   parallel: number;
+  /** Today in India (yyyy-MM-dd): the latest To date "Sync by date" accepts. */
+  todayIst: string;
+  /** Default From date of "Sync by date" (yyyy-MM-dd): the day the last complete full sync began; null if none has. */
+  defaultFromDate: string | null;
+  /** When the last complete full sync began; null if none has finished. */
+  lastFullSyncStartedUtc: string | null;
+  /** Longest "Sync by date" range, in months. */
+  maxDateRangeMonths: number;
 }
 
 /** One state on the sync page. "" is candidates whose state is blank or unknown. Counts and dates only. */
@@ -70,6 +78,9 @@ export interface NsdcSyncRun {
   error: string | null;
   /** The states synced; empty for a full sync. */
   states: string[];
+  /** Certificate issue dates of a "Sync by date" run (yyyy-MM-dd, inclusive); null for a run not limited by date. */
+  fromDate: string | null;
+  toDate: string | null;
   /** Parts of the run (one per scheme, or per scheme and state) and how many finished. */
   parts: number;
   partsDone: number;

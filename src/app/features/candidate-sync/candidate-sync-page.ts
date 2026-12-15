@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 import { AccessService } from '../../core/services/access.service';
 import { NsdcSyncService } from '../../core/services/nsdc-sync.service';
@@ -9,12 +9,13 @@ import { NsdcStateRow, NsdcSyncRun, NsdcSyncStatus } from '../../core/models/nsd
  * Candidate data sync. Once a quarter (only while a user has turned on "Automatic sync", which is off by default) and on
  * "Sync now", the API copies all certified candidates from NSDC into the
  * app's database (names and phone numbers encrypted), and campaigns read them from there. A permitted user can also
- * sync only some states. This page shows what is stored per state and when each state was last synced, the last runs
+ * sync only some states, or only the certificates issued in some dates ("Sync by date", by default since the last full
+ * sync; it adds and updates candidates but never marks anyone not seen). This page shows what is stored per state and when each state was last synced, the last runs
  * and their counts, and anything still to set up. Counts only: no names or numbers are shown.
  */
 @Component({
   selector: 'app-candidate-sync-page',
-  imports: [DatePipe, DecimalPipe, PortalNav],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, PortalNav],
   templateUrl: './candidate-sync-page.html',
 })
 export class CandidateSyncPage {
@@ -68,8 +69,10 @@ export class CandidateSyncPage {
 
   protected togglePicker(): void {
     this.pickerOpen.update((open) => !open);
+    if (this.pickerOpen()) this.datesOpen.set(false);
   }
 
+<<<<<<< Updated upstream
   /** The state whose row "Sync" link was just pressed, while its request is on its way. */
   protected readonly syncingState = signal<string | null>(null);
 
@@ -84,6 +87,62 @@ export class CandidateSyncPage {
       this.syncingState.set(null);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
+=======
+  /** Opens the picker with this state chosen (the "Sync" link of a row). */
+  protected pickState(state: string): void {
+    if (!this.isStateSelected(state)) this.toggleState(state);
+    this.datesOpen.set(false);
+    this.pickerOpen.set(true);
+>>>>>>> Stashed changes
+  }
+
+  // --- Sync by date: certificates issued in a date range ----------------------
+  protected readonly datesOpen = signal(false);
+  protected readonly fromDate = signal('');
+  protected readonly toDate = signal('');
+  /** 'all': every state; 'some': only the states chosen in the list. */
+  protected readonly dateStates = signal<'all' | 'some'>('all');
+
+  /** Opens the panel with the default range: since the last full sync (or the last 30 days if none has finished) to today. */
+  protected toggleDates(): void {
+    const open = !this.datesOpen();
+    this.datesOpen.set(open);
+    if (!open) return;
+    this.pickerOpen.set(false);
+    const s = this.status();
+    const today = s?.todayIst ?? new Date().toISOString().slice(0, 10);
+    this.toDate.set(today);
+    this.fromDate.set(s?.defaultFromDate ?? shiftDate(today, -30));
+    this.dateStates.set('all');
+  }
+
+  /** What is wrong with the chosen dates and states, mirroring the API's checks; null when they can be synced. */
+  protected readonly dateProblem = computed(() => {
+    const from = this.fromDate();
+    const to = this.toDate();
+    const s = this.status();
+    if (!from || !to) return 'Choose both a From date and a To date.';
+    if (from > to) return 'The From date must be on or before the To date.';
+    if (s && to > s.todayIst) return 'The To date cannot be later than today.';
+    const months = s?.maxDateRangeMonths ?? 12;
+    if (to > shiftDate(from, 0, months)) return `Choose at most ${months} months. For more, use Sync all states.`;
+    if (this.dateStates() === 'some' && this.selectedStates().length === 0) return 'Choose at least one state.';
+    return null;
+  });
+
+  protected syncByDate(): void {
+    if (this.starting() || this.dateProblem()) return;
+    const states = this.dateStates() === 'some' ? this.selectedStates() : [];
+    this.start(
+      states,
+      () => {
+        this.datesOpen.set(false);
+        this.selectedStates.set([]);
+        this.stateSearch.set('');
+      },
+      this.fromDate(),
+      this.toDate(),
+    );
   }
 
   protected syncStates(): void {
@@ -118,10 +177,14 @@ export class CandidateSyncPage {
     this.start([]);
   }
 
+<<<<<<< Updated upstream
   /** done: only when the sync was queued. always: after the answer, whatever it was. */
   private start(states: string[], done?: () => void, always?: () => void): void {
+=======
+  private start(states: string[], done?: () => void, fromDate: string | null = null, toDate: string | null = null): void {
+>>>>>>> Stashed changes
     this.starting.set(true);
-    this.api.runNow(states).subscribe({
+    this.api.runNow(states, fromDate, toDate).subscribe({
       next: (res) => {
         this.starting.set(false);
         if (res.data?.queued) done?.();
@@ -199,16 +262,43 @@ export class CandidateSyncPage {
     this.message.set({ text, error });
   }
 
-  /** How a run was started: "Scheduled", "Sync now", or the states it synced. */
+  /** How a run was started: "Scheduled", "Sync now", the states it synced, and its certificate dates. */
   protected how(r: NsdcSyncRun): string {
+    let states = '';
     if (r.states.length > 0) {
       const shown = r.states.slice(0, 3).join(', ');
-      return r.states.length > 3 ? `States: ${shown} +${r.states.length - 3}` : `States: ${shown}`;
+      states = r.states.length > 3 ? `States: ${shown} +${r.states.length - 3}` : `States: ${shown}`;
     }
+    if (r.fromDate && r.toDate) {
+      return `By date: ${dayText(r.fromDate)} – ${dayText(r.toDate)} · ${states || 'all states'}`;
+    }
+    if (states) return states;
     return r.trigger === 'Manual' ? 'Sync now (all states)' : 'Scheduled (all states)';
+  }
+
+  /** A yyyy-MM-dd date as "1 Dec 2026". */
+  protected day(iso: string | null): string {
+    return iso ? dayText(iso) : '';
   }
 
   protected stateLabel(row: NsdcStateRow): string {
     return row.state || 'State blank or unknown';
   }
+}
+
+/** A yyyy-MM-dd date moved by some days and months (months as C#'s AddMonths: the day is kept or cut to the month's end). */
+function shiftDate(iso: string, days = 0, months = 0): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const firstOfMonth = new Date(Date.UTC(y, m - 1 + months, 1));
+  const lastDay = new Date(Date.UTC(firstOfMonth.getUTCFullYear(), firstOfMonth.getUTCMonth() + 1, 0)).getUTCDate();
+  const dt = new Date(Date.UTC(firstOfMonth.getUTCFullYear(), firstOfMonth.getUTCMonth(), Math.min(d, lastDay)));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+
+/** A yyyy-MM-dd date as "1 Dec 2026", without time-zone shifts. */
+function dayText(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${d} ${months[m - 1]} ${y}`;
 }

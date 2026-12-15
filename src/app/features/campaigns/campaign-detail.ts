@@ -671,6 +671,7 @@ export class CampaignDetailPage {
     this.selectedRefs.set([]);
     this.selectedAll.set(false);
     this.resetProgress();
+    this.largeConfirmText.set('');
     this.executeOpen.set(true);
     // WhatsApp needs no template choice here: the server sends the gateway's
     // configured template (the gateway offers exactly one) with each candidate's link.
@@ -800,11 +801,21 @@ export class CampaignDetailPage {
 
   // --- Background sending (SMS) ---------------------------------------------
 
+  /** An SMS send to at least this many people needs the number typed in before it starts. */
+  protected readonly largeSendThreshold = 10000;
+  protected readonly largeConfirmText = signal('');
+  protected readonly needsLargeConfirm = computed(() => this.isSms() && this.sendCount() >= this.largeSendThreshold);
+  /** True when no typed confirmation is needed, or the typed number matches the count (commas and spaces ignored). */
+  protected readonly largeConfirmed = computed(
+    () => !this.needsLargeConfirm() || this.largeConfirmText().replace(/\D/g, '') === String(this.sendCount()),
+  );
+
   /**
    * Starts the background send with the dialog's choices: the ticked candidates, or everyone when none are ticked
    * (or "Select all"), plus the held-back candidates ticked back in.
    */
   private startSmsRun(): void {
+    if (!this.largeConfirmed()) return;
     const ticked = this.selectedRefs();
     const all = this.selectedAll() || ticked.length === 0;
     const includeAllPending = this.includeAllPending();
