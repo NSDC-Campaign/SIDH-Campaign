@@ -72,7 +72,6 @@ export class CandidateSyncPage {
     if (this.pickerOpen()) this.datesOpen.set(false);
   }
 
-<<<<<<< Updated upstream
   /** The state whose row "Sync" link was just pressed, while its request is on its way. */
   protected readonly syncingState = signal<string | null>(null);
 
@@ -83,17 +82,10 @@ export class CandidateSyncPage {
   protected syncOne(state: string): void {
     if (this.starting() || this.active()) return;
     this.syncingState.set(state);
-    this.start([state], undefined, () => {
+    this.start([state], undefined, null, null, () => {
       this.syncingState.set(null);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
-=======
-  /** Opens the picker with this state chosen (the "Sync" link of a row). */
-  protected pickState(state: string): void {
-    if (!this.isStateSelected(state)) this.toggleState(state);
-    this.datesOpen.set(false);
-    this.pickerOpen.set(true);
->>>>>>> Stashed changes
   }
 
   // --- Sync by date: certificates issued in a date range ----------------------
@@ -177,12 +169,17 @@ export class CandidateSyncPage {
     this.start([]);
   }
 
-<<<<<<< Updated upstream
-  /** done: only when the sync was queued. always: after the answer, whatever it was. */
-  private start(states: string[], done?: () => void, always?: () => void): void {
-=======
-  private start(states: string[], done?: () => void, fromDate: string | null = null, toDate: string | null = null): void {
->>>>>>> Stashed changes
+  /**
+   * done: only when the sync was queued. fromDate/toDate: certificate dates for a sync by date (null otherwise).
+   * always: after the answer, whatever it was.
+   */
+  private start(
+    states: string[],
+    done?: () => void,
+    fromDate: string | null = null,
+    toDate: string | null = null,
+    always?: () => void,
+  ): void {
     this.starting.set(true);
     this.api.runNow(states, fromDate, toDate).subscribe({
       next: (res) => {
