@@ -104,6 +104,12 @@ export const routes: Routes = [
     title: 'Form · SIDH',
   },
   {
+    // The same form from the short link sent in SMS: nsdcpmkvy4.in/f/<12-character code>.
+    path: 'f/:token',
+    loadComponent: () => import('./features/form/form-render-page').then((m) => m.FormRenderPage),
+    title: 'Form · SIDH',
+  },
+  {
     path: '',
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },

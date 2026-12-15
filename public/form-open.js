@@ -6,7 +6,8 @@
 // Keep the API address in step with src/environments.
 (function () {
   try {
-    var match = /^\/form\/([^\/?#]+)/.exec(window.location.pathname);
+    // /form/<code>, or the short link sent in SMS: /f/<code>.
+    var match = /^\/(?:form|f)\/([^\/?#]+)/.exec(window.location.pathname);
     if (!match) {
       return;
     }
