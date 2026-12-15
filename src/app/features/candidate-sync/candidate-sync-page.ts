@@ -70,10 +70,20 @@ export class CandidateSyncPage {
     this.pickerOpen.update((open) => !open);
   }
 
-  /** Opens the picker with this state chosen (the "Sync" link of a row). */
-  protected pickState(state: string): void {
-    if (!this.isStateSelected(state)) this.toggleState(state);
-    this.pickerOpen.set(true);
+  /** The state whose row "Sync" link was just pressed, while its request is on its way. */
+  protected readonly syncingState = signal<string | null>(null);
+
+  /**
+   * The "Sync" link of a row: syncs that one state at once. The result message sits at the top of the page,
+   * far above the table, so the page scrolls up to it.
+   */
+  protected syncOne(state: string): void {
+    if (this.starting() || this.active()) return;
+    this.syncingState.set(state);
+    this.start([state], undefined, () => {
+      this.syncingState.set(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
 
   protected syncStates(): void {
@@ -108,7 +118,8 @@ export class CandidateSyncPage {
     this.start([]);
   }
 
-  private start(states: string[], done?: () => void): void {
+  /** done: only when the sync was queued. always: after the answer, whatever it was. */
+  private start(states: string[], done?: () => void, always?: () => void): void {
     this.starting.set(true);
     this.api.runNow(states).subscribe({
       next: (res) => {
@@ -116,10 +127,12 @@ export class CandidateSyncPage {
         if (res.data?.queued) done?.();
         this.flash(res.message || 'Sync queued.', false);
         this.load(true);
+        always?.();
       },
       error: (err) => {
         this.starting.set(false);
         this.flash(err?.error?.message || 'Could not start the sync.', true);
+        always?.();
       },
     });
   }

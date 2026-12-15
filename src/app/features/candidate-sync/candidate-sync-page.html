@@ -235,8 +235,14 @@
                 @if (canStart()) {
                   <td class="text-end">
                     @if (row.state) {
-                      <button type="button" class="btn btn-link btn-sm p-0" (click)="pickState(row.state)"
-                        [disabled]="isStateSelected(row.state) && pickerOpen()">Sync</button>
+                      <button type="button" class="btn btn-link btn-sm p-0 text-nowrap" (click)="syncOne(row.state)"
+                        [disabled]="starting() || active() || s.missingSettings.length > 0"
+                        [title]="active() ? 'A sync is already in progress' : 'Sync ' + row.state + ' now'">
+                        @if (syncingState() === row.state) {
+                          <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Sync
+                      </button>
                     }
                   </td>
                 }
