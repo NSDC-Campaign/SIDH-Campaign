@@ -10,8 +10,14 @@ export interface NsdcSyncStatus {
   /** The on-screen "Automatic sync" switch; off by default. When off, only a user starts a sync. */
   autoSyncEnabled: boolean;
   autoSyncSinceUtc: string | null;
-  /** The next scheduled sync, when the schedule and automatic sync are on. */
+  /** The next half-yearly full sync, when the schedule and automatic sync are on. */
   nextScheduledUtc: string | null;
+  /** The nightly sync of the previous day's certificates is set up on the server. */
+  dailyEnabled: boolean;
+  /** Indian time (HH:mm) of the daily sync. */
+  dailyAtIst: string;
+  /** The next daily sync, when it and automatic sync are on. */
+  nextDailyUtc: string | null;
   rows: number;
   candidates: number;
   notSeen: number;
@@ -60,7 +66,7 @@ export interface NsdcSchemeCount {
 export interface NsdcSyncRun {
   id: number;
   status: 'Queued' | 'Running' | 'Succeeded' | 'Failed' | string;
-  trigger: 'Schedule' | 'Manual' | string;
+  trigger: 'Schedule' | 'Daily' | 'Manual' | string;
   schemes: string | null;
   createdAt: string;
   startedAt: string | null;

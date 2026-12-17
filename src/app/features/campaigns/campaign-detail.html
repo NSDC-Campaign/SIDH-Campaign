@@ -393,6 +393,11 @@
       </div>
     </div>
 
+    <!-- Skipped candidates: SMS and the dialer for now. -->
+    @if (d.channel === 'SMS' || d.channel === 'AgentAssisted') {
+      <app-campaign-skipped [campaignId]="campaignId" [version]="skippedVersion()" />
+    }
+
     <!-- Dialer upload history (not applicable to WhatsApp: nothing is uploaded) -->
     @if (!isWhatsApp()) {
     <div class="card shadow-sm mt-4">

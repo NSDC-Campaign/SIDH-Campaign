@@ -374,6 +374,7 @@ export class AnalyticsPage {
       channelEngagement: d.channels.some((c) => c.targeted > 0),
       deliveryFunnel: d.deliveryFunnels.length > 0,
       callOutcomes: d.callOutcomes.length > 0,
+      skipped: (d.skipped ?? []).length > 0,
       agentCalling: !!d.agentCalling && d.agentCalling.totalCalls + d.agentCalling.pending > 0,
       agents: d.agents.length > 0,
     };
@@ -385,7 +386,7 @@ export class AnalyticsPage {
       { key: 'overview', label: 'Overview', icon: 'bi-grid-1x2', visible: !!s && (s.performance || s.funnel || s.statuses || s.topCampaigns || s.responseTrend || s.heatmap) },
       { key: 'states', label: 'States', icon: 'bi-geo-alt', visible: !!s && (s.campaignsByState || s.targetedByState || s.rateByState) },
       { key: 'map', label: 'Map', icon: 'bi-map', visible: !!s && s.map },
-      { key: 'channels', label: 'Channels', icon: 'bi-broadcast', visible: !!s && (s.channelShare || s.channelRate || s.deliveryFunnel) },
+      { key: 'channels', label: 'Channels', icon: 'bi-broadcast', visible: !!s && (s.channelShare || s.channelRate || s.deliveryFunnel || s.skipped) },
       { key: 'calls', label: 'IVR & agent calls', icon: 'bi-telephone', visible: !!s && (s.callOutcomes || s.agentCalling || s.agents) },
     ];
     return list.filter((t) => t.visible);
@@ -481,6 +482,7 @@ export class AnalyticsPage {
 
   // Calls
   protected readonly callOutcomesOpt = computed(() => charts.callOutcomesOption(this.tokens(), this.data()?.callOutcomes ?? []));
+  protected readonly skippedOpt = computed(() => charts.skippedOption(this.tokens(), this.data()?.skipped ?? []));
   protected readonly agentCallingOpt = computed(() => {
     const a = this.data()?.agentCalling;
     return a ? charts.agentCallingOption(this.tokens(), a) : {};

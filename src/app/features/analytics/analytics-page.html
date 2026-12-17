@@ -448,6 +448,17 @@
                       </div>
                     </div>
                   }
+                  @if (s.skipped) {
+                    <div class="col-12 col-md-6 col-xl-4">
+                      <div class="glass chart-card h-100">
+                        <div class="chart-head"><div>
+                          <h2 class="chart-title">Skipped candidates</h2>
+                          <p class="chart-sub">SMS and agent calls: meant to be contacted but not, by reason (not reached since)</p>
+                        </div></div>
+                        <app-echart [options]="skippedOpt()" height="300px" label="Skipped candidates" />
+                      </div>
+                    </div>
+                  }
                 </div>
               }
 

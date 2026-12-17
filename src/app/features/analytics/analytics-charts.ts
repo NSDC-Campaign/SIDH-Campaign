@@ -314,6 +314,19 @@ export function callOutcomesOption(t: ChartTokens, outcomes: AnalyticsNamedCount
   return donutOption(t, outcomes.map((o) => ({ name: o.label, value: o.value, colour: CALL_COLOURS[o.label] })), 'CALLS');
 }
 
+const SKIP_COLOURS: Record<string, string> = {
+  'No valid mobile number': '#94a3b8',
+  'Asked not to be contacted': '#8b5cf6',
+  'Number flagged as wrong': '#e5780b',
+  'Did not answer an earlier campaign': '#00b8d9',
+  'Sending failed': '#ec1f00',
+  'Not sent (other reason)': '#f5b800',
+};
+
+export function skippedOption(t: ChartTokens, reasons: AnalyticsNamedCount[]): EChartsOption {
+  return donutOption(t, reasons.map((r) => ({ name: r.label, value: r.value, colour: SKIP_COLOURS[r.label] })), 'SKIPPED');
+}
+
 export function channelShareOption(t: ChartTokens, channels: AnalyticsChannelRow[]): EChartsOption {
   return donutOption(
     t,

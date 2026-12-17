@@ -38,10 +38,11 @@ import { baseOption, categoryAxis, full, readChartTokens, valueAxis, OUTCOME_COL
 import { ThemeService } from '../../core/services/theme.service';
 import type { EChartsOption } from 'echarts';
 import { AudienceReview } from './audience-review/audience-review';
+import { CampaignSkipped } from './campaign-skipped/campaign-skipped';
 
 @Component({
   selector: 'app-campaign-detail',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, PolarChart, EChart],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, PolarChart, EChart, CampaignSkipped],
   templateUrl: './campaign-detail.html',
   styleUrl: './campaign-detail.scss',
 })
@@ -67,6 +68,8 @@ export class CampaignDetailPage {
   protected readonly recipients = signal<PagedResult<CampaignRecipient> | null>(null);
   protected readonly recipientsQuery: CampaignRecipientQuery = { page: 1, pageSize: 10, search: '', deliveryStatus: '' };
   protected readonly recipientsLoading = signal(false);
+  /** Bumped after a send or push so the Skipped candidates card reloads. */
+  protected readonly skippedVersion = signal(0);
 
   // Bulk execution
   protected readonly candidateCount = signal<number | null>(null);
@@ -253,6 +256,7 @@ export class CampaignDetailPage {
     this.loadRecipients();
     this.loadUploads();
     this.loadCampaignAnalytics();
+    this.skippedVersion.update((v) => v + 1);
   }
 
   /**
@@ -447,6 +451,7 @@ export class CampaignDetailPage {
       this.pushPickerOpen.set(false);
       this.loadUploads();
       this.loadRecipients();
+      this.skippedVersion.update((v) => v + 1);
     }
   }
 

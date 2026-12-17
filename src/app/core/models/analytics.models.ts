@@ -154,6 +154,8 @@ export interface AnalyticsDashboard {
   campaignStatuses: AnalyticsNamedCount[];
   topCampaigns: AnalyticsCampaignRow[];
   callOutcomes: AnalyticsNamedCount[];
+  /** Candidates the campaigns in view meant to contact (SMS, dialer) but did not, by reason. */
+  skipped: AnalyticsNamedCount[];
   agentCalling: AnalyticsAgentCalling | null;
   agents: AnalyticsAgentRow[];
   stateOptions: AnalyticsOption[];

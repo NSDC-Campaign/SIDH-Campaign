@@ -5,8 +5,8 @@
     <div>
       <h1 class="page-title mb-1">Candidate data sync</h1>
       <p class="text-muted mb-0">
-        Whenever you press Sync all states (and once a quarter, if automatic sync is turned on), the app copies all certified candidates from NSDC into its own
-        database, and campaigns use that copy. Names and phone numbers are stored encrypted. Candidates NSDC no longer returns are marked
+        Whenever you press Sync all states (and on 1 January and 1 July, if automatic sync is turned on), the app copies all certified candidates from NSDC into its own
+        database, and campaigns use that copy. With automatic sync on, it also fetches every night the certificates issued the day before. Names and phone numbers are stored encrypted. Candidates NSDC no longer returns are marked
         <strong>not seen</strong>, never deleted. Sync states fetches only the states you choose. Sync by date fetches only the
         certificates issued in the dates you choose (new candidates since the last full sync); it never marks anyone not seen.
         Only counts are shown here.
@@ -201,7 +201,7 @@
             <div class="d-flex justify-content-between align-items-start gap-2">
               <div class="text-muted small">Automatic sync</div>
               @if (canStart() && s.scheduleEnabled) {
-                <div class="form-check form-switch m-0" title="Turn the quarterly sync on or off">
+                <div class="form-check form-switch m-0" title="Turn the daily and half-yearly syncs on or off">
                   <input class="form-check-input" type="checkbox" role="switch" id="autoSyncSwitch"
                     aria-label="Automatic sync" [checked]="s.autoSyncEnabled" [disabled]="savingAuto()"
                     (change)="toggleAutoSync($event)" />
@@ -212,11 +212,19 @@
               <div class="fs-6 fw-semibold">Off</div>
               <div class="text-muted small">Blocked in the server settings · {{ s.schemes || 'no scheme' }}</div>
             } @else if (s.autoSyncEnabled) {
-              <div class="fs-6 fw-semibold text-success">On · {{ s.scheduleText }} (India time)</div>
-              <div class="text-muted small">Next: {{ s.nextScheduledUtc | date: 'd MMM y, h:mm a' }} · {{ s.schemes || 'no scheme' }}</div>
+              <div class="fs-6 fw-semibold text-success">On</div>
+              @if (s.dailyEnabled) {
+                <div class="text-muted small">Daily at {{ s.dailyAtIst }}, yesterday's certificates · next {{ s.nextDailyUtc | date: 'd MMM, h:mm a' }}</div>
+              }
+              <div class="text-muted small">Full sync {{ s.scheduleText }} · next {{ s.nextScheduledUtc | date: 'd MMM y' }}</div>
+              <div class="text-muted small">India time · {{ s.schemes || 'no scheme' }}</div>
             } @else {
               <div class="fs-6 fw-semibold">Off</div>
-              <div class="text-muted small">Only the sync buttons start a sync. Turn on to sync {{ s.scheduleText }} (India time).</div>
+              <div class="text-muted small">
+                Only the sync buttons start a sync. Turn on to sync
+                @if (s.dailyEnabled) { daily at {{ s.dailyAtIst }} and }
+                fully on {{ s.scheduleText }} (India time).
+              </div>
             }
           </div>
         </div>

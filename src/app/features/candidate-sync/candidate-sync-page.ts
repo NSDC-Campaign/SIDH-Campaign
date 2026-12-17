@@ -6,9 +6,10 @@ import { NsdcSyncService } from '../../core/services/nsdc-sync.service';
 import { NsdcStateRow, NsdcSyncRun, NsdcSyncStatus } from '../../core/models/nsdc-sync.models';
 
 /**
- * Candidate data sync. Once a quarter (only while a user has turned on "Automatic sync", which is off by default) and on
- * "Sync now", the API copies all certified candidates from NSDC into the
- * app's database (names and phone numbers encrypted), and campaigns read them from there. A permitted user can also
+ * Candidate data sync. Twice a year (1 January and 1 July) and on "Sync all states", the API copies all certified candidates from NSDC into the
+ * app's database (names and phone numbers encrypted), and campaigns read them from there. Every night at 02:00 it also
+ * fetches the certificates issued the day before. Both automatic syncs run only while a user has turned on "Automatic
+ * sync" (off by default). A permitted user can also
  * sync only some states, or only the certificates issued in some dates ("Sync by date", by default since the last full
  * sync; it adds and updates candidates but never marks anyone not seen). This page shows what is stored per state and when each state was last synced, the last runs
  * and their counts, and anything still to set up. Counts only: no names or numbers are shown.
@@ -266,11 +267,14 @@ export class CandidateSyncPage {
       const shown = r.states.slice(0, 3).join(', ');
       states = r.states.length > 3 ? `States: ${shown} +${r.states.length - 3}` : `States: ${shown}`;
     }
+    if (r.trigger === 'Daily' && r.fromDate) {
+      return `Daily (automatic): ${dayText(r.fromDate)} · all states`;
+    }
     if (r.fromDate && r.toDate) {
       return `By date: ${dayText(r.fromDate)} – ${dayText(r.toDate)} · ${states || 'all states'}`;
     }
     if (states) return states;
-    return r.trigger === 'Manual' ? 'Sync now (all states)' : 'Scheduled (all states)';
+    return r.trigger === 'Manual' ? 'Sync now (all states)' : 'Half-yearly full sync (all states)';
   }
 
   /** A yyyy-MM-dd date as "1 Dec 2026". */
