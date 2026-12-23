@@ -47,6 +47,7 @@ export interface SmsTemplate {
 /** An approved template on Tata Tele's own list: one text in one language. */
 export interface TataSmsTemplate {
   templateId: number;
+  /** From the end of the template's name ("-Hin"), not from Tata; empty when the name gives none. */
   language: string;
   name: string;
   text: string;

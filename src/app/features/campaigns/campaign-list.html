@@ -329,9 +329,9 @@
                             <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>There is no approved Tata Tele template in {{ tab.name }}.
                             Remove {{ targetBy() === 'state' ? 'the ' + tab.name + ' states' : tab.name }} to save this campaign.
                           </div>
-                          @for (t of tab.unusable; track t.templateId) {
-                            <div class="small text-muted mt-2">“{{ t.name }}” cannot be used: {{ t.problem }}.</div>
-                          }
+                        }
+                        @for (t of tab.unusable; track t.dltTemplateId) {
+                          <div class="small text-muted mt-2">“{{ t.name }}” cannot be used: {{ t.problem }}.</div>
                         }
                       }
                     </div>
@@ -345,6 +345,9 @@
                   <div class="form-text text-warning-emphasis">{{ reason }}</div>
                 } @else if (smsTabs().length > 1) {
                   <div class="form-text">Each candidate gets one SMS, in one of these languages.</div>
+                }
+                @for (t of smsWithoutLanguage(); track t.dltTemplateId) {
+                  <div class="form-text text-warning-emphasis">“{{ t.name }}” cannot be used: {{ t.problem }}. Rename it on the Tata Tele portal.</div>
                 }
               </div>
             }

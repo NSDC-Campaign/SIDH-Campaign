@@ -179,6 +179,9 @@ export class CampaignList {
       .sort((a, b) => a.name.localeCompare(b.name));
   });
 
+  /** Tata Tele's templates whose name does not end in a language; they belong to no tab. */
+  protected readonly smsWithoutLanguage = computed(() => (this.smsList()?.templates ?? []).filter((t) => !t.language));
+
   /** The tab on screen: the one chosen, else the first. */
   protected readonly smsTab = computed<SmsTab | null>(() => this.smsTabs().find((t) => t.code === this.smsTabCode()) ?? this.smsTabs()[0] ?? null);
 
