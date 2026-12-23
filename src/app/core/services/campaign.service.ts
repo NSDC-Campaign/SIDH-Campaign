@@ -11,6 +11,8 @@ import {
   CampaignExecutionResult,
   CampaignHistoryEntry,
   CampaignRun,
+  CampaignSmsCheck,
+  CampaignSmsCount,
   CampaignQuery,
   CampaignRecipient,
   CampaignRecipientQuery,
@@ -86,6 +88,26 @@ export class CampaignService {
 
   changeRun(id: number, runId: number, action: 'pause' | 'resume' | 'stop'): Observable<ApiResponse<CampaignRun>> {
     return this.http.post<ApiResponse<CampaignRun>>(`${this.baseUrl}/${id}/runs/${runId}/${action}`, {});
+  }
+
+  /** How many people the same request would send to in each language. Sends nothing. */
+  countSms(id: number, request: ExecuteCampaignRequest): Observable<ApiResponse<CampaignSmsCount>> {
+    return this.http.post<ApiResponse<CampaignSmsCount>>(`${this.baseUrl}/${id}/sms-count`, request);
+  }
+
+  /** What an SMS campaign will send (the message in each language) and anything that stops it. Sends nothing. */
+  checkSms(id: number): Observable<ApiResponse<CampaignSmsCheck>> {
+    return this.http.get<ApiResponse<CampaignSmsCheck>>(`${this.baseUrl}/${id}/sms-check`);
+  }
+
+  /** Sends the campaign's own SMS, in one of its languages, to one number, which is not saved. */
+  sendTestSms(id: number, mobileNumber: string, language: string): Observable<ApiResponse<string>> {
+    return this.http.post<ApiResponse<string>>(`${this.baseUrl}/${id}/test-sms`, { mobileNumber, language });
+  }
+
+  /** The operator's answer for a file with no clear answer, after checking the Tata Tele portal. */
+  resolveSmsFile(id: number, runId: number, fileId: number, wasSent: boolean): Observable<ApiResponse<string>> {
+    return this.http.post<ApiResponse<string>>(`${this.baseUrl}/${id}/runs/${runId}/files/${fileId}/resolve`, { wasSent });
   }
 
   /** Generates encoded per-candidate form links without sending anything. */

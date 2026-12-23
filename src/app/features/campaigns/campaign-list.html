@@ -242,7 +242,14 @@
                   }
                 </div>
               </div>
-              <div class="form-text">Only candidates in these states receive messages (leave empty for all).</div>
+              <div class="form-text">
+                @if (isSms()) {
+                  Only candidates in these states receive messages. Each gets the SMS in their preferred language if it has a tab in
+                  the preview, otherwise in their state's language.
+                } @else {
+                  Only candidates in these states receive messages (leave empty for all).
+                }
+              </div>
               } @else {
               <div class="border rounded p-2 state-picker">
                 @if (selectedLanguageCodes().length > 0) {
@@ -272,11 +279,75 @@
                 </div>
               </div>
               <div class="form-text">
-                Only candidates who speak these languages receive messages, in any state (leave empty for all). A candidate's
+                Only candidates who speak these languages receive messages, in any state{{ isSms() ? '' : ' (leave empty for all)' }}. A candidate's
                 language is their preferred language from the candidate data, otherwise their state's language.
               </div>
               }
             </div>
+
+            <!-- SMS: what each language gets, one tab per language ticked (or language of the ticked states) -->
+            @if (isSms()) {
+              <div class="col-md-6">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2 sms-preview-head">
+                  <span class="form-label mb-0" id="smspreviewlabel">SMS preview <span class="text-danger">*</span></span>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadSmsTemplates(true)" [disabled]="smsListLoading()"
+                    title="Reload the templates from Tata Tele" aria-label="Reload the templates from Tata Tele">
+                    <i class="bi bi-arrow-clockwise" [class.spin]="smsListLoading()" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <div class="border rounded sms-preview">
+                  @if (smsTab(); as tab) {
+                    <div class="sms-tabs" role="tablist" aria-labelledby="smspreviewlabel">
+                      @for (t of smsTabs(); track t.code) {
+                        <button type="button" role="tab" class="sms-tab" [class.active]="t.code === tab.code" [attr.aria-selected]="t.code === tab.code"
+                          (click)="showSmsTab(t.code)">
+                          {{ t.name }}
+                          @if (!t.picked && !smsListLoading()) {
+                            <i class="bi bi-exclamation-triangle-fill text-warning ms-1" title="Needs a template" aria-label="Needs a template"></i>
+                          }
+                        </button>
+                      }
+                    </div>
+                    <div class="p-3" role="tabpanel">
+                      @if (smsListLoading() && !tab.picked) {
+                        <div class="small text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading templates from Tata Tele…</div>
+                      } @else {
+                        @if (tab.usable.length > 1) {
+                          <label class="form-label small mb-1" for="csmspick">Tata Tele has {{ tab.usable.length }} templates in {{ tab.name }}. Choose one:</label>
+                          <select id="csmspick" class="form-select form-select-sm mb-3" (change)="pickSmsTemplate(tab.code, +$any($event.target).value)">
+                            <option value="" disabled [selected]="!tab.picked">— Select a template —</option>
+                            @for (t of tab.usable; track t.templateId) {
+                              <option [value]="t.templateId" [selected]="t.templateId === tab.picked?.templateId">{{ t.name }}</option>
+                            }
+                          </select>
+                        }
+                        @if (tab.picked; as t) {
+                          @if (tab.usable.length === 1) { <div class="fw-semibold mb-2">{{ t.name }}</div> }
+                          <div class="sms-bubble" [attr.lang]="tab.code">{{ smsText(t) }}</div>
+                        } @else if (tab.usable.length === 0) {
+                          <div class="small text-warning-emphasis">
+                            <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>There is no approved Tata Tele template in {{ tab.name }}.
+                            Remove {{ targetBy() === 'state' ? 'the ' + tab.name + ' states' : tab.name }} to save this campaign.
+                          </div>
+                          @for (t of tab.unusable; track t.templateId) {
+                            <div class="small text-muted mt-2">“{{ t.name }}” cannot be used: {{ t.problem }}.</div>
+                          }
+                        }
+                      }
+                    </div>
+                  } @else {
+                    <div class="p-3 small text-muted">
+                      Choose a {{ targetBy() === 'state' ? 'state' : 'language' }} on the left to see its SMS here.
+                    </div>
+                  }
+                </div>
+                @if (smsList()?.reason; as reason) {
+                  <div class="form-text text-warning-emphasis">{{ reason }}</div>
+                } @else if (smsTabs().length > 1) {
+                  <div class="form-text">Each candidate gets one SMS, in one of these languages.</div>
+                }
+              </div>
+            }
 
             <div class="col-12 d-flex gap-2">
               <button type="submit" class="btn btn-success" [disabled]="saving()">

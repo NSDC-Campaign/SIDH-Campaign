@@ -1,5 +1,5 @@
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -17,6 +17,11 @@ import {
   CampaignExecutionResult,
   CampaignRecipient,
   CampaignRun,
+  CampaignSmsCheck,
+  CampaignSmsCount,
+  CampaignSmsMessage,
+  ExecuteCampaignRequest,
+  CampaignSmsFile,
   CampaignPushPreview,
   CampaignRecipientQuery,
   GeneratedFormLink,
@@ -42,7 +47,7 @@ import { CampaignSkipped } from './campaign-skipped/campaign-skipped';
 
 @Component({
   selector: 'app-campaign-detail',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, PolarChart, EChart, CampaignSkipped],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, PolarChart, EChart, CampaignSkipped],
   templateUrl: './campaign-detail.html',
   styleUrl: './campaign-detail.scss',
 })
@@ -556,8 +561,19 @@ export class CampaignDetailPage {
   protected readonly execRemaining = computed(() => Math.max(0, this.execTotal() - this.execProcessed()));
 
   protected readonly statusChart = computed<ChartPoint[]>(() =>
-    (this.dashboard()?.recipientsByStatus ?? []).map((s) => ({ label: s.label, value: s.value })),
+    (this.dashboard()?.recipientsByStatus ?? []).map((s) => ({ label: this.statusLabel(s.label), value: s.value })),
   );
+
+  /** SMS has no delivery report, so "Sent" only means the gateway took it: shown as "Submitted". */
+  protected statusLabel(status: string | null): string {
+    return this.isSms() && status === 'Sent' ? 'Submitted' : status || '—';
+  }
+
+  /** "12.5%" of the people the SMS was submitted for. */
+  protected ofSubmitted(count: number | undefined): string {
+    const base = this.dashboard()?.submittedCount ?? 0;
+    return base > 0 ? `${Math.round(((count ?? 0) / base) * 1000) / 10}% of submitted` : '';
+  }
 
   /**
    * Agents' dialer calls by the disposition they chose. Red: the number is wrong (those candidates are flagged
@@ -664,7 +680,7 @@ export class CampaignDetailPage {
 
   protected openExecute(): void {
     if (this.smsNeedsTemplate()) {
-      this.flash('This SMS campaign has no template. Add one from the Campaigns list (Edit) first.', true);
+      this.flash('This SMS campaign has no template. Choose one with Edit on the Campaigns list, or create a new campaign if this one has already been started.', true);
       return;
     }
     this.execResult.set(null);
@@ -678,6 +694,7 @@ export class CampaignDetailPage {
     this.resetProgress();
     this.largeConfirmText.set('');
     this.executeOpen.set(true);
+    if (this.isSms()) this.loadSmsCheck();
     // WhatsApp needs no template choice here: the server sends the gateway's
     // configured template (the gateway offers exactly one) with each candidate's link.
 
@@ -718,8 +735,10 @@ export class CampaignDetailPage {
     const channel = this.dashboard()?.channel ?? '';
 
     // SMS: one call starts the background send of the whole audience; the server applies the same rules as the review.
+    // Asked once more first, with the message and the number of people: a file cannot be stopped after it is uploaded.
     if (this.isSms()) {
-      this.startSmsRun();
+      if (this.smsConfirming()) this.startSmsRun();
+      else this.confirmSms();
       return;
     }
 
@@ -806,6 +825,139 @@ export class CampaignDetailPage {
 
   // --- Background sending (SMS) ---------------------------------------------
 
+  /** The message this campaign sends and anything that stops it; loaded when the dialog opens. */
+  protected readonly smsCheck = signal<CampaignSmsCheck | null>(null);
+  protected readonly smsCheckLoading = signal(false);
+  /** The dialog's second step: the final confirmation. */
+  protected readonly smsConfirming = signal(false);
+  protected readonly testNumber = signal('');
+  protected readonly testBusy = signal(false);
+  protected readonly testResult = signal<{ ok: boolean; text: string } | null>(null);
+
+  /** People and files per language, asked for when the confirmation opens. */
+  protected readonly smsCount = signal<CampaignSmsCount | null>(null);
+  protected readonly smsCountLoading = signal(false);
+  private readonly smsLanguage = signal<string | null>(null);
+  /** The language tab on screen. */
+  protected readonly smsMessage = computed<CampaignSmsMessage | null>(() => {
+    const messages = this.smsCheck()?.messages ?? [];
+    return messages.find((m) => m.language === this.smsLanguage()) ?? messages[0] ?? null;
+  });
+  /** Languages a test SMS went out in from this window. */
+  private readonly testedLanguages = signal<string[]>([]);
+  protected readonly untestedLanguages = computed(() =>
+    (this.smsCheck()?.messages ?? []).filter((m) => !this.testedLanguages().includes(m.language)).map((m) => m.languageName).join(', '),
+  );
+
+  protected showSmsLanguage(code: string): void {
+    this.smsLanguage.set(code);
+    this.testResult.set(null);
+  }
+
+  /** The final confirmation, with how many people get each language. */
+  private confirmSms(): void {
+    if (this.smsCountLoading()) return;
+    if (!this.smsCheck()?.byFile) {
+      this.smsConfirming.set(true);
+      return;
+    }
+    this.execError.set(null);
+    this.smsCountLoading.set(true);
+    const failed = (message?: string) => {
+      this.smsCountLoading.set(false);
+      this.execError.set(message || 'The people could not be counted. Please try again.');
+    };
+    this.api.countSms(this.campaignId, this.smsRequest()).subscribe({
+      next: (res) => {
+        if (!res.success || !res.data) return failed(res.message);
+        this.smsCountLoading.set(false);
+        this.smsCount.set(res.data);
+        this.smsConfirming.set(true);
+      },
+      error: (err) => failed(err?.error?.message),
+    });
+  }
+
+  private loadSmsCheck(): void {
+    this.smsConfirming.set(false);
+    this.testNumber.set('');
+    this.testResult.set(null);
+    this.testedLanguages.set([]);
+    this.smsLanguage.set(null);
+    this.smsCount.set(null);
+    this.smsCheck.set(null);
+    this.smsCheckLoading.set(true);
+    const failed = (message?: string) => {
+      this.smsCheckLoading.set(false);
+      this.execError.set(message || 'The SMS could not be checked. Close this window and try again.');
+    };
+    this.api.checkSms(this.campaignId).subscribe({
+      next: (res) => {
+        if (!res.success || !res.data) return failed(res.message);
+        this.smsCheckLoading.set(false);
+        this.smsCheck.set(res.data);
+      },
+      error: (err) => failed(err?.error?.message),
+    });
+  }
+
+  protected sendTest(): void {
+    const number = this.testNumber().trim();
+    const message = this.smsMessage();
+    if (!number || !message || this.testBusy()) return;
+    this.testBusy.set(true);
+    this.testResult.set(null);
+    this.api.sendTestSms(this.campaignId, number, message.language).subscribe({
+      next: (res) => {
+        this.testBusy.set(false);
+        if (res.success) this.testedLanguages.update((l) => [...l, message.language]);
+        this.testResult.set({ ok: res.success, text: res.message || (res.success ? 'Test SMS sent.' : 'The test SMS was not sent.') });
+      },
+      error: (err) => {
+        this.testBusy.set(false);
+        this.testResult.set({ ok: false, text: err?.error?.message || 'The test SMS was not sent.' });
+      },
+    });
+  }
+
+  /** The operator checked an unconfirmed file on the Tata Tele portal. */
+  protected resolveFile(file: CampaignSmsFile, wasSent: boolean): void {
+    const r = this.run();
+    if (!r) return;
+    const people = file.peopleCount.toLocaleString('en-IN');
+    const goesOn = r.status === 'Halted' ? ' Sending then carries on by itself.' : '';
+    const question = wasSent
+      ? `Does the Tata Tele portal show file ${file.fileNumber}? Its ${people} people are marked as sent and will not be sent to again.${goesOn}`
+      : `Are you sure file ${file.fileNumber} is NOT on the Tata Tele portal? If it was sent after all, its ${people} people get the SMS twice.${goesOn}`;
+    if (!confirm(question)) return;
+    this.runBusy.set(true);
+    this.api.resolveSmsFile(this.campaignId, r.runId, file.fileId, wasSent).subscribe({
+      next: (res) => {
+        this.runBusy.set(false);
+        this.flash(res.message || 'Done.', !res.success);
+        this.loadRun();
+        this.refreshPage();
+      },
+      error: (err) => {
+        this.runBusy.set(false);
+        this.flash(err?.error?.message || 'That did not work. Please try again.', true);
+        this.loadRun();
+      },
+    });
+  }
+
+  /** An upload with no clear answer: Resume waits until the operator has said whether it was sent. */
+  protected readonly hasUnconfirmedFile = computed(() => this.run()?.files?.some((f) => f.status === 'Unconfirmed') ?? false);
+
+  protected fileClass(status: string): string {
+    switch (status) {
+      case 'Submitted': return 'text-bg-success';
+      case 'Unconfirmed': return 'text-bg-warning';
+      case 'Failed': return 'text-bg-danger';
+      default: return 'text-bg-primary';
+    }
+  }
+
   /** An SMS send to at least this many people needs the number typed in before it starts. */
   protected readonly largeSendThreshold = 10000;
   protected readonly largeConfirmText = signal('');
@@ -819,27 +971,33 @@ export class CampaignDetailPage {
    * Starts the background send with the dialog's choices: the ticked candidates, or everyone when none are ticked
    * (or "Select all"), plus the held-back candidates ticked back in.
    */
-  private startSmsRun(): void {
-    if (!this.largeConfirmed()) return;
+  /** Who the send goes to, as ticked in the window. */
+  private smsRequest(): ExecuteCampaignRequest {
     const ticked = this.selectedRefs();
     const all = this.selectedAll() || ticked.length === 0;
     const includeAllPending = this.includeAllPending();
-    this.execError.set(null);
-    this.executing.set(true);
-    this.api.startRun(this.campaignId, {
+    return {
       selectAll: all,
       referenceIds: all ? [] : ticked,
       includePendingReferenceIds: includeAllPending ? [] : [...this.includedPendingRefs()],
       includeAllPending,
       includeAlreadyPushedReferenceIds: [...this.repushRefs()],
       includeWrongNumberReferenceIds: [...this.wrongNumberRefs()],
-    }).subscribe({
+    };
+  }
+
+  private startSmsRun(): void {
+    if (!this.largeConfirmed()) return;
+    this.execError.set(null);
+    this.executing.set(true);
+    this.api.startRun(this.campaignId, this.smsRequest()).subscribe({
       next: (res) => {
         this.executing.set(false);
         if (res.success && res.data) {
           this.run.set(res.data);
           this.executeOpen.set(false);
           this.flash(res.message || 'Sending started.');
+          this.loadDashboard(true);
           this.pollRun();
         } else {
           this.execError.set(res.message || 'Sending could not be started.');
@@ -855,9 +1013,13 @@ export class CampaignDetailPage {
   protected loadRun(): void {
     this.api.getCurrentRun(this.campaignId).subscribe({
       next: (res) => {
-        const wasActive = this.run()?.isActive ?? false;
+        const before = this.run();
+        const wasActive = before?.isActive ?? false;
         this.run.set(res.data ?? null);
-        if (res.data?.isActive) {
+        // Another file went out: the figures below follow.
+        if (res.data?.isActive && before && res.data.sent !== before.sent) this.loadDashboard(true);
+        // A file already being uploaded finishes even after Stop, so its result is still waited for.
+        if (res.data?.isActive || res.data?.files?.some((f) => f.status === 'Uploading')) {
           this.pollRun();
         } else {
           this.stopRunPolling();
@@ -885,7 +1047,7 @@ export class CampaignDetailPage {
   protected changeRun(action: 'pause' | 'resume' | 'stop'): void {
     const r = this.run();
     if (!r) return;
-    if (action === 'stop' && !confirm('Stop sending this campaign? Those already sent will not be sent again if you start a new send.')) return;
+    if (action === 'stop' && !confirm('Stop sending this campaign? A file already uploaded still goes out. Those already sent will not be sent again if you start a new send.')) return;
     this.runBusy.set(true);
     this.api.changeRun(this.campaignId, r.runId, action).subscribe({
       next: (res) => {
@@ -932,7 +1094,9 @@ export class CampaignDetailPage {
 
   protected loadRecipients(): void {
     this.recipientsLoading.set(true);
-    this.api.getRecipients(this.campaignId, this.recipientsQuery).subscribe({
+    const status = this.recipientsQuery.deliveryStatus?.trim();
+    const query = this.isSms() && status?.toLowerCase() === 'submitted' ? { ...this.recipientsQuery, deliveryStatus: 'Sent' } : this.recipientsQuery;
+    this.api.getRecipients(this.campaignId, query).subscribe({
       next: (res) => {
         this.recipients.set(res.data);
         this.recipientsLoading.set(false);

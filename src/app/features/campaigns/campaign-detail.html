@@ -115,9 +115,11 @@
               [style.width.%]="r.percent">{{ r.percent }}%</div>
           </div>
           <div class="d-flex flex-wrap gap-3 small mt-2">
-            <span class="text-success" title="Accepted by the SMS gateway"><i class="bi bi-check2-circle me-1"></i>Sent: <strong>{{ r.sent | number }}</strong></span>
-            <span class="text-danger" title="Refused or failed at the SMS gateway"><i class="bi bi-x-circle me-1"></i>Failed: <strong>{{ r.failed | number }}</strong></span>
-            <span class="text-muted" title="No valid number, no template in their language or English, or blocked at send time"><i class="bi bi-slash-circle me-1"></i>Not sent: <strong>{{ r.notSent | number }}</strong></span>
+            <span class="text-success" title="Accepted by the SMS gateway"><i class="bi bi-check2-circle me-1"></i>Submitted: <strong>{{ r.sent | number }}</strong></span>
+            @if (!r.byFile || r.failed > 0) {
+              <span class="text-danger" title="Refused or failed at the SMS gateway"><i class="bi bi-x-circle me-1"></i>Failed: <strong>{{ r.failed | number }}</strong></span>
+            }
+            <span class="text-muted" title="No valid mobile number, asked not to be contacted, or a wrong number. See Skipped candidates below."><i class="bi bi-slash-circle me-1"></i>Not sent: <strong>{{ r.notSent | number }}</strong></span>
             @if (r.excludedAlreadySent > 0) { <span class="text-muted">{{ r.excludedAlreadySent | number }} already sent earlier (held back)</span> }
             @if (r.excludedOptedOut > 0) { <span class="text-muted">{{ r.excludedOptedOut | number }} opted out</span> }
             @if (r.excludedWrongNumber > 0) { <span class="text-muted">{{ r.excludedWrongNumber | number }} wrong number</span> }
@@ -125,8 +127,49 @@
           @if (r.status === 'Halted' && r.stoppedReason) {
             <div class="alert alert-danger py-2 small mt-3 mb-0">
               <i class="bi bi-exclamation-octagon-fill me-1"></i>Sending stopped by itself: {{ r.stoppedReason }}
-              Fix the cause, then press Resume to carry on with those not yet sent.
+              @if (!hasUnconfirmedFile()) { Fix the cause, then press Resume to carry on with those not yet sent. }
             </div>
+          }
+          <!-- Files: each one is a separate campaign on the Tata Tele portal. -->
+          @if (r.byFile) {
+            <div class="small fw-semibold mt-3 mb-1">
+              @if (r.isActive) {
+                {{ r.filesSubmitted | number }} of {{ (r.filesExpected ?? 0) > 1 ? 'about ' : '' }}{{ r.filesExpected | number }} file(s) submitted to Tata Tele
+              } @else {
+                {{ r.filesSubmitted | number }} file(s) submitted to Tata Tele
+              }
+            </div>
+            @if (r.files?.length) {
+              <div class="table-responsive">
+                <table class="table table-sm align-middle small mb-0">
+                  <thead class="table-light"><tr><th>File</th><th>Language</th><th class="text-end">People</th><th>Status</th><th>Tata Tele campaign ID</th><th>Time</th></tr></thead>
+                  <tbody>
+                    @for (f of r.files; track f.fileId) {
+                      <tr>
+                        <td>{{ f.fileNumber }}</td>
+                        <td>{{ f.language }}</td>
+                        <td class="text-end">{{ f.peopleCount | number }}</td>
+                        <td>
+                          <span class="badge" [class]="fileClass(f.status)">{{ f.status }}</span>
+                          @if (f.errorMessage) { <div class="text-muted">{{ f.errorMessage }}</div> }
+                          @if (f.status === 'Unconfirmed' && access.can('CampaignOperations')) {
+                            <div class="mt-1">
+                              Look for this file on the Tata Tele portal (uploaded {{ f.uploadStartedDate | date: 'd MMM, h:mm a' }}), then choose:
+                              <div class="d-flex gap-2 mt-1">
+                                <button class="btn btn-outline-success btn-sm" [disabled]="runBusy()" (click)="resolveFile(f, true)">It was sent</button>
+                                <button class="btn btn-outline-danger btn-sm" [disabled]="runBusy()" (click)="resolveFile(f, false)">Send again</button>
+                              </div>
+                            </div>
+                          }
+                        </td>
+                        <td><code class="text-body-secondary">{{ f.providerCampaignId || '—' }}</code></td>
+                        <td class="text-nowrap">{{ (f.submittedDate || f.uploadStartedDate) | date: 'd MMM, h:mm a' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
           }
           @if (r.lastError && r.isActive) {
             <div class="alert alert-warning py-2 small mt-3 mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ r.lastError }}</div>
@@ -139,7 +182,7 @@
               @if (r.canPause) {
                 <button class="btn btn-outline-warning btn-sm" [disabled]="runBusy()" (click)="changeRun('pause')"><i class="bi bi-pause-fill me-1"></i>Pause</button>
               }
-              @if (r.canResume) {
+              @if (r.canResume && !hasUnconfirmedFile()) {
                 <button class="btn btn-outline-primary btn-sm" [disabled]="runBusy()" (click)="changeRun('resume')"><i class="bi bi-play-fill me-1"></i>Resume</button>
               }
               @if (r.canStop) {
@@ -154,15 +197,22 @@
     <!-- KPI cards. Per-channel message counts (SMS / WhatsApp / IVRS) are hidden:
          those channels ran outside this app when this was written. -->
     <div class="row g-3 mb-4">
+      @if (isSms()) {
+      <!-- SMS has no delivery report: submitted, then what the candidate did. -->
+      <div class="col-12 col-sm-6 col-lg"><app-stat-card label="Submitted" [value]="d.submittedCount ?? 0" icon="bi-send" accent="#8b5cf6" /></div>
+      <div class="col-12 col-sm-6 col-lg"><app-stat-card label="Form opened" [value]="d.formOpenedCount ?? 0" icon="bi-envelope-open" accent="#0891b2" [hint]="ofSubmitted(d.formOpenedCount)" /></div>
+      <div class="col-12 col-sm-6 col-lg"><app-stat-card label="Responded" [value]="d.formSubmittedCount" icon="bi-ui-checks" accent="#2563eb" [hint]="ofSubmitted(d.formSubmittedCount)" /></div>
+      } @else {
       <div class="col-6 col-lg"><app-stat-card label="Recipients" [value]="d.recipientCount" icon="bi-people" accent="#8b5cf6" /></div>
       <div class="col-6 col-lg"><app-stat-card label="Form responses" [value]="d.formResponseCount" icon="bi-ui-checks" accent="#2563eb" [hint]="d.formSubmissionRate + '% submitted'" /></div>
+      }
     </div>
 
     <!-- Charts. "Messages by channel" is hidden for the same reason. -->
     <div class="row g-3 mb-4">
       <div class="col-12">
         <div class="card shadow-sm h-100">
-          <div class="card-header bg-white fw-semibold">Recipients by delivery status</div>
+          <div class="card-header bg-white fw-semibold">{{ isSms() ? 'Recipients by status' : 'Recipients by delivery status' }}</div>
           <div class="card-body"><app-donut-chart [points]="statusChart()" /></div>
         </div>
       </div>
@@ -316,7 +366,7 @@
                     <tr>
                       <td>{{ r.campaignRecipientId }}</td>
                       <td class="small"><a routerLink="/contact-history" [queryParams]="{ ref: r.referenceId }" class="text-decoration-none" title="How often this person has been contacted">{{ r.referenceId }}</a></td>
-                      <td><span class="badge text-bg-light">{{ r.deliveryStatus || '—' }}</span></td>
+                      <td><span class="badge text-bg-light">{{ statusLabel(r.deliveryStatus) }}</span></td>
                       <td>
                         @if (r.formSubmitted) { <i class="bi bi-check-circle-fill text-success"></i> }
                         @else { <i class="bi bi-dash-circle text-muted"></i> }
@@ -465,7 +515,36 @@
         <i class="bi bi-lightning-charge-fill text-primary me-1"></i>Execute campaign
       </div>
       <div class="card-body">
-        @if (!executing() && !execDone()) {
+        @if (isSms() && smsConfirming() && smsCheck(); as check) {
+          <!-- Step 2 for SMS: the last look before anything is sent. -->
+          <h2 class="h6">Send this SMS?</h2>
+          <ng-container [ngTemplateOutlet]="smsMessages" />
+          @if (smsCount(); as c) {
+            <table class="table table-sm small mb-3">
+              <thead><tr><th>Language</th><th class="text-end">People</th><th class="text-end">Files</th></tr></thead>
+              <tbody>
+                @for (l of c.languages; track l.language) {
+                  <tr><td>{{ l.languageName }}</td><td class="text-end">{{ l.people | number }}</td><td class="text-end">{{ l.files | number }}</td></tr>
+                }
+              </tbody>
+              @if (c.languages.length > 1) {
+                <tfoot><tr class="fw-semibold"><td>Total</td><td class="text-end">{{ c.people | number }}</td><td class="text-end">{{ c.files | number }}</td></tr></tfoot>
+              }
+            </table>
+            @if (c.withoutLanguage > 0) {
+              <p class="small text-muted">{{ c.withoutLanguage | number }} people speak none of these languages and get no SMS.</p>
+            }
+          } @else {
+            <p class="small mb-3">People: <strong>{{ sendCount() | number }}</strong></p>
+          }
+          @if (check.byFile) {
+            <div class="alert alert-warning py-2 small mb-0">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i>
+              You can pause or stop while a file is being prepared. Once a file is uploaded to Tata Tele, it cannot be stopped.
+              @if (untestedLanguages(); as names) { <strong>No test SMS has been sent from this window in: {{ names }}.</strong> }
+            </div>
+          }
+        } @else if (!executing() && !execDone()) {
         <p class="text-muted small">
           Choose recipients and send via <strong>{{ dashboard()?.channel }}</strong>.
           If no candidate is selected, all Wisethink candidates are targeted. No phone numbers are stored.
@@ -511,13 +590,37 @@
               <i class="bi bi-exclamation-triangle-fill me-1"></i>
               This campaign has <strong>no SMS template</strong>. Add one from the Campaigns list (Edit) before executing.
             </div>
-          } @else {
-            <div class="alert alert-info py-2 mb-0 small">
-              <i class="bi bi-translate me-1"></i>
-              Each candidate receives the template
-              @if (detail()?.smsTemplateName) { <strong>“{{ detail()?.smsTemplateName }}”</strong> }@else { <strong>SMS template</strong> },
-              personalized in their own language (their preferred language, otherwise their state's; English when the template has no version in it). Candidates outside the target states or languages are skipped.
-            </div>
+          } @else if (smsCheckLoading()) {
+            <div class="small text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Checking the SMS…</div>
+          } @else if (smsCheck(); as check) {
+            @if (check.problem) {
+              <div class="alert alert-warning py-2 mb-0 small"><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ check.problem }}</div>
+            } @else if (check.byFile) {
+              <div class="small fw-semibold mb-1">
+                <i class="bi bi-translate me-1"></i>
+                @if (check.messages.length > 1) { Each person gets one SMS, in their language }
+                @else { Everyone gets this SMS in {{ check.messages[0]?.languageName }} }
+              </div>
+              <ng-container [ngTemplateOutlet]="smsMessages" />
+              <label class="form-label small fw-semibold mb-1" for="testNumber">
+                Send a test{{ check.messages.length > 1 ? ' in ' + smsMessage()?.languageName : '' }} to your own mobile first
+              </label>
+              <div class="input-group input-group-sm" style="max-width: 22rem">
+                <input id="testNumber" type="tel" class="form-control" maxlength="20" autocomplete="off" placeholder="10-digit mobile number"
+                  [value]="testNumber()" (input)="testNumber.set($any($event.target).value)" (keyup.enter)="sendTest()" />
+                <button type="button" class="btn btn-outline-primary" [disabled]="testBusy() || !testNumber().trim()" (click)="sendTest()">
+                  @if (testBusy()) { <span class="spinner-border spinner-border-sm me-1"></span> }Send test
+                </button>
+              </div>
+              <div class="form-text">The number is not saved.</div>
+              @if (testResult(); as t) {
+                <div class="alert py-2 small mt-2 mb-0" [class.alert-success]="t.ok" [class.alert-danger]="!t.ok">{{ t.text }}</div>
+              }
+            } @else {
+              <div class="alert alert-info py-2 mb-0 small">
+                <i class="bi bi-translate me-1"></i>Candidates receive the campaign's SMS template in their language.
+              </div>
+            }
           }
         } @else if (dashboard()?.channel === 'WhatsApp') {
           <!-- The approved template is configured on the server; each candidate gets it in their state's
@@ -573,7 +676,7 @@
           </div>
         }
 
-        @if (needsLargeConfirm() && !execDone()) {
+        @if (needsLargeConfirm() && smsConfirming() && !execDone()) {
           <div class="alert alert-warning mt-3 mb-0 py-2 small">
             <div class="mb-2">
               <i class="bi bi-exclamation-triangle-fill me-1"></i>
@@ -597,7 +700,7 @@
         } @else {
           <span class="small text-muted">
             @if (usesAudience()) {
-              <i class="bi bi-send me-1"></i>Will send: <strong>{{ sendCount() }}</strong>
+              <i class="bi bi-send me-1"></i>Will send: <strong>{{ sendCount() | number }}</strong>
               @if (pendingIncludedCount() > 0) {
                 · <span class="text-success">+{{ pendingIncludedCount() | number }} re-included</span>
               }
@@ -611,14 +714,21 @@
             }
           </span>
           <div class="d-flex gap-2">
-            <button class="btn btn-outline-secondary" [disabled]="executing()" (click)="executeOpen.set(false)">Cancel</button>
+            @if (smsConfirming()) {
+              <button class="btn btn-outline-secondary" [disabled]="executing()" (click)="smsConfirming.set(false)">Back</button>
+            } @else {
+              <button class="btn btn-outline-secondary" [disabled]="executing()" (click)="executeOpen.set(false)">Cancel</button>
+            }
             <button class="btn btn-primary"
-              [disabled]="executing() || smsNeedsTemplate() || (usesAudience() && (previewLoading() || sendCount() === 0)) || !largeConfirmed()"
+              [disabled]="executing() || smsNeedsTemplate() || (usesAudience() && (previewLoading() || sendCount() === 0))
+                || smsCountLoading() || (isSms() && (!smsCheck() || !!smsCheck()?.problem)) || (smsConfirming() && !largeConfirmed())"
               (click)="confirmExecute()">
               @if (executing()) {
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…
               } @else if (isSms()) {
-                <i class="bi bi-send me-1"></i>Start sending to {{ sendCount() | number }}
+                @if (smsConfirming()) { <i class="bi bi-send me-1"></i>Yes, send to {{ sendCount() | number }} }
+                @else if (smsCountLoading()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Counting… }
+                @else { Continue<i class="bi bi-arrow-right ms-1"></i> }
               } @else if (usesAudience()) {
                 <i class="bi bi-send me-1"></i>Send to {{ sendCount() }}
               } @else {
@@ -847,3 +957,20 @@
     </div>
   </div>
 }
+
+<!-- The SMS in each of the campaign's languages; used in both steps of the send window. -->
+<ng-template #smsMessages>
+  @if (smsMessage(); as m) {
+    <div class="border rounded mb-3 sms-messages">
+      @if ((smsCheck()?.messages?.length ?? 0) > 1) {
+        <div class="sms-tabs" role="tablist" aria-label="Languages">
+          @for (t of smsCheck()?.messages; track t.language) {
+            <button type="button" role="tab" class="sms-tab" [class.active]="t.language === m.language" [attr.aria-selected]="t.language === m.language"
+              (click)="showSmsLanguage(t.language)">{{ t.languageName }}</button>
+          }
+        </div>
+      }
+      <div class="p-2 small sms-bubble" [attr.lang]="m.language">{{ m.message }}</div>
+    </div>
+  }
+</ng-template>

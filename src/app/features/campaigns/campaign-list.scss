@@ -59,3 +59,13 @@ thead th[role='button'] {
 @media (prefers-reduced-motion: reduce) {
   .spin { animation: none; }
 }
+
+// SMS preview: one tab per language, beside Target candidates.
+.sms-preview {
+  background: var(--phx-surface);
+  overflow: hidden;
+}
+
+.sms-preview-head {
+  min-height: 31px; // the height of the By state / By language buttons, so both boxes start level
+}

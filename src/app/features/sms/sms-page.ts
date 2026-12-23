@@ -4,20 +4,18 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
 import { SmsService } from '../../core/services/sms.service';
 import { PagedResult } from '../../core/models/paged-result';
-import { SmsBulkResult, SmsDeliveryReport, SmsLog, SmsLogQuery } from '../../core/models/sms.models';
+import { SmsDeliveryReport, SmsLog, SmsLogQuery } from '../../core/models/sms.models';
 import { ChartPoint } from '../../core/models/dashboard.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { StatCard } from '../../shared/charts/stat-card/stat-card';
-import { CandidatePicker } from '../../shared/candidate-picker/candidate-picker';
 import { SmsTemplatesPanel } from '../sms-templates/sms-templates-panel';
 
 type Tab = 'send' | 'templates' | 'logs' | 'report';
-type SendMode = 'single' | 'bulk';
 
 @Component({
   selector: 'app-sms-page',
-  imports: [ReactiveFormsModule, FormsModule, DatePipe, DecimalPipe, PortalNav, DonutChart, StatCard, CandidatePicker, SmsTemplatesPanel],
+  imports: [ReactiveFormsModule, FormsModule, DatePipe, DecimalPipe, PortalNav, DonutChart, StatCard, SmsTemplatesPanel],
   templateUrl: './sms-page.html',
   styleUrl: './sms-page.scss',
 })
@@ -28,28 +26,13 @@ export class SmsPage {
   protected readonly tab = signal<Tab>('send');
 
   // --- Send ---------------------------------------------------------------
-  protected readonly sendMode = signal<SendMode>('single');
-
   protected readonly sendForm = this.fb.nonNullable.group({
     campaignId: [null as number | null, [Validators.required, Validators.min(1)]],
     referenceId: ['', [Validators.required]],
-    message: ['', [Validators.required, Validators.maxLength(1000)]],
   });
   protected readonly sending = signal(false);
   protected readonly sendResult = signal<SmsLog | null>(null);
   protected readonly sendError = signal<string | null>(null);
-  protected readonly messageLength = signal(0);
-
-  // --- Bulk send (to all / selected SIDH candidates) ----------------------
-  protected readonly bulkForm = this.fb.nonNullable.group({
-    campaignId: [null as number | null, [Validators.required, Validators.min(1)]],
-    message: ['', [Validators.required, Validators.maxLength(1000)]],
-  });
-  protected readonly bulkRefs = signal<string[]>([]);
-  protected readonly bulkSending = signal(false);
-  protected readonly bulkResult = signal<SmsBulkResult | null>(null);
-  protected readonly bulkError = signal<string | null>(null);
-  protected readonly bulkMessageLength = signal(0);
 
   // --- Logs ---------------------------------------------------------------
   protected readonly query: SmsLogQuery = {
@@ -73,7 +56,7 @@ export class SmsPage {
   protected readonly report = signal<SmsDeliveryReport | null>(null);
   protected readonly reportLoading = signal(false);
   protected readonly reportChart = computed<ChartPoint[]>(() =>
-    (this.report()?.byStatus ?? []).map((s) => ({ label: s.status, value: s.count })),
+    (this.report()?.byStatus ?? []).map((s) => ({ label: this.statusLabel(s.status), value: s.count })),
   );
 
   constructor() {
@@ -85,10 +68,6 @@ export class SmsPage {
 
   protected setTab(tab: Tab): void {
     this.tab.set(tab);
-  }
-
-  protected onMessageInput(value: string): void {
-    this.messageLength.set(value.length);
   }
 
   // --- Send ---------------------------------------------------------------
@@ -106,7 +85,6 @@ export class SmsPage {
       .send({
         campaignId: Number(raw.campaignId),
         referenceId: raw.referenceId,
-        message: raw.message,
       })
       .subscribe({
         next: (res) => {
@@ -114,7 +92,6 @@ export class SmsPage {
           if (res.success && res.data) {
             this.sendResult.set(res.data);
             this.sendForm.reset({ campaignId: raw.campaignId });
-            this.messageLength.set(0);
           } else {
             this.sendError.set(res.message || 'Failed to send SMS.');
           }
@@ -122,45 +99,6 @@ export class SmsPage {
         error: (err) => {
           this.sending.set(false);
           this.sendError.set(err?.error?.message || 'Failed to send SMS. Check the campaign id and try again.');
-        },
-      });
-  }
-
-  protected onBulkMessageInput(value: string): void {
-    this.bulkMessageLength.set(value.length);
-  }
-
-  protected submitBulk(): void {
-    if (this.bulkForm.invalid) {
-      this.bulkForm.markAllAsTouched();
-      return;
-    }
-    this.bulkSending.set(true);
-    this.bulkError.set(null);
-    this.bulkResult.set(null);
-
-    const raw = this.bulkForm.getRawValue();
-    const refs = this.bulkRefs();
-    this.api
-      .sendBulk({
-        campaignId: Number(raw.campaignId),
-        message: raw.message,
-        // Selected reference ids, or all candidates when none are picked.
-        referenceIds: refs.length > 0 ? refs : null,
-      })
-      .subscribe({
-        next: (res) => {
-          this.bulkSending.set(false);
-          if (res.success && res.data) {
-            this.bulkResult.set(res.data);
-            this.loadLogs();
-          } else {
-            this.bulkError.set(res.message || 'Bulk send failed.');
-          }
-        },
-        error: (err) => {
-          this.bulkSending.set(false);
-          this.bulkError.set(err?.error?.message || 'Bulk send failed. Please try again.');
         },
       });
   }
@@ -238,6 +176,11 @@ export class SmsPage {
   }
 
   // --- Shared helpers -----------------------------------------------------
+  /** There is no delivery report for SMS: "Sent" means Tata Tele accepted it, shown as "Submitted". */
+  protected statusLabel(status: string | null): string {
+    return status === 'Sent' ? 'Submitted' : status || '—';
+  }
+
   protected statusClass(status: string | null): string {
     const s = (status ?? '').toLowerCase();
     if (['delivered', 'sent'].includes(s)) return 'text-bg-success';

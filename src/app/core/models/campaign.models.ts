@@ -56,6 +56,8 @@ export interface CampaignDetail extends CampaignSummary {
   smsTemplateId: number | null;
   smsTemplateName: string | null;
   stateIds: number[];
+  /** SMS only: the template of each language it is sent in; empty when not chosen yet. */
+  smsTemplates?: CampaignSmsTemplateChoice[];
   /** Target languages ("hi", "bn"); empty = any language. */
   languageCodes: string[];
   /** The dialer-side campaign (Smartflo dialer campaign ID) that receives this campaign's candidates. */
@@ -74,11 +76,18 @@ export interface CampaignDetail extends CampaignSummary {
   deliveryRate: number;
 }
 
+export interface CampaignSmsTemplateChoice {
+  language: string;
+  templateId: number;
+}
+
 export interface CreateCampaignRequest {
   campaignName: string;
   channel: string;
   formId?: number | null;
   smsTemplateId?: number | null;
+  /** SMS only: one template for each language of the target languages, or of the chosen states. */
+  smsTemplates?: CampaignSmsTemplateChoice[] | null;
   stateIds?: number[] | null;
   /** Target languages ("hi", "bn"): only candidates whose language (preferred, else their state's) is one of these. */
   languageCodes?: string[] | null;
@@ -191,6 +200,53 @@ export interface CampaignRun {
   canPause: boolean;
   canResume: boolean;
   canStop: boolean;
+  /** True when the send goes out as files (Tata Tele bulk SMS). */
+  byFile?: boolean;
+  files?: CampaignSmsFile[];
+  filesSubmitted?: number;
+  /** About how many files the whole send needs. */
+  filesExpected?: number;
+}
+
+/** One uploaded file of an SMS send; each is one campaign on the Tata Tele portal. */
+export interface CampaignSmsFile {
+  fileId: number;
+  fileNumber: number;
+  /** "Hindi": the language of this file. */
+  language: string;
+  /** Preparing, Uploading, Submitted, Unconfirmed (no clear answer: an operator must check) or Failed. */
+  status: string;
+  peopleCount: number;
+  providerCampaignId: string | null;
+  errorMessage: string | null;
+  uploadStartedDate: string | null;
+  submittedDate: string | null;
+}
+
+/** GET /api/campaigns/{id}/sms-check: what an SMS campaign will send, and what still stops it. */
+export interface CampaignSmsCheck {
+  problem: string | null;
+  byFile: boolean;
+  /** The message in each of the campaign's languages. */
+  messages: CampaignSmsMessage[];
+  peoplePerFile: number;
+}
+
+export interface CampaignSmsMessage {
+  language: string;
+  languageName: string;
+  templateName: string;
+  message: string;
+}
+
+/** POST /api/campaigns/{id}/sms-count: how many people a send reaches in each language. */
+export interface CampaignSmsCount {
+  people: number;
+  /** About how many files, each its own campaign on the Tata Tele portal. */
+  files: number;
+  /** People whose language is none of the campaign's; they get no SMS. */
+  withoutLanguage: number;
+  languages: { language: string; languageName: string; people: number; files: number }[];
 }
 
 export interface CampaignQuery {
@@ -262,6 +318,10 @@ export interface CampaignDashboard {
   formResponseCount: number;
   deliveredCount: number;
   deliveryRate: number;
+  /** People the message was submitted for (SMS has no delivery report). */
+  submittedCount?: number;
+  /** People who opened their form link. */
+  formOpenedCount?: number;
   formSubmittedCount: number;
   formSubmissionRate: number;
   recipientsByStatus: CampaignBreakdownItem[];

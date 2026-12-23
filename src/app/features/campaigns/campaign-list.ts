@@ -10,7 +10,7 @@ import { FormsAdminService } from '../../core/services/forms-admin.service';
 import { StatesService } from '../../core/services/states.service';
 import { SmsTemplateService } from '../../core/services/sms-template.service';
 import { FormMetadata } from '../../core/models/admin-form.models';
-import { LanguageOption, StateOption, SmsTemplate } from '../../core/models/sms-template.models';
+import { LanguageOption, StateOption, TataSmsTemplate, TataSmsTemplateList } from '../../core/models/sms-template.models';
 import { PagedResult } from '../../core/models/paged-result';
 import {
   CAMPAIGN_CHANNELS,
@@ -23,6 +23,16 @@ import {
   MESSAGE_CLASSES,
 } from '../../core/models/campaign.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
+
+/** One language of an SMS campaign in the form, with Tata Tele's templates in it. */
+interface SmsTab {
+  code: string;
+  name: string;
+  usable: TataSmsTemplate[];
+  /** Approved, but cannot be filled in here (see their problem). */
+  unusable: TataSmsTemplate[];
+  picked: TataSmsTemplate | null;
+}
 
 @Component({
   selector: 'app-campaign-list',
@@ -70,7 +80,6 @@ export class CampaignList {
   protected readonly forms = signal<FormMetadata[]>([]);
   protected readonly states = signal<StateOption[]>([]);
   protected readonly languages = signal<LanguageOption[]>([]);
-  protected readonly templates = signal<SmsTemplate[]>([]);
 
   protected readonly query: CampaignQuery = {
     page: 1,
@@ -138,6 +147,86 @@ export class CampaignList {
 
   /** Agent-assisted: called from the dialer, so the dialer campaign ID applies and the message class does not. */
   protected readonly isAgentCall = computed(() => this.channel() === 'AgentAssisted');
+
+  // --- SMS: a template from Tata Tele for each language ------------------------------
+  // The languages come from what is ticked under Target candidates: the languages themselves, or the languages of the
+  // ticked states. Each gets a preview tab with its approved template, and each person one SMS, in their language.
+
+  protected readonly isSms = computed(() => this.channel() === 'SMS');
+
+  /** Tata Tele's list; null until first asked for (only when an SMS form is open). */
+  protected readonly smsList = signal<TataSmsTemplateList | null>(null);
+  protected readonly smsListLoading = signal(false);
+
+  /** The template picked for a language: needed only where Tata Tele has several. */
+  private readonly smsPicks = signal<Record<string, number>>({});
+  private readonly smsTabCode = signal<string | null>(null);
+  /** An SMS campaign from before templates were kept per language: it can be saved without them, but not sent. */
+  private readonly olderSms = signal(false);
+
+  protected readonly smsTabs = computed<SmsTab[]>(() => {
+    const codes = this.targetBy() === 'language'
+      ? this.selectedLanguageCodes().map((c) => c.toLowerCase())
+      : this.states().filter((s) => this.isStateSelected(s.stateId)).map((s) => (s.languageCode || 'en').trim().toLowerCase());
+    const all = this.smsList()?.templates ?? [];
+    return [...new Set(codes)]
+      .map((code) => {
+        const own = all.filter((t) => t.language.toLowerCase() === code);
+        const usable = own.filter((t) => !t.problem);
+        const picked = usable.find((t) => t.templateId === this.smsPicks()[code]) ?? (usable.length === 1 ? usable[0] : null);
+        return { code, name: this.languageName(code), usable, unusable: own.filter((t) => t.problem), picked };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
+
+  /** The tab on screen: the one chosen, else the first. */
+  protected readonly smsTab = computed<SmsTab | null>(() => this.smsTabs().find((t) => t.code === this.smsTabCode()) ?? this.smsTabs()[0] ?? null);
+
+  private readonly loadSmsWhenNeeded = effect(() => {
+    if (this.formOpen() && this.isSms() && this.smsList() === null) {
+      untracked(() => this.loadSmsTemplates(false));
+    }
+  });
+
+  protected loadSmsTemplates(refresh: boolean): void {
+    if (this.smsListLoading()) return;
+    this.smsListLoading.set(true);
+    const done = (list: TataSmsTemplateList) => {
+      this.smsList.set(list);
+      this.smsListLoading.set(false);
+    };
+    this.templatesApi.getTataTemplates(refresh).subscribe({
+      next: (res) => done(res.data ?? { available: false, reason: res.message || null, templates: [] }),
+      error: () => done({ available: false, reason: 'The SMS templates could not be loaded.', templates: [] }),
+    });
+  }
+
+  protected showSmsTab(code: string): void {
+    this.smsTabCode.set(code);
+  }
+
+  protected pickSmsTemplate(code: string, templateId: number): void {
+    this.smsPicks.update((picks) => ({ ...picks, [code]: templateId }));
+  }
+
+  /** The text as a person will get it, with the place of their own link marked. */
+  protected smsText(t: TataSmsTemplate): string {
+    return t.text.replace('{{FormLink}}', '[form link]');
+  }
+
+  /** What an SMS campaign still needs before it can be saved. The API checks the same. */
+  private smsProblemNow(): string | null {
+    if (this.form.controls.channel.value !== 'SMS') return null;
+    const tabs = this.smsTabs();
+    if (tabs.length === 0) return this.targetBy() === 'state' ? 'Choose at least one state.' : 'Choose at least one language.';
+    const open = tabs.find((t) => !t.picked);
+    if (!open) return null;
+    if (this.smsListLoading()) return 'The SMS templates are still loading. Please try again in a moment.';
+    this.smsTabCode.set(open.code);
+    return open.usable.length > 1
+      ? `Choose the SMS template for ${open.name}.`
+      : `There is no approved SMS template in ${open.name}. Remove ${this.targetBy() === 'state' ? `the ${open.name} states` : open.name} to save.`;
+  }
 
   // --- Smartflo dialer campaign picker ---------------------------------------
 
@@ -296,6 +385,7 @@ export class CampaignList {
   protected toggleState(id: number): void {
     const current = this.form.controls.stateIds.value ?? [];
     const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    if (!current.includes(id)) this.smsTabCode.set((this.states().find((s) => s.stateId === id)?.languageCode || 'en').trim().toLowerCase());
     this.form.controls.stateIds.setValue(next);
   }
 
@@ -323,6 +413,7 @@ export class CampaignList {
   protected toggleLanguage(code: string): void {
     const current = this.form.controls.languageCodes.value ?? [];
     const next = current.includes(code) ? current.filter((c) => c !== code) : [...current, code];
+    if (!current.includes(code)) this.smsTabCode.set(code.toLowerCase());
     this.form.controls.languageCodes.setValue(next);
   }
 
@@ -350,10 +441,6 @@ export class CampaignList {
       this.statesApi.getLanguages().subscribe({
         next: (res) => this.languages.set(res.data ?? []),
         error: () => this.languages.set([]),
-      });
-      this.templatesApi.getTemplates().subscribe({
-        next: (res) => this.templates.set((res.data ?? []).filter((t) => t.isActive)),
-        error: () => this.templates.set([]),
       });
       this.loadSourceCampaigns();
     });
@@ -415,6 +502,9 @@ export class CampaignList {
     this.legacyChannel.set(null);
     this.audienceLocked.set(false);
     this.stateSearch.set('');
+    this.smsPicks.set({});
+    this.smsTabCode.set(null);
+    this.olderSms.set(false);
     this.form.reset({
       campaignName: '',
       channel: 'SMS',
@@ -448,6 +538,9 @@ export class CampaignList {
     this.editingId.set(c.campaignId);
     this.legacyChannel.set(c.channel);
     this.stateSearch.set('');
+    this.smsPicks.set({});
+    this.smsTabCode.set(null);
+    this.olderSms.set(false);
     this.audienceLocked.set(false);
     this.form.reset({
       campaignName: c.campaignName,
@@ -482,6 +575,8 @@ export class CampaignList {
           messageClass: res.data.messageClass ?? 'Service',
           purpose: res.data.purpose ?? '',
         });
+        this.smsPicks.set(Object.fromEntries((res.data.smsTemplates ?? []).map((t) => [t.language.toLowerCase(), t.templateId])));
+        this.olderSms.set(res.data.channel === 'SMS' && (res.data.smsTemplates ?? []).length === 0);
         // A campaign saved with languages (and no states) opens on its language list.
         if ((res.data.languageCodes ?? []).length > 0 && (res.data.stateIds ?? []).length === 0) {
           this.targetBy.set('language');
@@ -514,8 +609,17 @@ export class CampaignList {
       this.flash(this.basisProblemNow()!, true);
       return;
     }
+    const smsProblem = this.smsProblemNow();
+    const keepOlder = this.olderSms() && !!smsProblem;
+    if (smsProblem && !keepOlder) {
+      this.flash(smsProblem, true);
+      return;
+    }
     this.saving.set(true);
-    const value = this.form.getRawValue();
+    const value = {
+      ...this.form.getRawValue(),
+      smsTemplates: this.isSms() && !keepOlder ? this.smsTabs().map((t) => ({ language: t.code, templateId: t.picked!.templateId })) : null,
+    };
     // An SMS template only applies to SMS campaigns; never send it for other channels.
     if (value.channel !== 'SMS') {
       value.smsTemplateId = null;
@@ -532,10 +636,10 @@ export class CampaignList {
       value.includeNewCandidates = false;
     }
     // Only the list on screen applies; the other is saved empty (picks made there before switching are dropped).
-    if (this.targetBy() === 'state') {
-      value.languageCodes = [];
-    } else {
-      value.stateIds = [];
+    // An older SMS campaign saved without templates keeps the states and languages it was made with.
+    if (!keepOlder) {
+      if (this.targetBy() === 'state') value.languageCodes = [];
+      else value.stateIds = [];
     }
     const id = this.editingId();
     const request$ = id == null ? this.api.create(value) : this.api.update(id, value);

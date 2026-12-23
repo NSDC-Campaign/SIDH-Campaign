@@ -5,9 +5,8 @@ import { StatesService } from '../../core/services/states.service';
 import { SmsTemplate, SmsTemplateLanguage } from '../../core/models/sms-template.models';
 
 /**
- * Embeddable SMS template manager: create a template, author its multilingual
- * variants, and register it with MSG91 for a DLT flow id. Rendered inside the
- * SMS page's "Templates" tab (no page chrome of its own).
+ * Embeddable SMS template manager: create a template, then enter each language's
+ * approved text and DLT template ID. No page chrome of its own.
  */
 @Component({
   selector: 'app-sms-templates-panel',
@@ -28,7 +27,7 @@ export class SmsTemplatesPanel {
 
   // Distinct language codes sourced from the States table — 'en' is always
   // available as a fallback even before the states load (or if the table
-  // has no 'en' state), so both language selectors always have a valid option.
+  // has no 'en' state), so the language selector always has a valid option.
   protected readonly languageOptions = signal<string[]>(['en']);
 
   protected newTemplateName = '';
@@ -36,11 +35,8 @@ export class SmsTemplatesPanel {
   protected langContent = '';
   /** Tata Tele template name of the language being edited. */
   protected langProviderName = '';
-
-  // MSG91 registration inputs (for the selected template).
-  protected regLanguage = 'en';
-  protected regSenderId = '';
-  protected regDltTemplateId = '';
+  /** DLT template ID of the language being edited; campaigns can be sent only in a language that has one. */
+  protected langDltId = '';
 
   constructor() {
     afterNextRender(() => {
@@ -84,38 +80,12 @@ export class SmsTemplatesPanel {
     this.langCode = '';
     this.langContent = '';
     this.langProviderName = '';
-    this.regSenderId = t.senderId ?? '';
-    this.regDltTemplateId = t.dltTemplateId ?? '';
-    this.regLanguage = t.languages[0]?.language ?? 'en';
+    this.langDltId = '';
   }
 
-  /** Registers the selected template with MSG91 so it can send through its own DLT flow. */
-  protected registerWithProvider(): void {
-    const t = this.selected();
-    if (!t) return;
-    this.busy.set(true);
-    this.api
-      .register(t.templateId, {
-        language: this.regLanguage.trim() || null,
-        senderId: this.regSenderId.trim() || null,
-        dltTemplateId: this.regDltTemplateId.trim() || null,
-      })
-      .subscribe({
-        next: (r) => {
-          this.busy.set(false);
-          if (r.success) {
-            if (r.data) this.selected.set(r.data);
-            this.flash('Template registered with MSG91.');
-            this.load();
-          } else {
-            this.flash(r.message || 'Registration failed.', true);
-          }
-        },
-        error: (e) => {
-          this.busy.set(false);
-          this.flash(e?.error?.message || 'Registration failed.', true);
-        },
-      });
+  /** Languages a campaign can use: active, with a DLT template ID. */
+  protected readyCount(t: SmsTemplate): number {
+    return t.languages.filter((l) => l.isActive && !!l.dltTemplateId).length;
   }
 
   protected createMaster(): void {
@@ -146,6 +116,11 @@ export class SmsTemplatesPanel {
     const code = this.langCode.trim();
     // Keep an existing language's active flag; only brand-new languages start active.
     const existing = this.findLanguage(t, code);
+    const dltTemplateId = this.langDltId.trim();
+    if (dltTemplateId && !/^\d+$/.test(dltTemplateId)) {
+      this.flash('The DLT template ID has digits only.', true);
+      return;
+    }
     this.busy.set(true);
     this.api
       .upsertLanguage(t.templateId, {
@@ -153,6 +128,7 @@ export class SmsTemplatesPanel {
         templateContent: this.langContent,
         isActive: existing?.isActive ?? true,
         providerTemplateName: this.langProviderName.trim(),
+        dltTemplateId,
       })
       .subscribe({
       next: (r) => {
@@ -162,6 +138,7 @@ export class SmsTemplatesPanel {
           this.langCode = '';
           this.langContent = '';
           this.langProviderName = '';
+          this.langDltId = '';
           this.flash('Language saved.');
           this.load();
         } else {
@@ -179,17 +156,19 @@ export class SmsTemplatesPanel {
     this.langCode = l.language;
     this.langContent = l.templateContent;
     this.langProviderName = l.providerTemplateName ?? '';
+    this.langDltId = l.dltTemplateId ?? '';
   }
 
   /**
    * Picking a language code loads that language's stored Tata Tele template
-   * name (or clears the field for a new language), so a save never wipes an
+   * name and DLT ID (or clears them for a new language), so a save never wipes an
    * existing name or copies one language's name onto another.
    */
   protected onLangCodeChange(code: string): void {
     this.langCode = code;
     const t = this.selected();
     this.langProviderName = (t && this.findLanguage(t, code)?.providerTemplateName) ?? '';
+    this.langDltId = (t && this.findLanguage(t, code)?.dltTemplateId) ?? '';
   }
 
   private findLanguage(t: SmsTemplate, code: string): SmsTemplateLanguage | undefined {

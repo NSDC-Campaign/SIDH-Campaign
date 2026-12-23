@@ -22,6 +22,8 @@ export interface SmsTemplateLanguage {
   isActive: boolean;
   /** Name of this language's DLT template in the Tata Tele SMS Template Manager (Tata sends templates by name). */
   providerTemplateName?: string | null;
+  /** DLT template ID of this language; a campaign can be sent only in a language that has one. */
+  dltTemplateId?: string | null;
 }
 
 export interface SmsTemplate {
@@ -42,12 +44,32 @@ export interface SmsTemplate {
   languages: SmsTemplateLanguage[];
 }
 
+/** An approved template on Tata Tele's own list: one text in one language. */
+export interface TataSmsTemplate {
+  templateId: number;
+  language: string;
+  name: string;
+  text: string;
+  dltTemplateId: string;
+  /** Why it cannot be used; null when it can. */
+  problem: string | null;
+}
+
+export interface TataSmsTemplateList {
+  available: boolean;
+  /** Why the list is missing or not complete; null when it is fine. */
+  reason: string | null;
+  templates: TataSmsTemplate[];
+}
+
 export interface UpsertTemplateLanguageRequest {
   language: string;
   templateContent: string;
   isActive: boolean;
   /** Left out keeps the stored name; an empty string clears it. */
   providerTemplateName?: string | null;
+  /** DLT template ID (digits). Left out keeps the stored ID; an empty string clears it. */
+  dltTemplateId?: string | null;
 }
 
 /** Registers a template with MSG91 (addTemplate) to obtain a sendable template id. */

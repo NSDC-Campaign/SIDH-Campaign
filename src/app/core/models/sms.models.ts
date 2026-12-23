@@ -4,7 +4,6 @@ export interface SendSmsRequest {
   campaignId: number;
   /** SIDH candidate reference — the number is resolved from SIDH server-side. */
   referenceId: string;
-  message: string;
   providerId?: number | null;
 }
 

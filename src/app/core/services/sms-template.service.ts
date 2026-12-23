@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/auth.models';
-import { RegisterSmsTemplateRequest, SmsTemplate, UpsertTemplateLanguageRequest } from '../models/sms-template.models';
+import { RegisterSmsTemplateRequest, SmsTemplate, TataSmsTemplateList, UpsertTemplateLanguageRequest } from '../models/sms-template.models';
 
 @Injectable({ providedIn: 'root' })
 export class SmsTemplateService {
@@ -12,6 +12,11 @@ export class SmsTemplateService {
 
   getTemplates(): Observable<ApiResponse<SmsTemplate[]>> {
     return this.http.get<ApiResponse<SmsTemplate[]>>(this.baseUrl);
+  }
+
+  /** The approved templates from Tata Tele; `refresh` asks Tata again instead of using the list of the last minutes. */
+  getTataTemplates(refresh: boolean): Observable<ApiResponse<TataSmsTemplateList>> {
+    return this.http.get<ApiResponse<TataSmsTemplateList>>(`${this.baseUrl}/tata`, { params: { refresh } });
   }
 
   create(templateName: string): Observable<ApiResponse<SmsTemplate>> {
