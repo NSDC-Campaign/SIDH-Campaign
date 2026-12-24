@@ -108,8 +108,8 @@ export class FormRenderPage {
   protected readonly optOutState = signal<'idle' | 'confirm' | 'sending' | 'done' | 'error'>('idle');
 
   /**
-   * The short privacy notice shown above the questions, in the form's current language. Null until it loads, or if
-   * the notice file is unavailable (the form never depends on it).
+   * The privacy notice this form links to, in the form's current language: its title and version. Null until it loads,
+   * or if the notice file is unavailable (the form never depends on it).
    */
   protected readonly notice = signal<RenderedNotice | null>(null);
 

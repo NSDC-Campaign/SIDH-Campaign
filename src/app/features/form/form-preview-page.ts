@@ -49,9 +49,8 @@ export class FormPreviewPage {
   protected readonly html = signal<SafeHtml | null>(null);
 
   /**
-   * The short privacy notice, exactly as a candidate will see it above the questions. The preview exists so the
-   * form can be approved as candidates see it, so it shows the notice too. The key is the form name; when the
-   * admin list did not pass one, the template file name without ".html" (they match for the forms in use).
+   * The privacy notice linked below the preview. The key is the form name; when the admin list did not pass one, the
+   * template file name without ".html" (they match for the forms in use).
    */
   protected readonly notice = signal<RenderedNotice | null>(null);
 
