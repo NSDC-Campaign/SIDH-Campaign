@@ -5,6 +5,14 @@ import { AccessService } from '../../core/services/access.service';
 import { NsdcSyncService } from '../../core/services/nsdc-sync.service';
 import { NsdcStateRow, NsdcSyncRun, NsdcSyncStatus } from '../../core/models/nsdc-sync.models';
 
+/** One line of a calculation: its sign ('' for the starting number), what it is, and the number. */
+interface CalcLine {
+  sign: '' | '+' | '−' | '=';
+  label: string;
+  hint?: string;
+  value: number;
+}
+
 /**
  * Candidate data sync. Twice a year (1 January and 1 July) and on "Sync all states", the API copies all certified candidates from NSDC into the
  * app's database (names and phone numbers encrypted), and campaigns read them from there. Every night at 02:00 it also
@@ -18,6 +26,7 @@ import { NsdcStateRow, NsdcSyncRun, NsdcSyncStatus } from '../../core/models/nsd
   selector: 'app-candidate-sync-page',
   imports: [DatePipe, DecimalPipe, NgTemplateOutlet, PortalNav],
   templateUrl: './candidate-sync-page.html',
+  styleUrl: './candidate-sync-page.scss',
 })
 export class CandidateSyncPage {
   private readonly api = inject(NsdcSyncService);
@@ -36,6 +45,77 @@ export class CandidateSyncPage {
   );
 
   protected readonly lastSuccess = computed(() => (this.status()?.runs ?? []).find((r) => r.status === 'Succeeded') ?? null);
+
+  // --- The calculations ------------------------------------------------------
+  // Worked out here from the counts each sync saves with its run, so they cost no extra call and no counting.
+
+  /** Every scheme's candidates added up; a person in two schemes is in it twice. */
+  private readonly schemeSum = computed(() => (this.status()?.perScheme ?? []).reduce((sum, p) => sum + p.candidates, 0));
+
+  /** "SP and STT". */
+  private readonly schemeNames = computed(() => (this.status()?.perScheme ?? []).map((p) => p.scheme).join(' and '));
+
+  /** From the stored records to the total candidates. */
+  protected readonly totalCalc = computed<CalcLine[]>(() => {
+    const s = this.status();
+    if (!s || s.rows === 0) return [];
+    const lines: CalcLine[] = [
+      { sign: '', label: 'Records stored', hint: 'One per candidate per batch', value: s.rows },
+      { sign: '−', label: 'Extra batches', hint: 'Same person, same scheme, another batch', value: s.rows - this.schemeSum() },
+    ];
+    if (s.perScheme.length > 1) lines.push(this.inBothLine(s));
+    lines.push({ sign: '=', label: 'Total candidates', value: s.candidates });
+    return lines;
+  });
+
+  /** From each scheme's candidates to the total candidates; empty with a single scheme. */
+  protected readonly schemeCalc = computed<CalcLine[]>(() => {
+    const s = this.status();
+    if (!s || s.perScheme.length < 2) return [];
+    return [
+      ...s.perScheme.map((p, i): CalcLine => ({
+        sign: i === 0 ? '' : '+',
+        label: `${p.scheme} candidates`,
+        hint: p.notSeen > 0 ? `${p.notSeen.toLocaleString('en-US')} record(s) not seen in the last sync` : undefined,
+        value: p.candidates,
+      })),
+      this.inBothLine(s),
+      { sign: '=', label: 'Total candidates', value: s.candidates },
+    ];
+  });
+
+  private inBothLine(s: NsdcSyncStatus): CalcLine {
+    return {
+      sign: '−',
+      label: s.perScheme.length === 2 ? `In both ${this.schemeNames()}` : 'In more than one scheme',
+      hint: 'Same person, so counted once',
+      value: this.schemeSum() - s.candidates,
+    };
+  }
+
+  /** What the last successful sync did with the records it received. */
+  protected readonly syncCalcOpen = signal(false);
+  protected readonly syncCalc = computed<CalcLine[]>(() => {
+    const r = this.lastSuccess();
+    if (!r) return [];
+    const lines: CalcLine[] = [
+      { sign: '', label: 'Added', hint: 'New records', value: r.inserted },
+      { sign: '+', label: 'Updated', hint: 'Changed at NSDC', value: r.updated },
+      { sign: '+', label: 'Unchanged', hint: 'Already stored, same as before', value: r.unchanged },
+    ];
+    if (r.duplicates > 0) lines.push({ sign: '+', label: 'Repeated', hint: 'Sent more than once by NSDC, ignored', value: r.duplicates });
+    if (r.skipped > 0) lines.push({ sign: '+', label: 'Skipped', hint: 'No candidate ID', value: r.skipped });
+    lines.push({ sign: '=', label: 'Received from NSDC', value: r.recordsReceived });
+    return lines;
+  });
+
+  /** Every state's candidates added up, against the total; null while nothing is stored. */
+  protected readonly stateTotal = computed(() => {
+    const s = this.status();
+    if (!s || s.candidates === 0) return null;
+    const sum = s.perState.reduce((total, row) => total + row.candidates, 0);
+    return { sum, repeated: sum - s.candidates, candidates: s.candidates };
+  });
 
   // --- Sync selected states: a searchable multi-select ---------------------
   protected readonly pickerOpen = signal(false);

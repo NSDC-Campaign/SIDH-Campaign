@@ -231,11 +231,52 @@
       </div>
     </div>
 
-    @if (s.perScheme.length > 1) {
-      <div class="small text-muted mb-3">
-        @for (p of s.perScheme; track p.scheme; let last = $last) {
-          <span><strong>{{ p.scheme }}</strong>: {{ p.candidates | number }} candidates, {{ p.notSeen | number }} not seen</span>{{ last ? '' : ' · ' }}
-        }
+    @if (totalCalc().length > 0) {
+      <div class="card shadow-sm mb-3">
+        <div class="card-header bg-transparent fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>How the candidates are counted</span>
+          <span class="text-muted small fw-normal">Saved after each sync, so opening this page does not call NSDC.</span>
+        </div>
+        <div class="card-body">
+          <div class="row g-4">
+            <div class="col-12" [class.col-lg-6]="schemeCalc().length > 0">
+              <div class="calc-title mb-2" id="calcTotal">From records to candidates</div>
+              <ng-container [ngTemplateOutlet]="calcTable" [ngTemplateOutletContext]="{ lines: totalCalc(), titleId: 'calcTotal' }" />
+            </div>
+            @if (schemeCalc().length > 0) {
+              <div class="col-12 col-lg-6">
+                <div class="calc-title mb-2" id="calcScheme">By scheme</div>
+                <ng-container [ngTemplateOutlet]="calcTable" [ngTemplateOutletContext]="{ lines: schemeCalc(), titleId: 'calcScheme' }" />
+              </div>
+            }
+          </div>
+
+          @if (lastSuccess(); as r) {
+            <div class="border-top mt-3 pt-3">
+              <button type="button" class="btn btn-link btn-sm p-0 calc-toggle" id="calcSync" aria-controls="calcSyncPanel"
+                [attr.aria-expanded]="syncCalcOpen()" (click)="syncCalcOpen.set(!syncCalcOpen())">
+                <i class="bi me-1" [class.bi-chevron-right]="!syncCalcOpen()" [class.bi-chevron-down]="syncCalcOpen()"></i>What the last sync did
+              </button>
+              <div id="calcSyncPanel" [hidden]="!syncCalcOpen()">
+                <div class="row g-4 mt-0">
+                  <div class="col-12 col-lg-6">
+                    <div class="text-muted small mb-2">{{ how(r) }} · {{ r.finishedAt | date: 'd MMM y, h:mm a' }}</div>
+                    <ng-container [ngTemplateOutlet]="calcTable" [ngTemplateOutletContext]="{ lines: syncCalc(), titleId: 'calcSync' }" />
+                    <div class="small mt-2">
+                      @if (r.continuesRunId) {
+                        <span class="text-muted">This sync continued run {{ r.continuesRunId }}, so it received only the records that were left.</span>
+                      } @else if (r.recordsReceived === r.totalReported) {
+                        <span class="text-success-emphasis"><i class="bi bi-check-circle-fill me-1"></i>NSDC reported {{ r.totalReported | number }}: all received.</span>
+                      } @else {
+                        <span class="text-warning-emphasis"><i class="bi bi-exclamation-circle me-1"></i>NSDC reported {{ r.totalReported | number }}, which is different. Its list may have changed during the sync.</span>
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
       </div>
     }
 
@@ -303,6 +344,15 @@
           </tbody>
         </table>
       </div>
+      @if (stateTotal(); as t) {
+        <div class="card-footer state-total">
+          <span>All states added up <strong>{{ t.sum | number }}</strong></span>
+          <span class="calc-sign minus">−</span>
+          <span>Counted in more than one state <strong>{{ t.repeated | number }}</strong></span>
+          <span class="calc-sign equals">=</span>
+          <span class="state-total-result">Total candidates <strong>{{ t.candidates | number }}</strong></span>
+        </div>
+      }
     </div>
 
     <div class="card shadow-sm">
@@ -368,6 +418,29 @@
       </div>
     </div>
   }
+
+  <!-- One calculation: a line per number with its sign, ending in the result. -->
+  <ng-template #calcTable let-lines="lines" let-titleId="titleId">
+    <table class="calc" [attr.aria-labelledby]="titleId">
+      <tbody>
+        @for (line of lines; track line.label) {
+          <tr [class.calc-minus]="line.sign === '−'" [class.calc-equals]="line.sign === '='">
+            <td class="calc-sign-cell">
+              @if (line.sign) {
+                <span class="calc-sign" [class.plus]="line.sign === '+'" [class.minus]="line.sign === '−'"
+                  [class.equals]="line.sign === '='">{{ line.sign }}</span>
+              }
+            </td>
+            <th scope="row">
+              {{ line.label }}
+              @if (line.hint) { <span class="calc-hint">{{ line.hint }}</span> }
+            </th>
+            <td class="calc-value">{{ line.value | number }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </ng-template>
 
   <!-- The state chips, search and list, shared by "Sync states" and "Sync by date". -->
   <ng-template #statePicker>

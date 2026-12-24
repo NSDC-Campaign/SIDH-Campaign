@@ -1,0 +1,121 @@
+/* The calculations on the candidate sync page. Colours are the theme's tokens, so light and dark both work.
+   + is green, − is amber, = is blue; the sign itself is always shown, so colour is never the only clue. */
+
+.calc-title {
+  font-weight: 600;
+  color: var(--phx-heading);
+}
+
+.calc {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+
+  th,
+  td {
+    padding: 0.5rem 0.625rem;
+    font-weight: 400;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--phx-border-soft);
+  }
+
+  .calc-sign-cell {
+    width: 2.75rem;
+  }
+
+  .calc-value {
+    text-align: right;
+    white-space: nowrap;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--phx-heading);
+  }
+
+  .calc-minus .calc-value {
+    color: var(--phx-warning-text);
+  }
+
+  .calc-equals {
+    th,
+    td {
+      background: var(--phx-primary-soft);
+      border-bottom: 0;
+      font-weight: 700;
+      color: var(--phx-primary-text);
+    }
+
+    .calc-value {
+      font-size: 1.125rem;
+    }
+
+    > :first-child {
+      border-radius: var(--phx-radius) 0 0 var(--phx-radius);
+    }
+
+    > :last-child {
+      border-radius: 0 var(--phx-radius) var(--phx-radius) 0;
+    }
+  }
+}
+
+.calc-hint {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--phx-muted);
+}
+
+.calc-sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-weight: 700;
+  line-height: 1;
+
+  &.plus {
+    background: var(--phx-success-soft);
+    color: var(--phx-success-text);
+  }
+
+  &.minus {
+    background: var(--phx-warning-soft);
+    color: var(--phx-warning-text);
+  }
+
+  &.equals {
+    background: var(--phx-primary);
+    color: #fff;
+  }
+}
+
+.calc-toggle {
+  color: var(--phx-primary-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.state-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  border-top: 1px solid var(--phx-border);
+
+  strong {
+    font-variant-numeric: tabular-nums;
+    color: var(--phx-heading);
+  }
+
+  .state-total-result {
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--phx-radius);
+    background: var(--phx-primary-soft);
+    color: var(--phx-primary-text);
+
+    strong {
+      color: inherit;
+    }
+  }
+}
