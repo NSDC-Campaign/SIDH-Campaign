@@ -46,6 +46,13 @@ function isTerminal(code: string | null): boolean {
   return !!code && TERMINAL_DISPOSITIONS.includes(code.toLowerCase());
 }
 
+/**
+ * The "I agree" tick box, the privacy notice link and "Do not contact me again". Off since 24 Dec 2026 by
+ * decision of the project owner, to be worked on later. Set to true to bring all three back. While it is off, answers are sent
+ * without consent (consentGiven false, no consent record), so the API setting Consent:Enforce must stay false.
+ */
+const SHOW_PRIVACY_LINES: boolean = false;
+
 /** Languages written right to left. */
 const RTL_LANGUAGES = ['ur'];
 
@@ -101,6 +108,9 @@ export class FormRenderPage {
   protected readonly html = signal<SafeHtml | null>(null);
   protected readonly validationErrors = signal<string[]>([]);
 
+  /** See SHOW_PRIVACY_LINES. */
+  protected readonly showPrivacyLines: boolean = SHOW_PRIVACY_LINES;
+
   /**
    * "Do not contact me again". idle -> confirm (asks once, so a mis-tap does nothing) -> sending -> done.
    * Withdrawing is always possible from a valid link, including after the form has been submitted.
@@ -122,7 +132,9 @@ export class FormRenderPage {
    */
   protected readonly consentChecked = signal(false);
   protected readonly hasOwnConsent = signal(false);
-  protected readonly needsConsentLine = computed(() => !this.hasOwnConsent() && !isTerminal(this.steps().disposition));
+  protected readonly needsConsentLine = computed(
+    () => this.showPrivacyLines && !this.hasOwnConsent() && !isTerminal(this.steps().disposition),
+  );
 
   /** Link to the full notice, for this form and language. */
   protected readonly noticeLink = computed(() => {
@@ -292,7 +304,8 @@ export class FormRenderPage {
     // style ending needs none.
     const endsEarly = isTerminal(this.steps().disposition);
     const consentGiven = this.hasOwnConsent() ? !!values['Consent'] : this.consentChecked();
-    if (!consentGiven && !endsEarly) {
+    const consentNeeded = this.showPrivacyLines || this.hasOwnConsent();
+    if (consentNeeded && !consentGiven && !endsEarly) {
       this.validationErrors.set([this.t('consentNeeded')]);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -304,7 +317,8 @@ export class FormRenderPage {
     this.api.submit({
       token: this.token,
       consentGiven,
-      noticeVersion: this.notice()?.version ?? null,
+      // Only when the page linked to the notice: never record that a person was shown one they could not see.
+      noticeVersion: this.showPrivacyLines ? (this.notice()?.version ?? null) : null,
       values,
       source: this.source,
       agentId: this.agentId,

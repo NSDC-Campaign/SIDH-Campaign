@@ -106,6 +106,7 @@
     }
   </main>
 
+  @if (showPrivacyLines) {
   <footer class="form-footer text-center text-muted small py-3">
     @if (hasOwnConsent() && notice(); as n) {
       <a [href]="noticeLink()" target="_blank" rel="noopener">{{ n.ui.title }}</a>
@@ -139,4 +140,5 @@
       </div>
     }
   </footer>
+  }
 </div>
