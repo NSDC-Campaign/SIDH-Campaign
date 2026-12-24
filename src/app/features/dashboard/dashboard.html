@@ -93,11 +93,7 @@
               <div class="kpi-value">{{ (form()?.totalForms ?? s.totalForms) | number }}</div>
               <hr />
               <div class="kpi-foot">
-                @if (form(); as fm) {
-                  <span class="chip soft-gray">{{ fm.totalFields | number }}</span> questions in all
-                } @else {
-                  Form templates
-                }
+                Form templates
               </div>
             </div>
           </div>

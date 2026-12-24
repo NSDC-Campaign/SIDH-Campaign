@@ -71,7 +71,6 @@ export interface IvrsStatistics {
 /** GET /api/dashboard/form-statistics */
 export interface FormStatistics {
   totalForms: number;
-  totalFields: number;
   totalResponses: number;
   totalFieldEntries: number;
   submissionRate: number;
