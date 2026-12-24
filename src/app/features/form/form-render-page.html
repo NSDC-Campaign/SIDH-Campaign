@@ -40,10 +40,11 @@
           @if (languages().length > 0) {
             <div class="d-flex align-items-center gap-1 ms-auto flex-shrink-0">
               <i class="bi bi-translate text-muted"></i>
-              <select class="form-select form-select-sm w-auto" [value]="currentLang()"
+              <!-- [selected] on the options, not [value] here: the value is set before the options exist, and is then lost. -->
+              <select class="form-select form-select-sm w-auto"
                 (change)="changeLanguage($any($event.target).value)" aria-label="Form language">
                 @for (l of selectableLanguages(); track l) {
-                  <option [value]="l">{{ langName(l) }}</option>
+                  <option [value]="l" [selected]="l === currentLang()">{{ langName(l) }}</option>
                 }
               </select>
             </div>
