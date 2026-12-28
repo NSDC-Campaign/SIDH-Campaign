@@ -38,6 +38,40 @@
   box-shadow: var(--phx-shadow);
 }
 
+/* The plan of a send to every state is long: it scrolls on its own, with its headings and total in view. */
+.sms-plan {
+  max-height: 20rem;
+  overflow: auto;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.375rem;
+
+  thead th,
+  tfoot td {
+    position: sticky;
+    background: var(--bs-body-bg);
+    z-index: 1;
+  }
+
+  thead th {
+    top: 0;
+  }
+
+  tfoot td {
+    bottom: 0;
+    border-top: 1px solid var(--bs-border-color);
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 0.75rem;
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: 0.75rem;
+  }
+}
+
 .modal-card-lg {
   max-width: 46rem;
   max-height: 90vh;

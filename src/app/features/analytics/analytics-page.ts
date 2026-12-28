@@ -401,8 +401,13 @@ export class AnalyticsPage {
 
   // Overview
   protected readonly performanceOpt = computed(() => charts.performanceOption(this.tokens(), this.data()?.timeline ?? [], this.grain()));
+  protected readonly showDelivered = charts.SHOW_DELIVERED;
   protected readonly funnelOpt = computed(() =>
-    charts.funnelOption(this.tokens(), this.data()?.funnel ?? [], ['#3874ff', '#00b8d9', '#8b5cf6', '#25b003']),
+    charts.funnelOption(
+      this.tokens(),
+      (this.data()?.funnel ?? []).filter((s) => this.showDelivered || s.key !== 'reached'),
+      this.showDelivered ? ['#3874ff', '#00b8d9', '#8b5cf6', '#25b003'] : ['#3874ff', '#00b8d9', '#25b003'],
+    ),
   );
   protected readonly statusOpt = computed(() => charts.statusOption(this.tokens(), this.data()?.campaignStatuses ?? []));
   protected readonly topCampaignsOpt = computed(() => charts.topCampaignsOption(this.tokens(), this.data()?.topCampaigns ?? []));

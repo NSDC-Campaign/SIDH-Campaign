@@ -39,9 +39,13 @@ export class AccessService {
     });
   }
 
-  /** True when the user may use the policy; also true while the answer is not known yet. */
+  /**
+   * True when the user may use the policy; also true while the answer is not known yet, except for managing users:
+   * few people may, so that link appears only once the API has said yes.
+   */
   can(policy: AccessPolicy): boolean {
     const known = this.policies();
+    if (policy === 'UserManagement') return known?.[policy] === true;
     return known === null || known[policy] !== false;
   }
 

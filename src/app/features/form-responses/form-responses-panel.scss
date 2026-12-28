@@ -107,3 +107,109 @@
   font-size: 0.72rem;
   font-weight: 700;
 }
+
+/* Breakdown by question: one small card per question. */
+.question-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+  gap: 1rem;
+
+  &.written {
+    grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  }
+}
+
+.section-title {
+  margin: 1.75rem 0 0.15rem;
+  color: var(--phx-heading);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.question-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--phx-border);
+  border-radius: var(--phx-radius);
+  background: var(--phx-surface);
+
+  header {
+    margin-bottom: 0.75rem;
+  }
+
+  h3 {
+    margin: 0;
+    color: var(--phx-heading);
+    font-size: 0.92rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  header span {
+    color: var(--phx-muted);
+    font-size: 0.75rem;
+  }
+}
+
+.answer-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 2.6rem;
+  column-gap: 0.5rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.84rem;
+
+  &.others {
+    color: var(--phx-muted);
+  }
+}
+
+.answer-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  // A form's own choices are few and can be a full sentence, so they wrap rather than being cut.
+  &.full {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+.answer-count,
+.answer-share {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-count {
+  color: var(--phx-heading);
+  font-weight: 700;
+}
+
+.answer-share {
+  color: var(--phx-muted);
+}
+
+.answer-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  margin-top: 0.2rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--phx-border-soft);
+
+  span {
+    display: block;
+    height: 100%;
+    min-width: 2px;
+    border-radius: inherit;
+    background: var(--phx-primary);
+  }
+}
+
+.see-all {
+  align-self: flex-start;
+  margin-top: auto;
+}

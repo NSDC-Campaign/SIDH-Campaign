@@ -11,6 +11,7 @@
         Only reference IDs are kept here — never names or phone numbers.
       </p>
     </div>
+    @if (access.can('DataExport')) {
     <button class="btn btn-outline-primary btn-sm text-nowrap" (click)="exportCsv()" [disabled]="exporting()">
       @if (exporting()) {
         <span class="spinner-border spinner-border-sm me-1"></span>
@@ -19,6 +20,7 @@
       }
       Export for SIDH (CSV)
     </button>
+    }
   </div>
 
   @if (message(); as m) {

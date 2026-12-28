@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/auth.models';
 import {
+  FieldValueCount,
+  FormAnswersRequest,
   FormResponseQueryRequest,
   FormResponseRow,
   FormResponseSchema,
@@ -31,5 +33,10 @@ export class FormResponsesService {
   /** Completion dashboard for a form: sent vs submitted + per-field breakdown for the filters. */
   stats(formId: number, request: FormResponseQueryRequest): Observable<ApiResponse<FormResponseStats>> {
     return this.http.post<ApiResponse<FormResponseStats>>(`${this.baseUrl}/${formId}/response-stats`, request);
+  }
+
+  /** The different answers to one question, most common first. */
+  answers(formId: number, request: FormAnswersRequest): Observable<ApiResponse<PagedResult<FieldValueCount>>> {
+    return this.http.post<ApiResponse<PagedResult<FieldValueCount>>>(`${this.baseUrl}/${formId}/response-answers`, request);
   }
 }

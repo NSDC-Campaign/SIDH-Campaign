@@ -1,0 +1,46 @@
+<dialog #dialog class="answers" [attr.aria-label]="'All answers: ' + (question().field | humanize)" (close)="closed.emit()" (click)="onClick($event)">
+  <div class="answers-body">
+    <header>
+      <div class="d-flex align-items-start justify-content-between gap-2">
+        <div class="answers-title">
+          <h2>{{ question().field | humanize }}</h2>
+          <p>{{ question().answers | number }} answers · {{ question().distinct | number }} different</p>
+        </div>
+        <button type="button" class="answers-close" aria-label="Close" (click)="close()"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="answers-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input #box type="search" class="form-control form-control-sm" placeholder="Search these answers…"
+          aria-label="Search these answers" autofocus (input)="onFind(box.value)" (keyup.enter)="onFind(box.value, true)" />
+      </div>
+      @if (find() && !loading() && !failed()) {
+        <p class="mt-2">{{ total() | number }} matching “{{ find() }}”</p>
+      }
+    </header>
+
+    <div class="answers-list" tabindex="0" role="region" aria-label="Answers">
+      <ol>
+        @for (a of items(); track a.value) {
+          <li>
+            <span class="answer">{{ a.value | humanize: 'value' }}</span>
+            <span class="count">{{ a.count | number }}</span>
+            <span class="percent">{{ share(a.count, question().answers) }}</span>
+          </li>
+        }
+      </ol>
+      <div class="answers-foot" aria-live="polite">
+        @if (loading()) {
+          <span class="spinner-border spinner-border-sm me-2"></span>Loading…
+        } @else if (failed()) {
+          Could not load the answers.
+          <button type="button" class="btn btn-link btn-sm" (click)="retry()">Try again</button>
+        } @else if (items().length === 0) {
+          No matching answers.
+        } @else if (items().length < total()) {
+          <div class="mb-2">Showing {{ items().length | number }} of {{ total() | number }}</div>
+          <button type="button" class="btn btn-outline-primary btn-sm" (click)="more()">Show more</button>
+        }
+      </div>
+    </div>
+  </div>
+</dialog>

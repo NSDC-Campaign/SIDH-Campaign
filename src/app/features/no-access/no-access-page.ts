@@ -20,8 +20,8 @@ import { AccessService } from '../../core/services/access.service';
         <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
           @if (access.can('Reporting')) {
             <a routerLink="/dashboard" class="btn btn-primary">Go to Dashboard</a>
+            <a routerLink="/forms" class="btn btn-outline-secondary">Go to Forms</a>
           }
-          <a routerLink="/forms" class="btn btn-outline-secondary">Go to Forms</a>
         </div>
       </div>
     </div>

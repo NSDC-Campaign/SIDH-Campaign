@@ -69,7 +69,7 @@
             <option value="Agent">Agent</option>
           </select>
           @if (fields().length > 0) {
-            <app-add-filter [fields]="fields()" [used]="usedFields()" (picked)="addFilter($event)" />
+            <app-add-filter [fields]="fields()" [choices]="choices()" [used]="usedFields()" (picked)="addFilter($event)" />
           }
           @if (filtersActive()) {
             <button type="button" class="btn btn-link btn-sm text-decoration-none" (click)="resetFilters()">Clear all</button>
@@ -79,9 +79,9 @@
         @if (activeFilters().length > 0) {
           <div class="filter-chips">
             @for (f of activeFilters(); track f.field) {
-              <span class="filter-chip" [title]="f.field + ' = ' + f.value">
+              <span class="filter-chip" [title]="(f.field | humanize) + ': ' + (f.value | answer: f.field : choices())">
                 <span class="chip-key">{{ f.field | humanize }}:</span>
-                <span class="chip-value">{{ f.value | humanize: 'value' }}</span>
+                <span class="chip-value">{{ f.value | answer: f.field : choices() }}</span>
                 <button type="button" [attr.aria-label]="'Remove filter ' + (f.field | humanize)" (click)="removeFilter(f.field)">
                   <i class="bi bi-x"></i>
                 </button>
@@ -175,36 +175,82 @@
     </ul>
 
     @if (view() === 'breakdown') {
-      <!-- Per-question breakdowns (reflect the active filters) -->
-      <div class="card shadow-sm">
-        <div class="card-header bg-white small text-muted">
-          Answers across {{ stats()?.matching ?? 0 }} matching submission(s)
+      <!-- Per-question breakdowns (reflect the active filters), in the order the form asks them -->
+      @if (stats()?.fields?.length) {
+        <p class="text-muted small mb-3">Answers across {{ stats()!.matching | number }} matching submission(s)</p>
+
+        @if (choiceQuestions().length) {
+          <div class="question-grid">
+            @for (q of choiceQuestions(); track q.field) {
+              <section class="question-card">
+                <header>
+                  <h3 [title]="q.field">{{ q.field | humanize }}</h3>
+                  <span>{{ q.answers | number }} answered</span>
+                </header>
+                @for (v of q.values; track v.value) {
+                  <div class="answer-row">
+                    <span class="answer-text full">{{ v.value | answer: q.field : choices() }}</span>
+                    <span class="answer-count">{{ v.count | number }}</span>
+                    <span class="answer-share">{{ share(v.count, q.answers) }}</span>
+                    <span class="answer-bar"><span [style.width.%]="(v.count / q.answers) * 100"></span></span>
+                  </div>
+                }
+              </section>
+            }
+          </div>
+        }
+
+        @if (typedQuestions().length) {
+          <h2 class="section-title">Written answers</h2>
+          <p class="text-muted small mb-3">
+            Candidates type these themselves, so the most common ones are shown. Phone numbers and emails are hidden.
+          </p>
+          <div class="question-grid written">
+            @for (q of typedQuestions(); track q.field) {
+              <section class="question-card">
+                <header>
+                  <h3 [title]="q.field">{{ q.field | humanize }}</h3>
+                  <span>{{ q.distinct | number }} different {{ q.distinct === 1 ? 'answer' : 'answers' }}</span>
+                </header>
+                @for (v of q.values; track v.value) {
+                  <div class="answer-row">
+                    <span class="answer-text" [title]="v.value">{{ v.value | humanize: 'value' }}</span>
+                    <span class="answer-count">{{ v.count | number }}</span>
+                    <span class="answer-share">{{ share(v.count, q.answers) }}</span>
+                    <span class="answer-bar"><span [style.width.%]="barWidth(v.count, q.values)"></span></span>
+                  </div>
+                }
+                @if (q.distinct > q.values.length) {
+                  <div class="answer-row others">
+                    <span class="answer-text">Other answers</span>
+                    <span class="answer-count">{{ otherAnswers(q) | number }}</span>
+                    <span class="answer-share">{{ share(otherAnswers(q), q.answers) }}</span>
+                  </div>
+                  <button type="button" class="btn btn-outline-primary btn-sm see-all" (click)="seeAll.set(q)"
+                    [attr.aria-label]="'See all answers to ' + (q.field | humanize)">See all</button>
+                }
+              </section>
+            }
+          </div>
+        }
+
+        @if (seeAll(); as q) {
+          <app-answers-panel [formId]="selectedFormId()!" [question]="q" [request]="statsRequest()" (closed)="seeAll.set(null)" />
+        }
+      } @else {
+        <div class="card shadow-sm">
+          <div class="card-body text-muted">
+            @if (loadingStats()) {
+              <span class="spinner-border spinner-border-sm me-2"></span>Loading…
+            } @else if (statsFailed()) {
+              Could not load the breakdown.
+              <button type="button" class="btn btn-link btn-sm" (click)="applyFilters()">Try again</button>
+            } @else {
+              No answers match the current filters.
+            }
+          </div>
         </div>
-        <div class="card-body">
-          @if (stats()?.fields?.length) {
-            <div class="row g-4">
-              @for (fb of stats()!.fields; track fb.field) {
-                <div class="col-md-6 col-xl-4">
-                  <div class="fw-semibold text-truncate mb-2" [title]="fb.field">{{ fb.field | humanize }}</div>
-                  @for (vc of fb.values; track vc.value) {
-                    <div class="mb-2">
-                      <div class="d-flex justify-content-between small">
-                        <span class="text-truncate me-2" [title]="vc.value">{{ vc.value | humanize: 'value' }}</span>
-                        <span class="text-muted">{{ vc.count }}</span>
-                      </div>
-                      <div class="progress" style="height: 6px">
-                        <div class="progress-bar" [style.width.%]="barWidth(vc.count, fb.values)"></div>
-                      </div>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          } @else {
-            <p class="text-muted mb-0">No answers match the current filters.</p>
-          }
-        </div>
-      </div>
+      }
     } @else {
       <!-- Results -->
       <div class="card shadow-sm">

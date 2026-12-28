@@ -834,7 +834,7 @@ export class CampaignDetailPage {
   protected readonly testBusy = signal(false);
   protected readonly testResult = signal<{ ok: boolean; text: string } | null>(null);
 
-  /** People and files per language, asked for when the confirmation opens. */
+  /** The files in sending order, asked for when the confirmation opens. */
   protected readonly smsCount = signal<CampaignSmsCount | null>(null);
   protected readonly smsCountLoading = signal(false);
   private readonly smsLanguage = signal<string | null>(null);
@@ -854,7 +854,7 @@ export class CampaignDetailPage {
     this.testResult.set(null);
   }
 
-  /** The final confirmation, with how many people get each language. */
+  /** The final confirmation, with the full plan of files. */
   private confirmSms(): void {
     if (this.smsCountLoading()) return;
     if (!this.smsCheck()?.byFile) {
@@ -961,10 +961,12 @@ export class CampaignDetailPage {
   /** An SMS send to at least this many people needs the number typed in before it starts. */
   protected readonly largeSendThreshold = 10000;
   protected readonly largeConfirmText = signal('');
-  protected readonly needsLargeConfirm = computed(() => this.isSms() && this.sendCount() >= this.largeSendThreshold);
+  /** Who gets the SMS: the plan's total once it is there (it leaves out those without a number or a language). */
+  protected readonly smsPeople = computed(() => this.smsCount()?.people ?? this.sendCount());
+  protected readonly needsLargeConfirm = computed(() => this.isSms() && this.smsPeople() >= this.largeSendThreshold);
   /** True when no typed confirmation is needed, or the typed number matches the count (commas and spaces ignored). */
   protected readonly largeConfirmed = computed(
-    () => !this.needsLargeConfirm() || this.largeConfirmText().replace(/\D/g, '') === String(this.sendCount()),
+    () => !this.needsLargeConfirm() || this.largeConfirmText().replace(/\D/g, '') === String(this.smsPeople()),
   );
 
   /**

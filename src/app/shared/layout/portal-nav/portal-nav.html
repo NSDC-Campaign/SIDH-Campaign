@@ -21,14 +21,14 @@
         <a class="menu-link" routerLink="/campaigns" routerLinkActive="active">
           <i class="bi bi-megaphone"></i>Campaigns
         </a>
+        <a class="menu-link" routerLink="/forms" routerLinkActive="active">
+          <i class="bi bi-ui-checks"></i>Forms
+        </a>
       }
       <!--
         SMS and WhatsApp are run from the provider's own portal, so those screens are hidden from the menu. The
         backend modules and their routes are intentionally left in place (not deleted) so they can be re-enabled.
       -->
-      <a class="menu-link" routerLink="/forms" routerLinkActive="active">
-        <i class="bi bi-ui-checks"></i>Forms
-      </a>
 
       <div class="menu-group" [class.is-open]="openMenu() === 'privacy'">
         <button type="button" class="menu-link menu-toggle" [class.active]="privacyActive()"
@@ -88,6 +88,9 @@
             </div>
           </div>
           <div class="menu-divider"></div>
+          @if (access.can('UserManagement')) {
+            <a class="menu-item" routerLink="/users" routerLinkActive="active"><i class="bi bi-people"></i><span>Users</span></a>
+          }
           <a class="menu-item" routerLink="/mfa-setup"><i class="bi bi-shield-lock"></i><span>Two-step verification</span></a>
           <a class="menu-item" routerLink="/change-password"><i class="bi bi-key"></i><span>Change password</span></a>
           <div class="menu-divider"></div>

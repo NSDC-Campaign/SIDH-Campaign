@@ -19,9 +19,9 @@
       [value]="query()" (input)="query.set(box.value)" />
 
     <ul class="picker-list list-unstyled mb-0">
-      @if (field()) {
+      @if (field(); as f) {
         @for (v of valueChoices(); track v) {
-          <li><button type="button" (click)="chooseValue(v)" [title]="v">{{ v | humanize: 'value' }}</button></li>
+          <li><button type="button" (click)="chooseValue(v)" [title]="v | answer: f.field : choices()">{{ v | answer: f.field : choices() }}</button></li>
         } @empty {
           <li class="picker-empty">No matching value</li>
         }

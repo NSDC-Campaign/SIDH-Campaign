@@ -106,7 +106,9 @@ export type AccessPolicy =
   | 'Messaging'
   | 'ContentManagement'
   | 'Reporting'
-  | 'DataProtection';
+  | 'DataProtection'
+  | 'UserManagement'
+  | 'DataExport';
 
 /** GET /api/auth/access: which policies the signed-in user passes. */
 export interface AccessInfo {

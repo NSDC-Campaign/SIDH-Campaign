@@ -17,6 +17,9 @@ export class ResetPassword {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
+  /** True on /set-password: a new user choosing a first password from the invitation e-mail. */
+  protected readonly first = this.route.snapshot.data['firstPassword'] === true;
+
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
@@ -55,7 +58,7 @@ export class ResetPassword {
           this.successMessage.set(res.message || 'Your password has been reset. You can now sign in.');
           setTimeout(() => this.router.navigate(['/login']), 2000);
         } else {
-          this.errorMessage.set(res.message || 'Unable to reset password.');
+          this.errorMessage.set(res.message || 'Unable to save the password.');
         }
       },
       error: (err) => {

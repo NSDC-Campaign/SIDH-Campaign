@@ -101,13 +101,19 @@ function dateLabel(key: string, grain: Grain): string {
   return grain === 'week' ? `Wk of ${text}` : text;
 }
 
+/**
+ * "Delivered / connected" in the performance chart and the conversion funnel. Off while no delivery reports arrive
+ * (Tata Tele's delivery callback is not connected), because it would only ever show zero. Set true once they do.
+ */
+export const SHOW_DELIVERED: boolean = false;
+
 export function performanceOption(t: ChartTokens, points: AnalyticsDailyPoint[], grain: Grain): EChartsOption {
   const rows = rollUp(points, grain);
   const labels = rows.map((r) => dateLabel(r.date, grain));
   const series = [
     { name: 'Candidates targeted', key: 'targeted' as const, colour: OUTCOME_COLOURS.cyan },
     { name: 'Messages / calls', key: 'initiated' as const, colour: OUTCOME_COLOURS.primary },
-    { name: 'Delivered / connected', key: 'delivered' as const, colour: '#8b5cf6' },
+    ...(SHOW_DELIVERED ? [{ name: 'Delivered / connected', key: 'delivered' as const, colour: '#8b5cf6' }] : []),
     { name: 'Responded', key: 'responded' as const, colour: OUTCOME_COLOURS.good },
   ];
   return {

@@ -6,11 +6,16 @@ export interface FormFieldOptions {
   values: string[];
 }
 
+/** Question → stored value → the wording the form shows for that choice ("1" → "Assessment pending"). */
+export type FormChoices = Record<string, Record<string, string>>;
+
 /** The filterable shape of a form's responses. */
 export interface FormResponseSchema {
   formId: number;
   totalResponses: number;
   fields: FormFieldOptions[];
+  /** For display only: filters send the stored value. */
+  choices: FormChoices;
 }
 
 /** A single field=value filter (AND-combined server-side). */
@@ -37,6 +42,13 @@ export interface FormResponseQueryRequest {
   disposition?: string | null;
   page: number;
   pageSize: number;
+}
+
+/** Asks for the different answers to one question, under the same filters. */
+export interface FormAnswersRequest extends FormResponseQueryRequest {
+  field: string;
+  /** Text to look for in the answers to this question. */
+  find?: string | null;
 }
 
 /** One submission, pivoted to a field→value map. */
@@ -71,6 +83,13 @@ export interface FieldValueCount {
 /** Distribution of one field's values across the matching submissions. */
 export interface FieldBreakdown {
   field: string;
+  /** The candidate types the answer, rather than choosing it from a list. */
+  typed: boolean;
+  /** Answers given to this question, over all its values. */
+  answers: number;
+  /** Different answers given. */
+  distinct: number;
+  /** Every value of a choice question; only the most common ones of a typed question. */
   values: FieldValueCount[];
 }
 

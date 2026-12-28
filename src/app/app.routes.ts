@@ -33,13 +33,13 @@ export const routes: Routes = [
     // Admin rendered preview of a form template — same renderer chrome as the
     // candidate page, but loaded by file name and without submission.
     path: 'forms/preview/:file',
-    canActivate: [authGuard],
+    canActivate: [authGuard, requireAccess('Reporting')],
     loadComponent: () => import('./features/form/form-preview-page').then((m) => m.FormPreviewPage),
     title: 'Form preview · SIDH',
   },
   {
     path: 'forms',
-    canActivate: [authGuard],
+    canActivate: [authGuard, requireAccess('Reporting')],
     loadComponent: () => import('./features/forms-admin/forms-admin-page').then((m) => m.FormsAdminPage),
     title: 'Forms · SIDH',
   },
@@ -78,6 +78,13 @@ export const routes: Routes = [
     canActivate: [authGuard, requireAccess('Reporting')],
     loadComponent: () => import('./features/candidate-sync/candidate-sync-page').then((m) => m.CandidateSyncPage),
     title: 'Candidate data sync · SIDH',
+  },
+  {
+    // Staff accounts and their roles: administrators only (enforced by the API).
+    path: 'users',
+    canActivate: [authGuard, requireAccess('UserManagement')],
+    loadComponent: () => import('./features/users/users-page').then((m) => m.UsersPage),
+    title: 'Users · SIDH',
   },
   {
     // Where a signed-in user lands when the role they hold may not use the section they opened.

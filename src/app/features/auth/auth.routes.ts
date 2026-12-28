@@ -31,6 +31,13 @@ export const AUTH_ROUTES: Routes = [
     title: 'Reset password · SIDH',
   },
   {
+    // The link a new user gets by e-mail: the same page, worded for a first password.
+    path: 'set-password',
+    component: ResetPassword,
+    data: { firstPassword: true },
+    title: 'Set password · SIDH',
+  },
+  {
     path: 'change-password',
     component: ChangePassword,
     canActivate: [authGuard],

@@ -1,5 +1,5 @@
 import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FormsAdminService } from '../../core/services/forms-admin.service';
 import { FormResponsesService } from '../../core/services/form-responses.service';
@@ -7,14 +7,19 @@ import { StatesService } from '../../core/services/states.service';
 import { StateOption } from '../../core/models/sms-template.models';
 import { FormMetadata } from '../../core/models/admin-form.models';
 import {
+  FieldBreakdown,
   FormFieldOptions,
   FormResponseFilter,
+  FormResponseQueryRequest,
   FormResponseRow,
   FormResponseSchema,
   FormResponseStats,
 } from '../../core/models/form-response.models';
-import { HumanizePipe, humanizeValue } from '../../shared/pipes/humanize.pipe';
+import { HumanizePipe } from '../../shared/pipes/humanize.pipe';
+import { AnswerPipe, answerText } from './answer.pipe';
 import { AddFilter, PickedFilter } from './add-filter';
+import { AnswersPanel } from './answers-panel';
+import { share } from './share';
 import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { deviceIcon, devicePoints } from '../../shared/charts/device-groups';
 
@@ -30,7 +35,7 @@ import { deviceIcon, devicePoints } from '../../shared/charts/device-groups';
  */
 @Component({
   selector: 'app-form-responses-panel',
-  imports: [FormsModule, DatePipe, HumanizePipe, AddFilter, DonutChart],
+  imports: [FormsModule, DatePipe, DecimalPipe, HumanizePipe, AnswerPipe, AddFilter, AnswersPanel, DonutChart],
   templateUrl: './form-responses-panel.html',
   styleUrl: './form-responses-panel.scss',
 })
@@ -50,6 +55,9 @@ export class FormResponsesPanel {
 
   protected readonly loadingForms = signal(true);
   protected readonly loading = signal(false);
+  /** The figures and the breakdown load beside the list, and can take longer. */
+  protected readonly loadingStats = signal(false);
+  protected readonly statsFailed = signal(false);
   protected readonly error = signal<string | null>(null);
 
   // Dynamic filter state: field name → selected value ('' = any).
@@ -79,6 +87,8 @@ export class FormResponsesPanel {
   protected readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
 
   protected readonly fields = computed<FormFieldOptions[]>(() => this.schema()?.fields ?? []);
+  /** The form's own wording for its choices, so a stored code such as "1" reads as the reason it stands for. */
+  protected readonly choices = computed(() => this.schema()?.choices);
   protected readonly columns = computed<string[]>(() => this.fields().map((f) => f.field));
   /** Questions with at least one answer: the only ones a filter can be set on. */
   protected readonly answeredFields = computed(() => this.fields().filter((f) => f.values.length > 0).length);
@@ -104,6 +114,15 @@ export class FormResponsesPanel {
 
   /** Responses list or the per-field breakdown; both follow the same filters. */
   protected readonly view = signal<'responses' | 'breakdown'>('responses');
+
+  /** Questions answered from a list, and questions the candidate types: shown in separate sections. */
+  protected readonly choiceQuestions = computed(() => this.stats()?.fields?.filter((f) => !f.typed) ?? []);
+  protected readonly typedQuestions = computed(() => this.stats()?.fields?.filter((f) => f.typed) ?? []);
+  /** The typed question whose answers are all open in the side panel. */
+  protected readonly seeAll = signal<FieldBreakdown | null>(null);
+  /** The filters the figures on screen were asked for with; the side panel uses the same ones. */
+  protected readonly statsRequest = signal<FormResponseQueryRequest>({ page: 1, pageSize: 20 });
+  protected readonly share = share;
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -249,9 +268,19 @@ export class FormResponsesPanel {
     });
 
     // Completion dashboard runs alongside the list and reflects the same filters.
+    this.loadingStats.set(true);
+    this.statsFailed.set(false);
     this.api.stats(formId, { ...request, page: 1 }).subscribe({
-      next: (r) => this.stats.set(r.data ?? null),
-      error: () => this.stats.set(null),
+      next: (r) => {
+        this.statsRequest.set(request);
+        this.stats.set(r.data ?? null);
+        this.loadingStats.set(false);
+      },
+      error: () => {
+        this.stats.set(null);
+        this.statsFailed.set(true);
+        this.loadingStats.set(false);
+      },
     });
   }
 
@@ -261,8 +290,13 @@ export class FormResponsesPanel {
     return max > 0 ? Math.round((count / max) * 100) : 0;
   }
 
+  /** Answers to a typed question beyond the ones listed on the page. */
+  protected otherAnswers(question: FieldBreakdown): number {
+    return question.answers - question.values.reduce((sum, v) => sum + v.count, 0);
+  }
+
   protected cellValue(row: FormResponseRow, field: string): string {
     const v = row.values[field];
-    return v == null || v === '' ? '—' : humanizeValue(v);
+    return v == null || v === '' ? '—' : answerText(v, field, this.choices());
   }
 }

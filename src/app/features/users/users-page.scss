@@ -1,0 +1,25 @@
+.search {
+  max-width: 20rem;
+}
+
+.off td:not(:last-child) {
+  opacity: 0.6;
+}
+
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  padding: 1rem;
+  overflow-y: auto;
+  z-index: 1050;
+}
+
+// margin auto rather than centring: on a short screen the top of the form stays reachable.
+.modal-card {
+  width: 100%;
+  max-width: 28rem;
+  margin: auto;
+  box-shadow: var(--phx-shadow);
+}

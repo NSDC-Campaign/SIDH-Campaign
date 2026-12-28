@@ -1,6 +1,7 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { FormFieldOptions } from '../../core/models/form-response.models';
-import { HumanizePipe, humanizeKey, humanizeValue } from '../../shared/pipes/humanize.pipe';
+import { FormChoices, FormFieldOptions } from '../../core/models/form-response.models';
+import { HumanizePipe, humanizeKey } from '../../shared/pipes/humanize.pipe';
+import { AnswerPipe, answerText } from './answer.pipe';
 
 /** A field filter chosen in the picker. */
 export interface PickedFilter {
@@ -15,7 +16,7 @@ export interface PickedFilter {
  */
 @Component({
   selector: 'app-add-filter',
-  imports: [HumanizePipe],
+  imports: [HumanizePipe, AnswerPipe],
   templateUrl: './add-filter.html',
   styleUrl: './add-filter.scss',
   host: {
@@ -27,6 +28,8 @@ export class AddFilter {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly fields = input<FormFieldOptions[]>([]);
+  /** The form's wording for its choices; the stored value is still what gets picked. */
+  readonly choices = input<FormChoices | undefined>();
   /** Fields that already have a filter. */
   readonly used = input<string[]>([]);
   readonly disabled = input<boolean>(false);
@@ -60,8 +63,11 @@ export class AddFilter {
 
   protected readonly valueChoices = computed(() => {
     const q = this.query().trim().toLowerCase();
-    const values = this.field()?.values ?? [];
-    return q ? values.filter((v) => humanizeValue(v).toLowerCase().includes(q) || v.toLowerCase().includes(q)) : values;
+    const field = this.field();
+    if (!field) return [];
+    return q
+      ? field.values.filter((v) => answerText(v, field.field, this.choices()).toLowerCase().includes(q) || v.toLowerCase().includes(q))
+      : field.values;
   });
 
   protected toggle(): void {

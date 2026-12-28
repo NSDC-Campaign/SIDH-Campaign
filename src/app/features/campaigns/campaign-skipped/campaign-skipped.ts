@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { AccessService } from '../../../core/services/access.service';
 import { CampaignSkipService } from '../../../core/services/campaign-skip.service';
 import { CampaignSkipQuery, CampaignSkipRow, CampaignSkipSummary } from '../../../core/models/campaign-skip.models';
 import { PagedResult } from '../../../core/models/paged-result';
@@ -18,6 +19,7 @@ import { DonutChart } from '../../../shared/charts/donut-chart/donut-chart';
 })
 export class CampaignSkipped {
   private readonly api = inject(CampaignSkipService);
+  protected readonly access = inject(AccessService);
 
   readonly campaignId = input.required<number>();
   /** Bump to reload (after a send or a push). */

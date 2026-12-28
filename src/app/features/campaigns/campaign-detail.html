@@ -124,7 +124,18 @@
             @if (r.excludedOptedOut > 0) { <span class="text-muted">{{ r.excludedOptedOut | number }} opted out</span> }
             @if (r.excludedWrongNumber > 0) { <span class="text-muted">{{ r.excludedWrongNumber | number }} wrong number</span> }
           </div>
-          @if (r.status === 'Halted' && r.stoppedReason) {
+          @if (r.gatewayBusy) {
+            <div class="alert alert-warning py-2 small mt-3 mb-0">
+              <div class="fw-semibold"><i class="bi bi-hourglass-split me-1"></i>Tata Tele is busy</div>
+              <div>
+                It is still working on earlier campaigns and cannot take more right now.
+                {{ r.filesSubmitted | number }} of {{ (r.filesExpected ?? 0) > 1 ? 'about ' : '' }}{{ r.filesExpected | number }} file(s) are sent;
+                {{ r.remaining | number }} people are left.
+              </div>
+              <div>Please wait until some campaigns finish on the Tata Tele portal, then press <strong>Send remaining</strong>. Nobody gets the SMS twice.</div>
+              <div class="mt-2 pt-2 border-top border-warning-subtle"><span class="fw-semibold">Original error:</span> {{ r.stoppedReason }}</div>
+            </div>
+          } @else if (r.status === 'Halted' && r.stoppedReason) {
             <div class="alert alert-danger py-2 small mt-3 mb-0">
               <i class="bi bi-exclamation-octagon-fill me-1"></i>Sending stopped by itself: {{ r.stoppedReason }}
               @if (!hasUnconfirmedFile()) { Fix the cause, then press Resume to carry on with those not yet sent. }
@@ -183,7 +194,7 @@
                 <button class="btn btn-outline-warning btn-sm" [disabled]="runBusy()" (click)="changeRun('pause')"><i class="bi bi-pause-fill me-1"></i>Pause</button>
               }
               @if (r.canResume && !hasUnconfirmedFile()) {
-                <button class="btn btn-outline-primary btn-sm" [disabled]="runBusy()" (click)="changeRun('resume')"><i class="bi bi-play-fill me-1"></i>Resume</button>
+                <button class="btn btn-outline-primary btn-sm" [disabled]="runBusy()" (click)="changeRun('resume')"><i class="bi bi-play-fill me-1"></i>{{ r.gatewayBusy ? 'Send remaining' : 'Resume' }}</button>
               }
               @if (r.canStop) {
                 <button class="btn btn-outline-danger btn-sm" [disabled]="runBusy()" (click)="changeRun('stop')"><i class="bi bi-stop-fill me-1"></i>Stop</button>
@@ -520,19 +531,43 @@
           <h2 class="h6">Send this SMS?</h2>
           <ng-container [ngTemplateOutlet]="smsMessages" />
           @if (smsCount(); as c) {
-            <table class="table table-sm small mb-3">
-              <thead><tr><th>Language</th><th class="text-end">People</th><th class="text-end">Files</th></tr></thead>
-              <tbody>
-                @for (l of c.languages; track l.language) {
-                  <tr><td>{{ l.languageName }}</td><td class="text-end">{{ l.people | number }}</td><td class="text-end">{{ l.files | number }}</td></tr>
+            <!-- Every file is its own campaign on the Tata Tele portal; they go out from the top row to the bottom one. -->
+            <h3 class="small fw-semibold mb-1">Sending order</h3>
+            <div class="sms-plan mb-2" tabindex="0" role="region" aria-label="Sending order">
+              <table class="table table-sm small align-middle mb-0">
+                <thead><tr><th>Order</th><th>Language</th><th>States</th><th class="text-end">People</th><th class="text-end">Files</th></tr></thead>
+                <tbody>
+                  @for (row of c.plan; track $index) {
+                    <tr>
+                      <td>{{ $index + 1 }}</td>
+                      <td>{{ row.languageName }}</td>
+                      <td>
+                        @for (s of row.states; track s.state) {
+                          <span>{{ s.state }}@if (row.states.length > 1) {&ngsp;<span class="text-muted">({{ s.people | number }})</span>}@if (!$last) {,&ngsp;}</span>
+                        }
+                      </td>
+                      <td class="text-end">{{ row.people | number }}</td>
+                      <td class="text-end">{{ row.files | number }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5" class="text-center text-muted py-3">Nobody can be sent this SMS.</td></tr>
+                  }
+                </tbody>
+                @if (c.plan.length > 1) {
+                  <tfoot><tr class="fw-semibold"><td colspan="3">Total</td><td class="text-end">{{ c.people | number }}</td><td class="text-end">{{ c.files | number }}</td></tr></tfoot>
                 }
-              </tbody>
-              @if (c.languages.length > 1) {
-                <tfoot><tr class="fw-semibold"><td>Total</td><td class="text-end">{{ c.people | number }}</td><td class="text-end">{{ c.files | number }}</td></tr></tfoot>
-              }
-            </table>
+              </table>
+            </div>
+            @if (c.plan.length > 1 && c.smallStatePeople > 0) {
+              <p class="small text-muted mb-2">
+                States with fewer than {{ c.smallStatePeople | number }} people share a file with others of the same language.
+              </p>
+            }
             @if (c.withoutLanguage > 0) {
-              <p class="small text-muted">{{ c.withoutLanguage | number }} people speak none of these languages and get no SMS.</p>
+              <p class="small text-muted mb-2">{{ c.withoutLanguage | number }} people speak none of this campaign's languages and get no SMS.</p>
+            }
+            @if (c.withoutNumber > 0) {
+              <p class="small text-muted mb-2">{{ c.withoutNumber | number }} people have no valid mobile number and get no SMS.</p>
             }
           } @else {
             <p class="small mb-3">People: <strong>{{ sendCount() | number }}</strong></p>
@@ -680,7 +715,7 @@
           <div class="alert alert-warning mt-3 mb-0 py-2 small">
             <div class="mb-2">
               <i class="bi bi-exclamation-triangle-fill me-1"></i>
-              This sends an SMS to <strong>{{ sendCount() | number }}</strong> people and cannot be undone.
+              This sends an SMS to <strong>{{ smsPeople() | number }}</strong> people and cannot be undone.
               Type that number to confirm.
             </div>
             <input type="text" inputmode="numeric" class="form-control form-control-sm" style="max-width: 12rem"
@@ -700,7 +735,7 @@
         } @else {
           <span class="small text-muted">
             @if (usesAudience()) {
-              <i class="bi bi-send me-1"></i>Will send: <strong>{{ sendCount() | number }}</strong>
+              <i class="bi bi-send me-1"></i>Will send: <strong>{{ (smsConfirming() ? smsPeople() : sendCount()) | number }}</strong>
               @if (pendingIncludedCount() > 0) {
                 · <span class="text-success">+{{ pendingIncludedCount() | number }} re-included</span>
               }
@@ -721,12 +756,12 @@
             }
             <button class="btn btn-primary"
               [disabled]="executing() || smsNeedsTemplate() || (usesAudience() && (previewLoading() || sendCount() === 0))
-                || smsCountLoading() || (isSms() && (!smsCheck() || !!smsCheck()?.problem)) || (smsConfirming() && !largeConfirmed())"
+                || smsCountLoading() || (isSms() && (!smsCheck() || !!smsCheck()?.problem)) || (smsConfirming() && (!largeConfirmed() || smsPeople() === 0))"
               (click)="confirmExecute()">
               @if (executing()) {
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…
               } @else if (isSms()) {
-                @if (smsConfirming()) { <i class="bi bi-send me-1"></i>Yes, send to {{ sendCount() | number }} }
+                @if (smsConfirming()) { <i class="bi bi-send me-1"></i>Yes, send to {{ smsPeople() | number }} }
                 @else if (smsCountLoading()) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Counting… }
                 @else { Continue<i class="bi bi-arrow-right ms-1"></i> }
               } @else if (usesAudience()) {

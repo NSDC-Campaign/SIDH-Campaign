@@ -192,6 +192,8 @@ export interface CampaignRun {
   excludedWrongNumber: number;
   excludedResponded: number;
   stoppedReason?: string | null;
+  /** Stopped only because Tata Tele has too many campaigns running: wait, then send the remaining. */
+  gatewayBusy?: boolean;
   lastError?: string | null;
   createdDate: string;
   updatedDate: string;
@@ -239,14 +241,27 @@ export interface CampaignSmsMessage {
   message: string;
 }
 
-/** POST /api/campaigns/{id}/sms-count: how many people a send reaches in each language. */
+/** POST /api/campaigns/{id}/sms-count: the files a send is made of, in the order they go out. */
 export interface CampaignSmsCount {
   people: number;
   /** About how many files, each its own campaign on the Tata Tele portal. */
   files: number;
   /** People whose language is none of the campaign's; they get no SMS. */
   withoutLanguage: number;
-  languages: { language: string; languageName: string; people: number; files: number }[];
+  /** People without a valid mobile number; they get no SMS. */
+  withoutNumber: number;
+  /** States with fewer people than this share a file with others of the same language. */
+  smallStatePeople: number;
+  /** Small states together by language, then the big states from smallest to biggest. */
+  plan: CampaignSmsPlanRow[];
+}
+
+/** One big state, or the small states of one language together. */
+export interface CampaignSmsPlanRow {
+  languageName: string;
+  states: { state: string; people: number }[];
+  people: number;
+  files: number;
 }
 
 export interface CampaignQuery {

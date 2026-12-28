@@ -201,7 +201,7 @@
                         <div class="chart-head">
                           <div>
                             <h2 class="chart-title">Campaign performance over time</h2>
-                            <p class="chart-sub">Targeted, contacted, delivered and responded</p>
+                            <p class="chart-sub">{{ showDelivered ? 'Targeted, contacted, delivered and responded' : 'Targeted, contacted and responded' }}</p>
                           </div>
                           <div class="seg" role="group" aria-label="Group by">
                             <button type="button" [class.active]="grain() === 'day'" (click)="grain.set('day')">Day</button>
