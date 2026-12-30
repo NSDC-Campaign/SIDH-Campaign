@@ -151,7 +151,8 @@
         <!-- ==================== KPIs ==================== -->
         <div class="row g-3 mb-4">
           @for (card of kpiCards; track card.key) {
-            <div class="col-6 col-xl-3">
+            <!-- Seven cards while delivery is hidden: four, then three wider ones (the last full width on phones). -->
+            <div [class]="showDelivered || $index < 4 ? 'col-6 col-xl-3' : $last ? 'col-12 col-xl-4' : 'col-6 col-xl-4'">
               <div class="glass kpi" [attr.data-tone]="card.tone">
                 <div class="d-flex align-items-start justify-content-between gap-2">
                   <div class="min-w-0">
@@ -379,9 +380,10 @@
               }
 
               @case ('channels') {
+                <!-- While the delivery cards are hidden: two by two, or three in a row when there are no skipped candidates. -->
                 <div class="row g-3">
                   @if (s.channelShare) {
-                    <div class="col-12 col-md-6 col-xl-4">
+                    <div class="col-12 col-md-6" [class.col-xl-4]="showDelivered || !s.skipped">
                       <div class="glass chart-card h-100">
                         <div class="chart-head"><div>
                           <h2 class="chart-title">Communication by channel</h2>
@@ -405,7 +407,7 @@
                     </div>
                   }
                   @if (s.channelRate) {
-                    <div class="col-12 col-md-6 col-xl-4">
+                    <div class="col-12 col-md-6" [class.col-xl-4]="showDelivered || !s.skipped">
                       <div class="glass chart-card h-100">
                         <div class="chart-head"><div>
                           <h2 class="chart-title">Response rate by channel</h2>
@@ -417,7 +419,7 @@
                     </div>
                   }
                   @if (s.channelEngagement) {
-                    <div class="col-12 col-md-6">
+                    <div class="col-12 col-md-6" [class.col-xl-4]="!showDelivered && !s.skipped">
                       <div class="glass chart-card h-100">
                         <div class="chart-head"><div>
                           <h2 class="chart-title">Candidate engagement by channel</h2>
@@ -449,7 +451,7 @@
                     </div>
                   }
                   @if (s.skipped) {
-                    <div class="col-12 col-md-6 col-xl-4">
+                    <div class="col-12 col-md-6" [class.col-xl-4]="showDelivered">
                       <div class="glass chart-card h-100">
                         <div class="chart-head"><div>
                           <h2 class="chart-title">Skipped candidates</h2>

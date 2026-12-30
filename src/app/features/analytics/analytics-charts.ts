@@ -102,8 +102,10 @@ function dateLabel(key: string, grain: Grain): string {
 }
 
 /**
- * "Delivered / connected" in the performance chart and the conversion funnel. Off while no delivery reports arrive
- * (Tata Tele's delivery callback is not connected), because it would only ever show zero. Set true once they do.
+ * Everything that needs delivery reports: the "Delivered / connected" box, its line in the performance chart and its
+ * step in the conversion funnel, and the "Delivery success vs failure" and "Delivery funnel" cards. Off while no
+ * delivery reports arrive (Tata Tele's delivery callback is not connected): delivered would only ever show zero and
+ * every sent message would show as pending. Set true once they do.
  */
 export const SHOW_DELIVERED: boolean = false;
 

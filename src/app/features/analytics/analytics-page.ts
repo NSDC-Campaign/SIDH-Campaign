@@ -89,7 +89,7 @@ export class AnalyticsPage {
   private readonly theme = inject(ThemeService);
   private request: Subscription | null = null;
 
-  protected readonly kpiCards = KPI_CARDS;
+  protected readonly kpiCards = KPI_CARDS.filter((c) => charts.SHOW_DELIVERED || c.key !== 'delivered');
   protected readonly presets = PRESETS;
   protected readonly channelChoices = ANALYTICS_CHANNELS;
   protected readonly compact = compact;
@@ -369,10 +369,10 @@ export class AnalyticsPage {
       rateByState: this.realStates().some((s) => s.targeted > 0),
       map: this.realStates().some((s) => s.targeted > 0),
       channelShare: d.channels.some((c) => c.initiated > 0),
-      channelDelivery: d.channels.some((c) => c.initiated > 0),
+      channelDelivery: charts.SHOW_DELIVERED && d.channels.some((c) => c.initiated > 0),
       channelRate: d.channels.some((c) => c.targeted > 0),
       channelEngagement: d.channels.some((c) => c.targeted > 0),
-      deliveryFunnel: d.deliveryFunnels.length > 0,
+      deliveryFunnel: charts.SHOW_DELIVERED && d.deliveryFunnels.length > 0,
       callOutcomes: d.callOutcomes.length > 0,
       skipped: (d.skipped ?? []).length > 0,
       agentCalling: !!d.agentCalling && d.agentCalling.totalCalls + d.agentCalling.pending > 0,
