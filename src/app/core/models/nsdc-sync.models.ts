@@ -65,7 +65,7 @@ export interface NsdcSchemeCount {
 
 export interface NsdcSyncRun {
   id: number;
-  status: 'Queued' | 'Running' | 'Succeeded' | 'Failed' | string;
+  status: 'Queued' | 'Running' | 'Succeeded' | 'Failed' | 'Stopped' | string;
   trigger: 'Schedule' | 'Daily' | 'Manual' | string;
   schemes: string | null;
   createdAt: string;
@@ -82,6 +82,8 @@ export interface NsdcSyncRun {
   markedMissing: number;
   returned: number;
   error: string | null;
+  /** True from "Stop sync" until the running sync has stopped. */
+  stopping?: boolean;
   /** The states synced; empty for a full sync. */
   states: string[];
   /** Certificate issue dates of a "Sync by date" run (yyyy-MM-dd, inclusive); null for a run not limited by date. */

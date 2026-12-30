@@ -20,6 +20,7 @@ import { AnswerPipe, answerText } from './answer.pipe';
 import { AddFilter, PickedFilter } from './add-filter';
 import { AnswersPanel } from './answers-panel';
 import { share } from './share';
+import { HelpTip } from '../../shared/help-tip/help-tip';
 import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { deviceIcon, devicePoints } from '../../shared/charts/device-groups';
 
@@ -35,7 +36,7 @@ import { deviceIcon, devicePoints } from '../../shared/charts/device-groups';
  */
 @Component({
   selector: 'app-form-responses-panel',
-  imports: [FormsModule, DatePipe, DecimalPipe, HumanizePipe, AnswerPipe, AddFilter, AnswersPanel, DonutChart],
+  imports: [FormsModule, DatePipe, DecimalPipe, HumanizePipe, AnswerPipe, AddFilter, AnswersPanel, DonutChart, HelpTip],
   templateUrl: './form-responses-panel.html',
   styleUrl: './form-responses-panel.scss',
 })
@@ -92,7 +93,21 @@ export class FormResponsesPanel {
   protected readonly columns = computed<string[]>(() => this.fields().map((f) => f.field));
   /** Questions with at least one answer: the only ones a filter can be set on. */
   protected readonly answeredFields = computed(() => this.fields().filter((f) => f.values.length > 0).length);
-  protected readonly completionPct = computed(() => Math.round((this.stats()?.completionRate ?? 0) * 100));
+  protected readonly completionPct = computed(() => (this.stats()?.completionRate ?? 0) * 100);
+  /** One decimal, as most campaigns are at a few percent; a tiny share is not shown as nothing. */
+  protected readonly completionText = computed(() => {
+    const pct = this.completionPct();
+    return pct > 0 && pct < 0.1 ? '<0.1%' : `${Math.round(pct * 10) / 10}%`;
+  });
+  /** "4,000 + 2,439": the early endings, largest first, as listed on the card. */
+  protected readonly closedSum = computed(() =>
+    (this.stats()?.closedByDisposition ?? []).map((c) => c.count.toLocaleString('en-US')).join(' + '),
+  );
+  /** Whether the figures on screen were asked for with a filter (the filter bar can already be ahead of them). */
+  protected readonly statsFiltered = computed(() => {
+    const r = this.statsRequest();
+    return !!(r.filters?.length || r.search || r.submittedBy || r.stateId != null || (r.disposition && r.disposition !== 'All'));
+  });
 
   protected readonly deviceIcon = deviceIcon;
 

@@ -47,9 +47,6 @@
             @if (candidateCount() !== null) { <span class="badge text-bg-light ms-1" title="Candidates in this campaign's states. The exact number to contact, after the campaign's rules, is shown when you open it.">{{ candidateCount() | number }}</span> }
           </button>
         }
-        <button class="btn btn-outline-primary btn-sm" (click)="openGenerateLinks()" title="Generate per-candidate form links (no message is sent)">
-          <i class="bi bi-link-45deg me-1"></i>Form Links
-        </button>
       </div>
       }
     </div>
@@ -264,7 +261,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
         <h2 class="h5 fw-semibold mb-0">Campaign analytics</h2>
-        <span class="small text-muted">Responses to this campaign — every chart follows the state filter</span>
+        <span class="small text-muted">Responses to this campaign — every chart except "Opened the link" follows the state filter</span>
       </div>
       <div class="d-flex align-items-center gap-2">
         @if (analyticsLoading()) { <span class="spinner-border spinner-border-sm text-primary"></span> }
@@ -331,18 +328,29 @@
       <div class="row g-3 mb-4">
         <div class="col-12 col-lg-6">
           <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">
+            <div class="card-header bg-white fw-semibold help-area">
               Opened the link
               <span class="text-muted fw-normal small">· by device</span>
+              <app-help-tip label="Opened the link" class="ms-2">
+                <p>People in this campaign who opened their form link, by the device they used.</p>
+                <p>Opening it again on the same kind of device is not counted again. Someone who uses two kinds of device is
+                  counted once for each. This is always the whole campaign: the state filter does not change it.</p>
+              </app-help-tip>
             </div>
             <div class="card-body"><app-donut-chart [points]="opensByDevice()" /></div>
           </div>
         </div>
         <div class="col-12 col-lg-6">
           <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">
-              Filled the form
+            <div class="card-header bg-white fw-semibold help-area">
+              Completed the form
               <span class="text-muted fw-normal small">· by device, candidates only</span>
+              <app-help-tip label="Completed the form" class="ms-2">
+                <p>Forms the candidates answered to the end themselves, by the device they used.</p>
+                <p>Forms that ended early (wrong contact, or training not confirmed) and forms filled by an agent are left
+                  out. "Submitted the form" on the Forms page includes the ones that ended early, so it can be higher.</p>
+                <p>This chart follows the state filter.</p>
+              </app-help-tip>
             </div>
             <div class="card-body"><app-donut-chart [points]="filledByDevice()" /></div>
           </div>
@@ -772,100 +780,6 @@
             </button>
           </div>
         }
-      </div>
-    </div>
-  </div>
-}
-
-<!-- Form links modal (generate URLs without sending) -->
-@if (linksOpen()) {
-  <div class="modal-backdrop-custom" (click)="!generatingLinks() && closeGenerateLinks()">
-    <div class="card shadow modal-card modal-card-lg" (click)="$event.stopPropagation()">
-      <div class="card-header bg-white fw-semibold">
-        <i class="bi bi-link-45deg text-primary me-1"></i>Generate form links
-      </div>
-      <div class="card-body">
-        <p class="small text-muted">
-          Generates a unique encoded form URL per candidate — <strong>no message is sent</strong>.
-          Hand the URL to an external campaign operator (e.g. a dialer). The <em>Agent URL</em> variant
-          records submissions as filled by an agent; the <em>Candidate URL</em> as filled by the candidate.
-        </p>
-
-        @if (linksError()) {
-          <div class="alert alert-danger py-2 small"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ linksError() }}</div>
-        }
-
-        @if (linkPickerOpen()) {
-          <div class="border rounded p-2 mb-3 bg-light-subtle">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="small fw-semibold">Select candidates <span class="text-muted">(none selected = all)</span></span>
-            </div>
-            <app-candidate-picker [pageSize]="6" [campaignId]="campaignId"
-              [selected]="linkSelectedRefs()" (selectedChange)="linkSelectedRefs.set($event)"
-              [allSelected]="linkAllSelected()" (allSelectedChange)="linkAllSelected.set($event)" />
-          </div>
-        }
-
-        @if (generatedLinks().length > 0) {
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>Candidate</th>
-                  <th>Candidate URL</th>
-                  <th>Agent URL</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (link of generatedLinks(); track link.referenceId) {
-                  <tr>
-                    <td class="text-nowrap">
-                      <div class="fw-medium">{{ link.name || link.referenceId }}</div>
-                      <div class="small text-muted">{{ link.referenceId }}</div>
-                    </td>
-                    <td>
-                      <div class="d-flex align-items-center gap-2">
-                        <code class="small text-truncate d-inline-block" style="max-width: 220px">{{ link.candidateUrl }}</code>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="copyLink(link.candidateUrl)"
-                          [title]="copiedUrl() === link.candidateUrl ? 'Copied!' : 'Copy'">
-                          <i class="bi" [class.bi-clipboard]="copiedUrl() !== link.candidateUrl" [class.bi-clipboard-check]="copiedUrl() === link.candidateUrl"></i>
-                        </button>
-                      </div>
-                    </td>
-                    <td>
-                      <div class="d-flex align-items-center gap-2">
-                        <code class="small text-truncate d-inline-block" style="max-width: 220px">{{ link.agentUrl }}</code>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="copyLink(link.agentUrl)"
-                          [title]="copiedUrl() === link.agentUrl ? 'Copied!' : 'Copy'">
-                          <i class="bi" [class.bi-clipboard]="copiedUrl() !== link.agentUrl" [class.bi-clipboard-check]="copiedUrl() === link.agentUrl"></i>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </div>
-      <div class="card-footer bg-white d-flex justify-content-between align-items-center">
-        <span class="small text-muted">
-          @if (linkSelectedRefs().length > 0) {
-            <i class="bi bi-check2-square me-1"></i>{{ linkSelectedRefs().length }} selected
-          } @else {
-            <i class="bi bi-broadcast me-1"></i>All candidates
-          }
-        </span>
-        <div class="d-flex gap-2">
-          <button class="btn btn-outline-secondary" [disabled]="generatingLinks()" (click)="closeGenerateLinks()">Close</button>
-          <button class="btn btn-primary" [disabled]="generatingLinks()" (click)="generateLinks()">
-            @if (generatingLinks()) {
-              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Generating…
-            } @else {
-              <i class="bi bi-link-45deg me-1"></i>Generate links
-            }
-          </button>
-        </div>
       </div>
     </div>
   </div>

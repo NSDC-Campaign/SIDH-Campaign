@@ -25,8 +25,6 @@ import {
   HeldBackPageRequest,
   CampaignCandidateCount,
   CampaignCandidatePage,
-  GeneratedFormLink,
-  GenerateFormLinksRequest,
   DialerPushRequest,
   DialerPushResult,
   DialerUpload,
@@ -108,11 +106,6 @@ export class CampaignService {
   /** The operator's answer for a file with no clear answer, after checking the Tata Tele portal. */
   resolveSmsFile(id: number, runId: number, fileId: number, wasSent: boolean): Observable<ApiResponse<string>> {
     return this.http.post<ApiResponse<string>>(`${this.baseUrl}/${id}/runs/${runId}/files/${fileId}/resolve`, { wasSent });
-  }
-
-  /** Generates encoded per-candidate form links without sending anything. */
-  generateLinks(id: number, request: GenerateFormLinksRequest): Observable<ApiResponse<GeneratedFormLink[]>> {
-    return this.http.post<ApiResponse<GeneratedFormLink[]>>(`${this.baseUrl}/${id}/generate-links`, request);
   }
 
   /** What a push would send, including earlier-campaign non-responders held back for review. */

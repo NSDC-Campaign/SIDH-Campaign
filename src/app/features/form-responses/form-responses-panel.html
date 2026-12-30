@@ -29,7 +29,7 @@
         @if (schema(); as s) {
           <div class="col-md-6">
             <div class="text-muted small">
-              <span class="badge text-bg-secondary">{{ s.totalResponses }}</span> total submissions ·
+              <span class="badge text-bg-secondary">{{ s.totalResponses | number }}</span> completed forms ·
               <span class="badge text-bg-secondary">{{ answeredFields() }}</span> questions to filter on
             </div>
           </div>
@@ -94,42 +94,90 @@
 
     <!-- Completion summary -->
     @if (stats(); as st) {
-      <div class="row g-3 mb-3">
-        <div class="col-6 col-lg-3">
-          <div class="card shadow-sm h-100">
-            <div class="card-body">
-              <div class="text-muted small text-uppercase">Links sent</div>
-              <div class="h3 fw-semibold mb-0">{{ st.sent }}</div>
-              <div class="small text-muted">over SMS / WhatsApp</div>
+      <div class="stat-cards mb-3">
+        <div class="card help-area">
+          <div class="card-body">
+            <div class="stat-label">Links sent
+              <app-help-tip label="Links sent">
+                <p>Everyone a link to this form was made for, counted once in each campaign.</p>
+                <p>Messages that failed later are included. The filters do not change this number.</p>
+              </app-help-tip>
+            </div>
+            <div class="h3 fw-semibold mb-0">{{ st.sent | number }}</div>
+            <div class="small text-muted">over SMS / WhatsApp</div>
+          </div>
+        </div>
+        <div class="card help-area">
+          <div class="card-body">
+            <div class="stat-label">Completed forms
+              <app-help-tip label="Completed forms">
+                <p>Forms answered to the end.</p>
+                <p>Forms that ended early are not included. The filters do not change this number.</p>
+              </app-help-tip>
+            </div>
+            <div class="h3 fw-semibold mb-0 text-success">{{ st.submitted | number }}</div>
+            <div class="small text-muted">answered to the end</div>
+          </div>
+        </div>
+        <div class="card help-area">
+          <div class="card-body">
+            <div class="stat-label">Ended early
+              <app-help-tip label="Ended early">
+                <p>Forms that closed by themselves because of an answer to one of the first questions:</p>
+                <ul>
+                  <li><strong>Wrong contact:</strong> the person said they are not the candidate.</li>
+                  <li><strong>Training not confirmed:</strong> the person said they did not complete the training.</li>
+                </ul>
+                @if (st.closedByDisposition.length > 1) {
+                  <p class="calc">{{ closedSum() }} = {{ st.closed | number }}</p>
+                }
+                <p>The filters do not change this number.</p>
+              </app-help-tip>
+            </div>
+            <div class="h3 fw-semibold mb-0 ended-early">{{ st.closed | number }}</div>
+            @for (c of st.closedByDisposition; track c.value) {
+              <div class="small text-muted">{{ c.count | number }} {{ dispositionLabel(c.value).toLowerCase() }}</div>
+            } @empty {
+              <div class="small text-muted">none so far</div>
+            }
+          </div>
+        </div>
+        <div class="card help-area">
+          <div class="card-body">
+            <div class="stat-label">Completion
+              <app-help-tip label="Completion">
+                <p>Completed forms out of all links sent.</p>
+                @if (st.sent > 0) {
+                  <p class="calc">{{ st.submitted | number }} ÷ {{ st.sent | number }} × 100 = {{ completionText() }}</p>
+                }
+                <p>Forms that ended early are not included. The filters do not change this number.</p>
+              </app-help-tip>
+            </div>
+            <div class="h3 fw-semibold mb-1">{{ completionText() }}</div>
+            <div class="progress" style="height: 6px" role="progressbar" aria-label="Completion"
+              aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="completionPct()">
+              <div class="progress-bar bg-success" [style.width.%]="completionPct()"></div>
             </div>
           </div>
         </div>
-        <div class="col-6 col-lg-3">
-          <div class="card shadow-sm h-100">
-            <div class="card-body">
-              <div class="text-muted small text-uppercase">Forms filled</div>
-              <div class="h3 fw-semibold mb-0 text-success">{{ st.submitted }}</div>
-              <div class="small text-muted">unique submissions</div>
+        <div class="card help-area">
+          <div class="card-body">
+            <div class="stat-label">{{ statsFiltered() ? 'Matching responses' : 'Total responses' }}
+              <app-help-tip [label]="statsFiltered() ? 'Matching responses' : 'Total responses'">
+                @if (statsFiltered()) {
+                  <p>Responses that match the filters you chose, out of all {{ st.submitted + st.closed | number }}.</p>
+                } @else {
+                  <p>Every form that was submitted: completed forms + ended early.</p>
+                  @if (st.submitted + st.closed === st.matching) {
+                    <p class="calc">{{ st.submitted | number }} + {{ st.closed | number }} = {{ st.matching | number }}</p>
+                  }
+                }
+                <p>This counts forms, not people. The Responses list below shows the same ones.</p>
+              </app-help-tip>
             </div>
-          </div>
-        </div>
-        <div class="col-6 col-lg-3">
-          <div class="card shadow-sm h-100">
-            <div class="card-body">
-              <div class="text-muted small text-uppercase">Completion</div>
-              <div class="h3 fw-semibold mb-1">{{ completionPct() }}%</div>
-              <div class="progress" style="height: 6px" role="progressbar" [attr.aria-valuenow]="completionPct()">
-                <div class="progress-bar bg-success" [style.width.%]="completionPct()"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-6 col-lg-3">
-          <div class="card shadow-sm h-100">
-            <div class="card-body">
-              <div class="text-muted small text-uppercase">Matching filters</div>
-              <div class="h3 fw-semibold mb-0 text-primary">{{ st.matching }}</div>
-              <div class="small text-muted">{{ filtersActive() ? 'of ' + st.submitted + ' filled' : 'no filters applied' }}</div>
+            <div class="h3 fw-semibold mb-0 text-primary">{{ st.matching | number }}</div>
+            <div class="small text-muted">
+              {{ statsFiltered() ? 'of ' + (st.submitted + st.closed | number) + ', matching your filters' : 'completed + ended early' }}
             </div>
           </div>
         </div>
@@ -139,18 +187,28 @@
       <div class="row g-3 mb-3">
         <div class="col-12 col-lg-6">
           <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">
+            <div class="card-header bg-white fw-semibold help-area">
               Opened the link
               <span class="text-muted fw-normal small">· by device</span>
+              <app-help-tip label="Opened the link" class="ms-2">
+                <p>People who opened their form link, by the device they used.</p>
+                <p>Opening it again on the same kind of device is not counted again. Someone who uses two kinds of device is
+                  counted once for each. The filters do not change this chart.</p>
+              </app-help-tip>
             </div>
             <div class="card-body"><app-donut-chart [points]="openedByDevice()" /></div>
           </div>
         </div>
         <div class="col-12 col-lg-6">
           <div class="card shadow-sm h-100">
-            <div class="card-header bg-white fw-semibold">
-              Filled the form
-              <span class="text-muted fw-normal small">· by device, candidates only{{ filtersActive() ? ', matching filters' : '' }}</span>
+            <div class="card-header bg-white fw-semibold help-area">
+              Submitted the form
+              <span class="text-muted fw-normal small">· by device, candidates only{{ statsFiltered() ? ', matching your filters' : '' }}</span>
+              <app-help-tip label="Submitted the form" class="ms-2">
+                <p>Forms sent in by the candidates themselves, by the device they used. Both completed forms and forms that
+                  ended early are included.</p>
+                <p>Forms filled by an agent are left out. This chart follows the filters.</p>
+              </app-help-tip>
             </div>
             <div class="card-body"><app-donut-chart [points]="filledByDevice()" /></div>
           </div>
@@ -163,7 +221,7 @@
       <li class="nav-item" role="presentation">
         <button type="button" class="nav-link" role="tab" [class.active]="view() === 'responses'"
           [attr.aria-selected]="view() === 'responses'" (click)="view.set('responses')">
-          <i class="bi bi-table me-1"></i>Responses <span class="tab-count">{{ totalCount() }}</span>
+          <i class="bi bi-table me-1"></i>Responses <span class="tab-count">{{ totalCount() | number }}</span>
         </button>
       </li>
       <li class="nav-item" role="presentation">

@@ -119,3 +119,21 @@
     }
   }
 }
+
+/* The questions before "Sync all states" and "Stop sync" (same look as the Users pop-up). */
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  padding: 1rem;
+  overflow-y: auto;
+  z-index: 1050;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 26rem;
+  margin: auto;
+  box-shadow: var(--phx-shadow);
+}

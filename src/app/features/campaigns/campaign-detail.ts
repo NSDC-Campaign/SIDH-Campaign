@@ -24,7 +24,6 @@ import {
   CampaignSmsFile,
   CampaignPushPreview,
   CampaignRecipientQuery,
-  GeneratedFormLink,
   DialerPushResult,
   DialerUpload,
 } from '../../core/models/campaign.models';
@@ -33,6 +32,7 @@ import { ChartPoint } from '../../core/models/dashboard.models';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 import { PolarChart, PolarPoint } from '../../shared/charts/polar-chart/polar-chart';
 import { StatCard } from '../../shared/charts/stat-card/stat-card';
+import { HelpTip } from '../../shared/help-tip/help-tip';
 import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { deviceIcon, devicePoints } from '../../shared/charts/device-groups';
 import { BarChart } from '../../shared/charts/bar-chart/bar-chart';
@@ -47,7 +47,7 @@ import { CampaignSkipped } from './campaign-skipped/campaign-skipped';
 
 @Component({
   selector: 'app-campaign-detail',
-  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, PolarChart, EChart, CampaignSkipped],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, FormsModule, RouterLink, PortalNav, StatCard, DonutChart, BarChart, LineChart, CandidatePicker, AudienceReview, PolarChart, EChart, CampaignSkipped, HelpTip],
   templateUrl: './campaign-detail.html',
   styleUrl: './campaign-detail.scss',
 })
@@ -483,49 +483,8 @@ export class CampaignDetailPage {
     return 'text-bg-secondary';
   }
 
-  // Form links: generate encoded per-candidate URLs without
-  // sending anything, for hand-off to an external campaign operator.
-  protected readonly linksOpen = signal(false);
-  protected readonly generatingLinks = signal(false);
-  protected readonly generatedLinks = signal<GeneratedFormLink[]>([]);
-  protected readonly linksError = signal<string | null>(null);
-  protected readonly linkPickerOpen = signal(false);
-  protected readonly linkSelectedRefs = signal<string[]>([]);
-  protected readonly linkAllSelected = signal(false);
+  /** The recipient's form link just copied, for the tick on its copy icon. */
   protected readonly copiedUrl = signal<string | null>(null);
-
-  protected openGenerateLinks(): void {
-    this.linksError.set(null);
-    this.generatedLinks.set([]);
-    this.linkSelectedRefs.set([]);
-    this.linkPickerOpen.set(true);
-    this.linksOpen.set(true);
-  }
-
-  protected closeGenerateLinks(): void {
-    this.linksOpen.set(false);
-  }
-
-  protected generateLinks(): void {
-    this.generatingLinks.set(true);
-    this.linksError.set(null);
-    this.api.generateLinks(this.campaignId, { referenceIds: this.linkSelectedRefs() }).subscribe({
-      next: (res) => {
-        this.generatingLinks.set(false);
-        if (res.success && res.data) {
-          this.generatedLinks.set(res.data);
-          this.linkPickerOpen.set(false);
-          this.loadRecipients();
-        } else {
-          this.linksError.set(res.message || 'Could not generate links.');
-        }
-      },
-      error: (err) => {
-        this.generatingLinks.set(false);
-        this.linksError.set(err?.error?.message || 'Could not generate links.');
-      },
-    });
-  }
 
   protected copyLink(url: string): void {
     navigator.clipboard?.writeText(url).then(() => {
@@ -535,7 +494,7 @@ export class CampaignDetailPage {
   }
 
   // WhatsApp template picker — the language code is derived from the chosen
-  // template (Meta/MSG91 templates are registered per-language) rather than
+  // template (templates are approved per language) rather than
   // typed by the operator, so the execute request always carries the language
   // the template was actually approved under.
   protected readonly whatsAppTemplates = signal<WhatsAppTemplate[]>([]);

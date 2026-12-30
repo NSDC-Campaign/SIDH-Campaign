@@ -271,6 +271,35 @@ a {
   font-size: 0.95rem;
 }
 
+/* The explanation of a figure opens under this element (app-help-tip). */
+.help-area {
+  position: relative;
+}
+
+.help-pop {
+  p {
+    margin: 0 0 0.45rem;
+  }
+
+  ul {
+    margin: 0 0 0.45rem;
+    padding-left: 1.1rem;
+  }
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+
+  .calc {
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.3rem;
+    background: var(--phx-surface-2);
+    color: var(--phx-heading);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+}
+
 .card-footer {
   background-color: transparent;
   border-top: 1px solid var(--phx-border-soft);

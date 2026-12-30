@@ -99,6 +99,56 @@
   }
 }
 
+/* Five figures: two per line on a phone, then three and two, then all in one line. */
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+
+  > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 768px) {
+  .stat-cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+
+    > * {
+      grid-column: span 3;
+    }
+
+    > :nth-child(-n + 3) {
+      grid-column: span 2;
+    }
+  }
+}
+
+@media (min-width: 1200px) {
+  .stat-cards {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+
+    > *,
+    > :nth-child(-n + 3) {
+      grid-column: auto;
+    }
+  }
+}
+
+.stat-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--phx-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+}
+
+.ended-early {
+  color: var(--phx-warning-text, #b45309);
+}
+
 .view-tabs .tab-count {
   margin-left: 0.3rem;
   padding: 0 0.4rem;

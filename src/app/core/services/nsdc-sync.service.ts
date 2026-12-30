@@ -29,6 +29,11 @@ export class NsdcSyncService {
     return this.http.post<ApiResponse<{ runId: number; queued: boolean }>>(`${this.baseUrl}/run`, body);
   }
 
+  /** Stops a waiting or running sync (the app is not restarted). What was saved is kept, and the same sync continues from there. */
+  stop(runId: number): Observable<ApiResponse<{ runId: number; stopped: boolean }>> {
+    return this.http.post<ApiResponse<{ runId: number; stopped: boolean }>>(`${this.baseUrl}/${runId}/stop`, {});
+  }
+
   /** Turns the automatic (quarterly) sync on or off. Turning it off does not stop a sync that is already running. */
   setAutoSync(enabled: boolean): Observable<ApiResponse<{ enabled: boolean; changed: boolean }>> {
     return this.http.post<ApiResponse<{ enabled: boolean; changed: boolean }>>(`${this.baseUrl}/auto-sync`, { enabled });

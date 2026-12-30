@@ -97,7 +97,12 @@ export interface FieldBreakdown {
 export interface FormResponseStats {
   formId: number;
   sent: number;
+  /** Forms answered to the end. */
   submitted: number;
+  /** Forms that ended early (wrong contact, training not confirmed); not part of `submitted`. */
+  closed: number;
+  closedByDisposition: FieldValueCount[];
+  /** Responses matching the filters, completed or not. */
   matching: number;
   completionRate: number;
   fields: FieldBreakdown[];

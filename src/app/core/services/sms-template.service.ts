@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/auth.models';
-import { RegisterSmsTemplateRequest, SmsTemplate, TataSmsTemplateList, UpsertTemplateLanguageRequest } from '../models/sms-template.models';
+import { SmsTemplate, TataSmsTemplateList, UpsertTemplateLanguageRequest } from '../models/sms-template.models';
 
 @Injectable({ providedIn: 'root' })
 export class SmsTemplateService {
@@ -33,11 +33,6 @@ export class SmsTemplateService {
 
   upsertLanguage(id: number, request: UpsertTemplateLanguageRequest): Observable<ApiResponse<SmsTemplate>> {
     return this.http.post<ApiResponse<SmsTemplate>>(`${this.baseUrl}/${id}/languages`, request);
-  }
-
-  /** Registers the template with MSG91 (addTemplate) to obtain a sendable template id. */
-  register(id: number, request: RegisterSmsTemplateRequest): Observable<ApiResponse<SmsTemplate>> {
-    return this.http.post<ApiResponse<SmsTemplate>>(`${this.baseUrl}/${id}/register`, request);
   }
 
   deleteLanguage(templateLanguageId: number): Observable<ApiResponse<string>> {

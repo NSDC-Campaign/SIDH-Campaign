@@ -353,22 +353,6 @@ export interface CampaignDashboard {
   recentHistory: CampaignHistoryEntry[];
 }
 
-/** One candidate's generated form links (name is transient from SIDH, never stored). */
-export interface GeneratedFormLink {
-  referenceId: string;
-  name: string | null;
-  /** Bare link for the candidate — submissions record SubmittedBy=Candidate. */
-  candidateUrl: string;
-  /** Same link with agent markers — submissions record SubmittedBy=Agent. */
-  agentUrl: string;
-}
-
-/** POST /api/campaigns/{id}/generate-links */
-export interface GenerateFormLinksRequest {
-  /** Selected SIDH reference ids; empty/null targets all candidates. */
-  referenceIds?: string[] | null;
-}
-
 /** POST /api/campaigns/{id}/push-to-dialer */
 /** A push carries exactly the shared audience controls. */
 export type DialerPushRequest = CampaignAudienceRequest;

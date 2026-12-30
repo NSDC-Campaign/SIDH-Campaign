@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
 import { AccessService } from '../../core/services/access.service';
@@ -40,9 +40,13 @@ export class CandidateSyncPage {
   protected readonly canStart = computed(() => this.access.can('CandidateDirectory'));
 
   /** True while a run is waiting or running; the page then refreshes itself. */
-  protected readonly active = computed(() =>
-    (this.status()?.runs ?? []).some((r) => r.status === 'Queued' || r.status === 'Running'),
-  );
+  protected readonly active = computed(() => this.activeRun() !== null);
+
+  /** The running sync, or else the waiting one. */
+  protected readonly activeRun = computed(() => {
+    const runs = this.status()?.runs ?? [];
+    return runs.find((r) => r.status === 'Running') ?? runs.find((r) => r.status === 'Queued') ?? null;
+  });
 
   protected readonly lastSuccess = computed(() => (this.status()?.runs ?? []).find((r) => r.status === 'Succeeded') ?? null);
 
@@ -232,10 +236,14 @@ export class CandidateSyncPage {
 
   constructor() {
     this.load();
-    // While a sync is in progress, refresh every 10 seconds so its counts move.
+    // While a sync is in progress, refresh every 10 seconds so its counts move; every 2 seconds while it is stopping.
+    let tick = 0;
     this.timer = setInterval(() => {
-      if (this.active()) this.load(true);
-    }, 10000);
+      tick++;
+      if (this.active() && (this.stopping() || tick % 5 === 0)) this.load(true);
+    }, 2000);
+    // The question opens with its safe answer (Cancel / Keep syncing) focused, so a stray Enter changes nothing.
+    effect(() => this.safeAnswer()?.nativeElement.focus());
     inject(DestroyRef).onDestroy(() => {
       if (this.timer) clearInterval(this.timer);
     });
@@ -245,9 +253,47 @@ export class CandidateSyncPage {
     this.load();
   }
 
-  protected syncNow(): void {
-    if (this.starting()) return;
-    this.start([]);
+  // --- Questions before "Sync all states" and "Stop sync" -----------------------
+  protected readonly asking = signal<'syncAll' | 'stop' | null>(null);
+  private readonly safeAnswer = viewChild<ElementRef<HTMLButtonElement>>('safeAnswer');
+
+  protected askSyncAll(): void {
+    if (!this.starting() && !this.active()) this.asking.set('syncAll');
+  }
+
+  protected askStop(): void {
+    if (this.activeRun() && !this.stopping()) this.asking.set('stop');
+  }
+
+  protected confirmed(): void {
+    const what = this.asking();
+    this.asking.set(null);
+    if (what === 'syncAll' && !this.starting()) this.start([]);
+    if (what === 'stop') this.stopSync();
+  }
+
+  /** The run "Stop sync" was pressed for, until the page has loaded its new state. */
+  private readonly stopSent = signal<number | null>(null);
+  protected readonly stopping = computed(() => {
+    const run = this.activeRun();
+    return run !== null && (run.stopping === true || this.stopSent() === run.id);
+  });
+
+  private stopSync(): void {
+    const run = this.activeRun();
+    if (!run || this.stopping()) return;
+    this.stopSent.set(run.id);
+    this.api.stop(run.id).subscribe({
+      next: (res) => {
+        this.flash(res.message || 'Stopping the sync.', false);
+        this.load(true);
+      },
+      error: (err) => {
+        this.stopSent.set(null);
+        this.flash(err?.error?.message || 'Could not stop the sync.', true);
+        this.load(true);
+      },
+    });
   }
 
   /**

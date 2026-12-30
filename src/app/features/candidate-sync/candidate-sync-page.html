@@ -12,7 +12,7 @@
         Only counts are shown here.
       </p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
       <button class="btn btn-outline-secondary btn-sm text-nowrap" (click)="refresh()" [disabled]="loading()">
         <i class="bi bi-arrow-clockwise me-1"></i>Refresh
       </button>
@@ -25,7 +25,7 @@
           [disabled]="!status()?.tablesExist" [class.active]="pickerOpen()">
           <i class="bi bi-geo-alt me-1"></i>Sync states
         </button>
-        <button class="btn btn-primary btn-sm text-nowrap" (click)="syncNow()"
+        <button class="btn btn-primary btn-sm text-nowrap" (click)="askSyncAll()"
           [disabled]="starting() || active() || !status()?.tablesExist || (status()?.missingSettings?.length ?? 0) > 0">
           @if (starting() || active()) {
             <span class="spinner-border spinner-border-sm me-1"></span>
@@ -34,6 +34,11 @@
           }
           {{ active() ? 'Sync in progress' : 'Sync all states' }}
         </button>
+        @if (active()) {
+          <button class="btn btn-danger btn-sm text-nowrap" (click)="askStop()" [disabled]="stopping()">
+            <i class="bi bi-stop-circle me-1"></i>{{ stopping() ? 'Stopping…' : 'Stop sync' }}
+          </button>
+        }
       }
     </div>
   </div>
@@ -378,7 +383,7 @@
               <tr>
                 <td class="text-nowrap">{{ (r.startedAt ?? r.createdAt) | date: 'd MMM, h:mm a' }}</td>
                 <td class="small" [title]="r.states.join(', ')">{{ how(r) }}</td>
-                <td><span class="badge" [class]="badge(r.status)">{{ r.status }}</span></td>
+                <td><span class="badge" [class]="badge(r.status)">{{ r.stopping ? 'Stopping' : r.status }}</span></td>
                 <td class="text-nowrap">{{ duration(r) }}</td>
                 <td class="text-end text-nowrap" [title]="r.pagesFetched + ' page(s)'">
                   {{ r.recordsReceived | number }}@if (r.totalReported) { <span class="text-muted"> / {{ r.totalReported | number }}</span> }
@@ -398,7 +403,9 @@
                     @if (r.parts > 1 && r.partsDone < r.parts) {
                       <span class="text-muted me-2">{{ r.partsDone }} of {{ r.parts }} parts done.</span>
                     }
-                    @if (r.error) {
+                    @if (r.error && r.status === 'Stopped') {
+                      <span class="text-muted"><i class="bi bi-stop-circle me-1"></i>{{ r.error }}</span>
+                    } @else if (r.error) {
                       <span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>{{ r.error }}</span>
                     }
                     @if (r.duplicates) {
@@ -476,3 +483,27 @@
     </div>
   </ng-template>
 </div>
+
+@if (asking(); as what) {
+  <div class="modal-backdrop-custom" (click)="asking.set(null)" (keydown.escape)="asking.set(null)">
+    <div class="card shadow modal-card" role="alertdialog" aria-modal="true" aria-labelledby="ask-text" (click)="$event.stopPropagation()">
+      <div class="card-body">
+        <p id="ask-text" class="mb-0">
+          @if (what === 'syncAll') {
+            Are you sure to sync all states?
+          } @else {
+            Are you sure to stop this sync? The records saved so far are kept.
+          }
+        </p>
+      </div>
+      <div class="card-footer bg-transparent d-flex justify-content-end gap-2">
+        <button #safeAnswer type="button" class="btn btn-outline-secondary btn-sm" (click)="asking.set(null)">
+          {{ what === 'stop' ? 'Keep syncing' : 'Cancel' }}
+        </button>
+        <button type="button" class="btn btn-sm" [class]="what === 'stop' ? 'btn-danger' : 'btn-primary'" (click)="confirmed()">
+          {{ what === 'stop' ? 'Stop sync' : 'Yes, sync all states' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
