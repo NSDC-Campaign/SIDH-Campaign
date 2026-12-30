@@ -1,0 +1,51 @@
+.total {
+  min-height: 1.6rem;
+}
+
+.ref {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Phones scroll the table sideways instead of squeezing it. */
+.people {
+  min-width: 720px;
+}
+
+.reason {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.82rem;
+  padding: 0.25rem 0.75rem;
+
+  &:hover {
+    border-color: var(--bs-primary);
+  }
+
+  &.active {
+    background: var(--bs-primary);
+    border-color: var(--bs-primary);
+    color: #fff;
+  }
+}
+
+.tag {
+  display: inline-block;
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  white-space: nowrap;
+  color: var(--bs-secondary-text-emphasis);
+  background: var(--bs-secondary-bg-subtle);
+
+  &[data-tone='ok'] { color: var(--bs-success-text-emphasis); background: var(--bs-success-bg-subtle); }
+  &[data-tone='warn'] { color: var(--bs-warning-text-emphasis); background: var(--bs-warning-bg-subtle); }
+  &[data-tone='sent'] { color: var(--bs-primary-text-emphasis); background: var(--bs-primary-bg-subtle); }
+}
+
+.entry td {
+  background: var(--bs-tertiary-bg);
+}

@@ -456,7 +456,9 @@
                         <div class="chart-head"><div>
                           <h2 class="chart-title">Skipped candidates</h2>
                           <p class="chart-sub">SMS and agent calls: meant to be contacted but not, by reason (not reached since)</p>
-                        </div></div>
+                        </div>
+                        <a class="small text-nowrap" routerLink="/candidates" [queryParams]="skippedLink()">View list<i class="bi bi-arrow-right ms-1"></i></a>
+                        </div>
                         <app-echart [options]="skippedOpt()" height="300px" label="Skipped candidates" />
                       </div>
                     </div>

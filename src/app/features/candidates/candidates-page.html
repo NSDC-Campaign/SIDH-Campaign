@@ -1,0 +1,172 @@
+<app-portal-nav />
+
+<div class="container-fluid px-3 px-lg-4 py-4 page-wrap">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+      <h1 class="page-title mb-1">Candidates</h1>
+      <p class="text-muted mb-0">Find people by what happened to them in your campaigns. Reference IDs and states only, no names or phone numbers.</p>
+    </div>
+    @if (shown() && access.can('DataExport')) {
+      <button type="button" class="btn btn-outline-primary btn-sm text-nowrap" (click)="download()"
+        [disabled]="exporting() || tooLong() || !page()?.items?.length">
+        @if (exporting()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Preparing…
+        } @else {
+          <i class="bi bi-download me-1"></i>Download
+        }
+      </button>
+    }
+  </div>
+
+  <form class="card shadow-sm mb-3" (ngSubmit)="show()">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label class="form-label small mb-1" for="f-status">Status</label>
+          <select id="f-status" name="status" class="form-select form-select-sm" [(ngModel)]="draft.status" (ngModelChange)="statusChanged()">
+            <option value="">Choose a status</option>
+            @for (s of statuses; track s.value) { <option [value]="s.value">{{ s.label }}</option> }
+          </select>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label class="form-label small mb-1" for="f-state">State</label>
+          <select id="f-state" name="state" class="form-select form-select-sm" [(ngModel)]="draft.stateId">
+            <option [ngValue]="null">All states</option>
+            @for (s of states(); track s.stateId) { <option [ngValue]="s.stateId">{{ s.stateName }}</option> }
+          </select>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label class="form-label small mb-1" for="f-campaign">Campaign</label>
+          <select id="f-campaign" name="campaign" class="form-select form-select-sm" [(ngModel)]="draft.campaignId">
+            <option [ngValue]="null">All campaigns</option>
+            @for (c of campaigns(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+          </select>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+          <label class="form-label small mb-1" for="f-ref">Reference ID starts with</label>
+          <input id="f-ref" name="search" type="text" class="form-control form-control-sm" maxlength="100" autocomplete="off"
+            placeholder="At least 3 characters" [(ngModel)]="draft.search" />
+        </div>
+        @if (draftDates(); as what) {
+          <div class="col-6 col-lg-3">
+            <label class="form-label small mb-1" for="f-from">{{ what }} from</label>
+            <input id="f-from" name="from" type="date" class="form-control form-control-sm" [(ngModel)]="draft.from" />
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label small mb-1" for="f-to">{{ what }} to</label>
+            <input id="f-to" name="to" type="date" class="form-control form-control-sm" [(ngModel)]="draft.to" />
+          </div>
+        }
+        <div class="col-12 col-lg-auto ms-lg-auto d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-fill" [disabled]="!canShow()"><i class="bi bi-funnel me-1"></i>Show</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" (click)="reset()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  @if (error(); as e) {
+    <div class="alert alert-danger py-2" role="alert">{{ e }}</div>
+  }
+
+  @if (!shown()) {
+    <div class="card shadow-sm"><div class="card-body text-center text-muted py-5">
+      <i class="bi bi-people fs-2 d-block mb-2"></i>Choose a status, or type a reference ID, then press Show.
+    </div></div>
+  } @else {
+    <div class="card shadow-sm">
+      <div class="card-body border-bottom">
+        <div class="total" aria-live="polite">
+          @switch (countState()) {
+            @case ('loading') { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Counting… }
+            @case ('failed') {
+              The total could not be counted.
+              <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="loadCount()">Try again</button>
+            }
+            @default {
+              @if (count(); as c) {
+                <strong>{{ c.people | number }}</strong> {{ c.people === 1 ? 'person' : 'people' }}
+                @if (c.entries !== c.people) {
+                  <span class="text-muted">· {{ c.entries | number }} rows, one per campaign</span>
+                }
+              }
+            }
+          }
+        </div>
+        @if (shownStatus(); as s) { <div class="small text-muted mt-1">{{ s.hint }}</div> }
+        @if (tooLong() && access.can('DataExport')) {
+          <div class="small mt-1"><i class="bi bi-info-circle me-1"></i>A download holds up to 2 lakh rows. Choose a state, a campaign or dates to make the list shorter.</div>
+        }
+        @if (count()?.reasons?.length) {
+          <div class="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="Reason">
+            @for (r of count()!.reasons; track r.reason) {
+              <button type="button" class="reason" [class.active]="shown()!.reason === r.reason" [attr.aria-pressed]="shown()!.reason === r.reason"
+                (click)="pickReason(r.reason)">{{ r.label }} <strong>{{ r.count | number }}</strong></button>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="table-responsive">
+        <table class="table align-middle mb-0 people">
+          <thead class="table-light">
+            <tr><th>Reference ID</th><th>State</th><th>Status</th><th>Details</th><th>When</th></tr>
+          </thead>
+          <tbody>
+            @if (loading()) {
+              <tr><td colspan="5" class="text-center py-5"><span class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></span></td></tr>
+            } @else {
+              @for (row of page()?.items ?? []; track row.referenceId) {
+                <tr>
+                  <td class="ref">{{ row.referenceId }}</td>
+                  <td>{{ row.state || '—' }}</td>
+                  <td><span class="tag" [attr.data-tone]="tone(status(row))">{{ status(row) }}</span></td>
+                  <td>
+                    @if (row.entries.length > 1) {
+                      <button type="button" class="btn btn-link btn-sm p-0 text-start" (click)="toggle(row)" [attr.aria-expanded]="open().has(row.referenceId)">
+                        <i class="bi me-1" [class.bi-chevron-right]="!open().has(row.referenceId)" [class.bi-chevron-down]="open().has(row.referenceId)"></i>{{ summary(row) }}
+                      </button>
+                    } @else if (row.entries[0]; as e) {
+                      @if (e.reason) { <span class="d-block">{{ e.reason }}</span> }
+                      @if (e.detail) { <span class="d-block small text-muted">{{ e.detail }}</span> }
+                      <a class="small" [routerLink]="['/campaigns', e.campaignId]">{{ e.campaign }}</a>
+                    } @else { — }
+                  </td>
+                  <td class="text-nowrap small">{{ row.entries[0]?.when ? (row.entries[0].when | date: 'd MMM y, h:mm a') : '—' }}</td>
+                </tr>
+                @if (open().has(row.referenceId)) {
+                  @for (e of row.entries; track $index) {
+                    <tr class="entry">
+                      <td></td><td></td>
+                      <td><span class="tag" [attr.data-tone]="tone(e.statusLabel)">{{ e.statusLabel }}</span></td>
+                      <td>
+                        @if (e.reason) { <span class="d-block">{{ e.reason }}</span> }
+                        @if (e.detail) { <span class="d-block small text-muted">{{ e.detail }}</span> }
+                        <a class="small" [routerLink]="['/campaigns', e.campaignId]">{{ e.campaign }}</a>
+                      </td>
+                      <td class="text-nowrap small">{{ e.when ? (e.when | date: 'd MMM y, h:mm a') : '—' }}</td>
+                    </tr>
+                  }
+                }
+              } @empty {
+                <tr><td colspan="5" class="text-center text-muted py-5">{{ error() ? '' : 'No one matches these filters.' }}</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (page(); as p) {
+        @if (p.page > 1 || p.hasNext) {
+          <div class="card-body border-top d-flex justify-content-between align-items-center py-2">
+            <span class="small text-muted">Page {{ p.page | number }}</span>
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="p.page === 1 || loading()" (click)="load(p.page - 1)"><i class="bi bi-chevron-left me-1"></i>Previous</button>
+              <button type="button" class="btn btn-outline-secondary" [disabled]="!p.hasNext || loading()" (click)="load(p.page + 1)">Next<i class="bi bi-chevron-right ms-1"></i></button>
+            </div>
+          </div>
+        }
+      }
+    </div>
+  }
+</div>

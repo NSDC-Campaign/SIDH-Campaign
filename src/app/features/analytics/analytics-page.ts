@@ -487,6 +487,11 @@ export class AnalyticsPage {
 
   // Calls
   protected readonly callOutcomesOpt = computed(() => charts.callOutcomesOption(this.tokens(), this.data()?.callOutcomes ?? []));
+  /** The list behind the skipped card. No dates: this page's dates choose campaigns, not the day someone was skipped. */
+  protected readonly skippedLink = computed(() => {
+    const f = this.effective();
+    return { status: 'Skipped', stateId: f.stateIds.length === 1 ? f.stateIds[0] : null, campaignId: f.campaignId };
+  });
   protected readonly skippedOpt = computed(() => charts.skippedOption(this.tokens(), this.data()?.skipped ?? []));
   protected readonly agentCallingOpt = computed(() => {
     const a = this.data()?.agentCalling;
