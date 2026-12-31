@@ -16,8 +16,8 @@ export class NumberFlagService {
     return this.http.get<ApiResponse<PagedResult<NumberFlag>>>(this.baseUrl, { params: this.params(query) });
   }
 
-  /** The active flags matching the filters, as a CSV file (reference IDs and states only) to send to SIDH. */
-  exportCsv(query: Omit<NumberFlagQuery, 'page' | 'pageSize'>): Observable<HttpResponse<Blob>> {
+  /** The whole list with the same filters, as an Excel file (reference IDs and states only) to send to SIDH. */
+  exportExcel(query: Omit<NumberFlagQuery, 'page' | 'pageSize'>): Observable<HttpResponse<Blob>> {
     return this.http.get(`${this.baseUrl}/export`, {
       params: this.params({ page: 1, pageSize: 25, ...query }),
       responseType: 'blob',

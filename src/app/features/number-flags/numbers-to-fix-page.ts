@@ -3,11 +3,12 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
+import { ExportButton } from '../../shared/export-button/export-button';
 import { AccessService } from '../../core/services/access.service';
 import { NumberFlagService } from '../../core/services/number-flag.service';
 import { StatesService } from '../../core/services/states.service';
 import { PagedResult } from '../../core/models/paged-result';
-import { NUMBER_FLAG_REASONS, NumberFlag } from '../../core/models/number-flag.models';
+import { NUMBER_FLAG_REASONS, NumberFlag, NumberFlagQuery } from '../../core/models/number-flag.models';
 import { StateOption } from '../../core/models/sms-template.models';
 
 /**
@@ -19,7 +20,7 @@ import { StateOption } from '../../core/models/sms-template.models';
  */
 @Component({
   selector: 'app-numbers-to-fix-page',
-  imports: [FormsModule, DatePipe, RouterLink, PortalNav],
+  imports: [FormsModule, DatePipe, RouterLink, PortalNav, ExportButton],
   templateUrl: './numbers-to-fix-page.html',
 })
 export class NumbersToFixPage {
@@ -32,7 +33,6 @@ export class NumbersToFixPage {
   protected readonly rows = signal<PagedResult<NumberFlag> | null>(null);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
-  protected readonly exporting = signal(false);
   protected readonly message = signal<{ text: string; error: boolean } | null>(null);
   /** Set when the list loaded but SIDH did not answer, so states are missing. */
   protected readonly notice = signal<string | null>(null);
@@ -43,6 +43,9 @@ export class NumbersToFixPage {
   protected reasonFilter = '';
   protected includeCleared = false;
   protected readonly page = signal(1);
+  /** The filters the list on screen was loaded with; the Excel file uses the same ones. */
+  private listQuery: NumberFlagQuery = { page: 1, pageSize: 25 };
+  protected readonly exportRequest = () => this.api.exportExcel(this.listQuery);
 
   // clearing one flag (inline, with a required note)
   protected readonly clearingId = signal<number | null>(null);
@@ -95,53 +98,32 @@ export class NumbersToFixPage {
     });
   }
 
-  protected exportCsv(): void {
-    if (this.exporting()) return;
-    this.exporting.set(true);
-    this.api
-      .exportCsv({ search: this.search, stateId: this.stateFilter, reason: this.reasonFilter || undefined })
-      .subscribe({
-        next: (res) => {
-          this.exporting.set(false);
-          const blob = res.body;
-          if (!blob) return;
-          const name = /filename="?([^";]+)"?/i.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'numbers-to-fix.csv';
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = name;
-          a.click();
-          URL.revokeObjectURL(url);
-        },
-        error: () => {
-          this.exporting.set(false);
-          this.flash('Could not export the list.', true);
-        },
-      });
-  }
-
   private load(): void {
     this.loading.set(true);
-    this.api
-      .list({
-        page: this.page(),
-        pageSize: 25,
-        search: this.search,
-        stateId: this.stateFilter,
-        reason: this.reasonFilter || undefined,
-        includeCleared: this.includeCleared,
-      })
-      .subscribe({
-        next: (res) => {
-          this.rows.set(res.data ?? null);
-          this.notice.set(res.message && res.message !== 'Success' ? res.message : null);
-          this.loading.set(false);
-        },
-        error: (err) => {
-          this.loading.set(false);
-          this.flash(err?.error?.message || 'Could not load the list.', true);
-        },
-      });
+    const query: NumberFlagQuery = {
+      page: this.page(),
+      pageSize: 25,
+      search: this.search,
+      stateId: this.stateFilter,
+      reason: this.reasonFilter || undefined,
+      includeCleared: this.includeCleared,
+    };
+    this.api.list(query).subscribe({
+      next: (res) => {
+        this.listQuery = query;
+        this.rows.set(res.data ?? null);
+        this.notice.set(res.message && res.message !== 'Success' ? res.message : null);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.flash(err?.error?.message || 'Could not load the list.', true);
+      },
+    });
+  }
+
+  protected exportFailed(message: string | null): void {
+    if (message) this.flash(message, true);
   }
 
   private flash(text: string, error: boolean): void {

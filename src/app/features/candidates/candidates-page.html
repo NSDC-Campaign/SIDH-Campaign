@@ -6,15 +6,9 @@
       <h1 class="page-title mb-1">Candidates</h1>
       <p class="text-muted mb-0">Find people by what happened to them in your campaigns. Reference IDs and states only, no names or phone numbers.</p>
     </div>
-    @if (shown() && access.can('DataExport')) {
-      <button type="button" class="btn btn-outline-primary btn-sm text-nowrap" (click)="download()"
-        [disabled]="exporting() || tooLong() || !page()?.items?.length">
-        @if (exporting()) {
-          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Preparing…
-        } @else {
-          <i class="bi bi-download me-1"></i>Download
-        }
-      </button>
+    @if (shown()) {
+      <app-export-button [request]="exportRequest" [rows]="count()?.entries ?? null" [disabled]="!page()?.items?.length || countState() === 'loading'"
+        (failed)="error.set($event)" />
     }
   </div>
 
@@ -94,9 +88,6 @@
           }
         </div>
         @if (shownStatus(); as s) { <div class="small text-muted mt-1">{{ s.hint }}</div> }
-        @if (tooLong() && access.can('DataExport')) {
-          <div class="small mt-1"><i class="bi bi-info-circle me-1"></i>A download holds up to 2 lakh rows. Choose a state, a campaign or dates to make the list shorter.</div>
-        }
         @if (count()?.reasons?.length) {
           <div class="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="Reason">
             @for (r of count()!.reasons; track r.reason) {

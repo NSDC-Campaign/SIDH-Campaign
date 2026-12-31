@@ -1,11 +1,11 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/auth.models';
 import { CandidateCampaignOption, CandidateCount, CandidatePage, CandidateQuery } from '../models/candidate.models';
 
-/** People by what happened to them: a page of the list, the total (asked for separately), and a CSV download. */
+/** People by what happened to them: a page of the list, the total (asked for separately), and an Excel download. */
 @Injectable({ providedIn: 'root' })
 export class CandidateService {
   private readonly http = inject(HttpClient);
@@ -24,8 +24,8 @@ export class CandidateService {
     return this.http.get<ApiResponse<CandidateCampaignOption[]>>(`${this.baseUrl}/campaigns`);
   }
 
-  exportCsv(query: CandidateQuery): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/export`, { params: this.params(query), responseType: 'blob' });
+  exportExcel(query: CandidateQuery): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.baseUrl}/export`, { params: this.params(query), responseType: 'blob', observe: 'response' });
   }
 
   private params(q: CandidateQuery): HttpParams {

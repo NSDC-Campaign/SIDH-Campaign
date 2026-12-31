@@ -6,7 +6,7 @@ import { ApiResponse } from '../models/auth.models';
 import { PagedResult } from '../models/paged-result';
 import { CampaignSkipQuery, CampaignSkipRow, CampaignSkipSummary } from '../models/campaign-skip.models';
 
-/** The candidates a campaign skipped: counts by reason, the list, and a CSV download. */
+/** The candidates a campaign skipped: counts by reason, the list, and an Excel download. */
 @Injectable({ providedIn: 'root' })
 export class CampaignSkipService {
   private readonly http = inject(HttpClient);
@@ -23,9 +23,11 @@ export class CampaignSkipService {
     return this.http.get<ApiResponse<PagedResult<CampaignSkipRow>>>(`${this.baseUrl}/${campaignId}/skipped`, { params });
   }
 
-  exportCsv(campaignId: number, reason?: string): Observable<HttpResponse<Blob>> {
+  /** The whole list with the same filters, as an Excel file. */
+  exportExcel(campaignId: number, query: Pick<CampaignSkipQuery, 'reason' | 'search'>): Observable<HttpResponse<Blob>> {
     let params = new HttpParams();
-    if (reason) params = params.set('reason', reason);
+    if (query.reason) params = params.set('reason', query.reason);
+    if (query.search?.trim()) params = params.set('search', query.search.trim());
     return this.http.get(`${this.baseUrl}/${campaignId}/skipped/export`, { params, responseType: 'blob', observe: 'response' });
   }
 }

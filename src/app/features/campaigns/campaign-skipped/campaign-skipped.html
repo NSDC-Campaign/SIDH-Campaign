@@ -14,13 +14,7 @@
       <input type="text" class="form-control form-control-sm" style="max-width: 10rem" placeholder="Reference"
         [(ngModel)]="query.search" (keyup.enter)="applyFilters()" />
       <button class="btn btn-outline-primary btn-sm" (click)="applyFilters()" title="Search"><i class="bi bi-funnel"></i></button>
-      @if (access.can('DataExport')) {
-      <button class="btn btn-outline-secondary btn-sm" (click)="download()" [disabled]="exporting() || !summary()?.total"
-        title="Download the list (reference IDs and states) as a CSV file for Excel">
-        @if (exporting()) { <span class="spinner-border spinner-border-sm"></span> } @else { <i class="bi bi-download"></i> }
-        Download
-      </button>
-      }
+      <app-export-button [request]="exportRequest" [rows]="page()?.totalCount ?? null" [disabled]="loading() || !page()?.totalCount" (failed)="error.set($event)" />
     </div>
   </div>
 

@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/auth.models';
@@ -28,6 +28,11 @@ export class FormResponsesService {
   /** Paged, filtered responses for a form. Filters are per-field and AND-combined. */
   query(formId: number, request: FormResponseQueryRequest): Observable<ApiResponse<PagedResult<FormResponseRow>>> {
     return this.http.post<ApiResponse<PagedResult<FormResponseRow>>>(`${this.baseUrl}/${formId}/responses`, request);
+  }
+
+  /** Every response the filters match (paging is ignored), as an Excel file. */
+  exportExcel(formId: number, request: FormResponseQueryRequest): Observable<HttpResponse<Blob>> {
+    return this.http.post(`${this.baseUrl}/${formId}/responses/export`, request, { responseType: 'blob', observe: 'response' });
   }
 
   /** Completion dashboard for a form: sent vs submitted + per-field breakdown for the filters. */

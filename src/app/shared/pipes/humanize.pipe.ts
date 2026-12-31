@@ -3,6 +3,7 @@ import { Pipe, PipeTransform } from '@angular/core';
 /**
  * Turns a form's field key into words: "ActivelySeekingEmployment" → "Actively seeking employment",
  * "IVRConsent" → "IVR consent", "wage_income_band" → "Wage income band". Acronyms keep their capitals.
+ * The Excel download words them the same way (FieldWords.cs in the API): change both together.
  */
 export function humanizeKey(key: string | null | undefined): string {
   if (!key) return '';

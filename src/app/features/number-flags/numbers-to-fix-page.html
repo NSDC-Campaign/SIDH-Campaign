@@ -11,16 +11,7 @@
         Only reference IDs are kept here — never names or phone numbers.
       </p>
     </div>
-    @if (access.can('DataExport')) {
-    <button class="btn btn-outline-primary btn-sm text-nowrap" (click)="exportCsv()" [disabled]="exporting()">
-      @if (exporting()) {
-        <span class="spinner-border spinner-border-sm me-1"></span>
-      } @else {
-        <i class="bi bi-download me-1"></i>
-      }
-      Export for SIDH (CSV)
-    </button>
-    }
+    <app-export-button [request]="exportRequest" [rows]="rows()?.totalCount ?? null" [disabled]="loading() || !rows()?.totalCount" (failed)="exportFailed($event)" />
   </div>
 
   @if (message(); as m) {

@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { PortalNav } from '../../shared/layout/portal-nav/portal-nav';
-import { AccessService } from '../../core/services/access.service';
+import { ExportButton } from '../../shared/export-button/export-button';
 import { CandidateService } from '../../core/services/candidate.service';
 import { StatesService } from '../../core/services/states.service';
 import {
@@ -20,7 +20,6 @@ import { StateOption } from '../../core/models/sms-template.models';
 
 const PAGE_SIZE = 25;
 const MIN_SEARCH = 3;
-const MAX_DOWNLOAD_ROWS = 200_000;
 
 const STATUSES: readonly { value: CandidateStatus; label: string; hint: string; dates: string | null }[] = [
   { value: 'Skipped', label: 'Skipped', dates: 'Skipped',
@@ -36,20 +35,19 @@ const STATUSES: readonly { value: CandidateStatus; label: string; hint: string; 
 const EMPTY: CandidateQuery = { status: '', reason: '', stateId: null, campaignId: null, from: '', to: '', search: '' };
 
 /**
- * Candidates by what happened to them (skipped, sent to, answered ...), with a CSV download. View only: reference IDs
+ * Candidates by what happened to them (skipped, sent to, answered ...), with an Excel download. View only: reference IDs
  * and states, never a name or a number. Nothing loads until a status or a reference ID is given, and the total is a
  * request of its own, because counting lakhs of people takes longer than listing the first few.
  */
 @Component({
   selector: 'app-candidates-page',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PortalNav, ExportButton],
   templateUrl: './candidates-page.html',
   styleUrl: './candidates-page.scss',
 })
 export class CandidatesPage {
   private readonly api = inject(CandidateService);
   private readonly router = inject(Router);
-  protected readonly access = inject(AccessService);
 
   protected readonly statuses = STATUSES;
   protected readonly states = signal<StateOption[]>([]);
@@ -67,8 +65,7 @@ export class CandidatesPage {
   protected readonly count = signal<CandidateCount | null>(null);
   protected readonly countState = signal<'none' | 'loading' | 'ready' | 'failed'>('none');
   protected readonly open = signal<ReadonlySet<string>>(new Set());
-  protected readonly exporting = signal(false);
-  protected readonly tooLong = computed(() => (this.count()?.entries ?? 0) > MAX_DOWNLOAD_ROWS);
+  protected readonly exportRequest = () => this.api.exportExcel(this.shown()!);
 
   private listRequest?: Subscription;
   private countRequest?: Subscription;
@@ -214,37 +211,5 @@ export class CandidatesPage {
       case 'Not contacted yet': return 'none';
       default: return 'sent';
     }
-  }
-
-  protected download(): void {
-    const query = this.shown();
-    if (!query || this.exporting()) return;
-    this.exporting.set(true);
-    this.error.set(null);
-    this.api.exportCsv(query).subscribe({
-      next: (file) => {
-        this.exporting.set(false);
-        const now = new Date();
-        const two = (n: number) => String(n).padStart(2, '0');
-        const name = `candidates-${query.status || 'search'}-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.csv`;
-        const url = URL.createObjectURL(file);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        a.click();
-        URL.revokeObjectURL(url);
-      },
-      error: async (err: HttpErrorResponse) => {
-        this.exporting.set(false);
-        // The answer was asked for as a file, so the message arrives as one.
-        let message: string | undefined;
-        try {
-          message = err.error instanceof Blob ? JSON.parse(await err.error.text()).message : undefined;
-        } catch {
-          message = undefined;
-        }
-        this.error.set(message || 'The list could not be downloaded. Please try again.');
-      },
-    });
   }
 }

@@ -1,0 +1,26 @@
+@if (access.can('DataExport')) {
+  <button type="button" class="btn btn-outline-primary btn-sm text-nowrap" [disabled]="disabled() || running()" (click)="start()"
+    title="Download every row of this list, with the same filters, as an Excel file">
+    @if (running()) {
+      <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Preparing…
+    } @else {
+      <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Export to Excel
+    }
+  </button>
+}
+
+@if (asking()) {
+  <div class="modal-backdrop-custom" (click)="asking.set(false)" (keydown.escape)="asking.set(false)">
+    <div class="card shadow modal-card" role="alertdialog" aria-modal="true" aria-labelledby="export-ask" (click)="$event.stopPropagation()">
+      <div class="card-body">
+        <p id="export-ask" class="mb-0">
+          This is a large file ({{ rows() | number }} rows) and may take a few minutes. Please keep this page open until it is ready.
+        </p>
+      </div>
+      <div class="card-footer bg-transparent d-flex justify-content-end gap-2">
+        <button #safeAnswer type="button" class="btn btn-outline-secondary btn-sm" (click)="asking.set(false)">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" (click)="run()">Continue</button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,6 +1,7 @@
 import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { FormsAdminService } from '../../core/services/forms-admin.service';
 import { FormResponsesService } from '../../core/services/form-responses.service';
 import { StatesService } from '../../core/services/states.service';
@@ -20,6 +21,7 @@ import { AnswerPipe, answerText } from './answer.pipe';
 import { AddFilter, PickedFilter } from './add-filter';
 import { AnswersPanel } from './answers-panel';
 import { share } from './share';
+import { ExportButton } from '../../shared/export-button/export-button';
 import { HelpTip } from '../../shared/help-tip/help-tip';
 import { DonutChart } from '../../shared/charts/donut-chart/donut-chart';
 import { deviceIcon, devicePoints } from '../../shared/charts/device-groups';
@@ -36,7 +38,7 @@ import { deviceIcon, devicePoints } from '../../shared/charts/device-groups';
  */
 @Component({
   selector: 'app-form-responses-panel',
-  imports: [FormsModule, DatePipe, DecimalPipe, HumanizePipe, AnswerPipe, AddFilter, AnswersPanel, DonutChart, HelpTip],
+  imports: [FormsModule, DatePipe, DecimalPipe, HumanizePipe, AnswerPipe, AddFilter, AnswersPanel, DonutChart, HelpTip, ExportButton],
   templateUrl: './form-responses-panel.html',
   styleUrl: './form-responses-panel.scss',
 })
@@ -55,6 +57,8 @@ export class FormResponsesPanel {
   protected readonly stats = signal<FormResponseStats | null>(null);
 
   protected readonly loadingForms = signal(true);
+  /** The chosen form's questions are on their way; the rest of the page needs them first. */
+  protected readonly loadingSchema = signal(false);
   protected readonly loading = signal(false);
   /** The figures and the breakdown load beside the list, and can take longer. */
   protected readonly loadingStats = signal(false);
@@ -137,9 +141,14 @@ export class FormResponsesPanel {
   protected readonly seeAll = signal<FieldBreakdown | null>(null);
   /** The filters the figures on screen were asked for with; the side panel uses the same ones. */
   protected readonly statsRequest = signal<FormResponseQueryRequest>({ page: 1, pageSize: 20 });
+  /** The filters the list on screen was loaded with; the Excel file uses the same ones. */
+  private readonly listRequest = signal<FormResponseQueryRequest>({ page: 1, pageSize: 20 });
+  protected readonly exportRequest = () => this.api.exportExcel(this.selectedFormId()!, this.listRequest());
   protected readonly share = share;
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Requests for the chosen form; dropped when another form is chosen, so a late answer cannot show under it. */
+  private requests = new Subscription();
 
   /** Whether any per-field filter or search is currently active (method, since `search` isn't a signal). */
   protected filtersActive(): boolean {
@@ -174,6 +183,12 @@ export class FormResponsesPanel {
 
   protected onFormChange(value: string): void {
     const formId = value ? Number(value) : null;
+    this.requests.unsubscribe();
+    this.requests = new Subscription();
+    this.loadingSchema.set(false);
+    this.loading.set(false);
+    this.loadingStats.set(false);
+    this.error.set(null);
     this.selectedFormId.set(formId);
     this.schema.set(null);
     this.rows.set([]);
@@ -191,14 +206,20 @@ export class FormResponsesPanel {
     this.loadSchema(formId);
   }
 
-  private loadSchema(formId: number): void {
-    this.api.getSchema(formId).subscribe({
+  protected loadSchema(formId: number): void {
+    this.loadingSchema.set(true);
+    this.error.set(null);
+    this.requests.add(this.api.getSchema(formId).subscribe({
       next: (r) => {
         this.schema.set(r.data ?? null);
+        this.loadingSchema.set(false);
         this.runQuery();
       },
-      error: () => this.error.set('Could not load form fields.'),
-    });
+      error: () => {
+        this.error.set('Could not load the responses of this form.');
+        this.loadingSchema.set(false);
+      },
+    }));
   }
 
   protected addFilter(picked: PickedFilter): void {
@@ -270,8 +291,9 @@ export class FormResponsesPanel {
 
     this.loading.set(true);
     this.error.set(null);
-    this.api.query(formId, request).subscribe({
+    this.requests.add(this.api.query(formId, request).subscribe({
       next: (r) => {
+        this.listRequest.set(request);
         this.rows.set(r.data?.items ?? []);
         this.totalCount.set(r.data?.totalCount ?? 0);
         this.loading.set(false);
@@ -280,12 +302,12 @@ export class FormResponsesPanel {
         this.error.set('Could not load responses.');
         this.loading.set(false);
       },
-    });
+    }));
 
     // Completion dashboard runs alongside the list and reflects the same filters.
     this.loadingStats.set(true);
     this.statsFailed.set(false);
-    this.api.stats(formId, { ...request, page: 1 }).subscribe({
+    this.requests.add(this.api.stats(formId, { ...request, page: 1 }).subscribe({
       next: (r) => {
         this.statsRequest.set(request);
         this.stats.set(r.data ?? null);
@@ -296,7 +318,7 @@ export class FormResponsesPanel {
         this.statsFailed.set(true);
         this.loadingStats.set(false);
       },
-    });
+    }));
   }
 
   /** Bar width (%) for a value's share of the largest bar in its field. */
